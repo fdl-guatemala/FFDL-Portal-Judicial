@@ -1,0 +1,59 @@
+.env
+*.backup
+*.dump
+*.sql.gz
+# Java / Spring / generated output
+target/
+*.class
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+# Angular / Node
+node_modules/
+dist/
+.angular/
+coverage/
+out-tsc/
+.pnpm-store/
+# Local IDE and agent configuration
+.idea/
+.vscode/
+.codex/
+*.iml
+*.iws
+*.ipr
+.DS_Store
+Thumbs.db
+# Local configuration and secrets
+.env.*
+!.env.example
+!**/.env.example
+*.local.properties
+application-local.properties
+application-local.yml
+application-local.yaml
+application-secrets.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials.json
+credentials-*.json
+secrets/
+# Local persistent data, uploads and database backups
+/docker-data/
+/volumes/
+/backups/
+/database/data/
+/database/backups/
+/uploads/
+*.bak
+*.sql.bak
+*.sql.zip
+# Keep wrapper and documentation despite module ignore rules
+!/backend/.mvn/wrapper/maven-wrapper.jar
+!/backend/HELP.md

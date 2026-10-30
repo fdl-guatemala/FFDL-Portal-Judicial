@@ -1,0 +1,79 @@
+package com.ffdl.webjudicial.config;
+
+import com.ffdl.webjudicial.auth.service.UsuarioSecurityService;
+import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
+import jakarta.servlet.DispatcherType;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import com.ffdl.webjudicial.auth.security.SecurityErrors;
+import com.ffdl.webjudicial.auth.security.UsuarioJwtConverter;
+
+@Configuration
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http, UsuarioJwtConverter converter,
+                                            SecurityErrors errors) throws Exception {
+        return http
+                .csrf(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .requestCache(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(authorize -> authorize
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/auditoria", "/api/auditoria/**").hasRole("Admin")
+                        .requestMatchers("/api/auditoria", "/api/auditoria/**").denyAll()
+                        .requestMatchers("/api/usuarios", "/api/usuarios/**").hasRole("Admin")
+                        .requestMatchers(HttpMethod.DELETE, expedientes()).denyAll()
+                        .requestMatchers(HttpMethod.GET, expedientes()).hasAnyRole(AccesoExpedientes.rolesLectura())
+                        .requestMatchers(HttpMethod.POST, "/api/grupos", "/api/grupos/**").hasRole("Admin")
+                        .requestMatchers(HttpMethod.POST, expedientes()).hasAnyRole(AccesoExpedientes.rolesEscritura())
+                        .requestMatchers(HttpMethod.PUT, expedientes()).hasAnyRole(AccesoExpedientes.rolesEscritura())
+                        .requestMatchers(expedientes()).denyAll()
+                        .requestMatchers(HttpMethod.GET, catalogos()).authenticated()
+                        .requestMatchers(catalogos()).hasRole("Admin")
+                        .anyRequest().denyAll()
+                )
+                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(errors).accessDeniedHandler(errors))
+                .oauth2ResourceServer(resource -> resource
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(converter))
+                        .authenticationEntryPoint(errors).accessDeniedHandler(errors))
+                .build();
+    }
+
+    private static String[] catalogos() {
+        return new String[]{"/api/roles", "/api/roles/**", "/api/sucursales", "/api/sucursales/**",
+                "/api/estados", "/api/estados/**", "/api/tiposJuicio", "/api/tiposJuicio/**",
+                "/api/tiposGarantia", "/api/tiposGarantia/**", "/api/oficiales", "/api/oficiales/**"};
+    }
+
+    private static String[] expedientes() {
+        return new String[]{"/api/casos", "/api/casos/**", "/api/grupos", "/api/grupos/**",
+                "/api/demandados", "/api/demandados/**", "/api/actuaciones", "/api/actuaciones/**",
+                "/api/documentos", "/api/documentos/**"};
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
+
+    @Bean
+    AuthenticationManager authenticationManager(UsuarioSecurityService usuarios, PasswordEncoder encoder) {
+        var provider = new DaoAuthenticationProvider(usuarios);
+        provider.setPasswordEncoder(encoder);
+        return new ProviderManager(provider);
+    }
+}

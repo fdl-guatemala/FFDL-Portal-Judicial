@@ -1,0 +1,65 @@
+import { Feature } from '../../core/models/prototype';
+export const feature: Feature = {
+  key: 'documentos',
+  title: 'Documentos',
+  singular: 'documento',
+  fields: [
+    {
+      key: 'casoId',
+      label: 'Expediente',
+      type: 'select',
+      relation: 'casos',
+      required: true,
+    },
+    {
+      key: 'demandadoId',
+      label: 'Demandado',
+      type: 'select',
+      relation: 'demandados',
+      required: false,
+    },
+    {
+      key: 'nombre',
+      label: 'Nombre',
+      type: 'text',
+      required: true,
+      max: 255,
+    },
+    {
+      key: 'ruta',
+      label: 'Ruta simulada',
+      type: 'text',
+      required: true,
+      max: 500,
+    },
+    {
+      key: 'tipo',
+      label: 'Tipo MIME',
+      type: 'text',
+      required: true,
+      max: 100,
+    },
+    {
+      key: 'tamanoBytes',
+      label: 'Tamaño en bytes',
+      type: 'number',
+      required: true,
+      min: 1,
+      step: 1,
+    },
+    {
+      key: 'subidoPor',
+      label: 'Subido por',
+      type: 'text',
+      readonly: true,
+    },
+    {
+      key: 'subidoEn',
+      label: 'Subido en',
+      type: 'text',
+      readonly: true,
+    },
+  ],
+  columns: ['nombre', 'casoId', 'tipo', 'tamanoBytes'],
+  admin: false,
+};

@@ -1,0 +1,287 @@
+package com.ffdl.webjudicial.auth;
+
+import com.ffdl.webjudicial.actuaciones.controller.ActuacionController;
+import com.ffdl.webjudicial.actuaciones.service.ActuacionService;
+import com.ffdl.webjudicial.auditoria.controller.AuditoriaController;
+import com.ffdl.webjudicial.auditoria.service.AuditoriaService;
+import com.ffdl.webjudicial.auth.config.JwtConfig;
+import com.ffdl.webjudicial.auth.controller.AuthController;
+import com.ffdl.webjudicial.auth.controller.AuthExceptionHandler;
+import com.ffdl.webjudicial.auth.security.SecurityErrors;
+import com.ffdl.webjudicial.auth.security.UsuarioJwtConverter;
+import com.ffdl.webjudicial.auth.service.AuthService;
+import com.ffdl.webjudicial.auth.service.UsuarioSecurityService;
+import com.ffdl.webjudicial.casos.controller.CasoController;
+import com.ffdl.webjudicial.casos.service.CasoService;
+import com.ffdl.webjudicial.config.SecurityConfig;
+import com.ffdl.webjudicial.demandados.controller.DemandadoController;
+import com.ffdl.webjudicial.demandados.service.DemandadoService;
+import com.ffdl.webjudicial.documentos.controller.DocumentoController;
+import com.ffdl.webjudicial.documentos.service.DocumentoService;
+import com.ffdl.webjudicial.grupos.controller.GrupoController;
+import com.ffdl.webjudicial.grupos.service.GrupoService;
+import com.ffdl.webjudicial.estados.controller.EstadoController;
+import com.ffdl.webjudicial.estados.service.EstadoService;
+import com.ffdl.webjudicial.oficiales.controller.OficialController;
+import com.ffdl.webjudicial.oficiales.service.OficialService;
+import com.ffdl.webjudicial.tiposjuicio.controller.TipoJuicioController;
+import com.ffdl.webjudicial.tiposjuicio.service.TipoJuicioService;
+import com.ffdl.webjudicial.tiposgarantia.controller.TipoGarantiaController;
+import com.ffdl.webjudicial.tiposgarantia.service.TipoGarantiaService;
+import com.ffdl.webjudicial.roles.controller.RolController;
+import com.ffdl.webjudicial.roles.entity.Rol;
+import com.ffdl.webjudicial.roles.repository.RolRepository;
+import com.ffdl.webjudicial.roles.service.RolService;
+import com.ffdl.webjudicial.sucursales.controller.SucursalController;
+import com.ffdl.webjudicial.sucursales.repository.SucursalRepository;
+import com.ffdl.webjudicial.sucursales.service.SucursalService;
+import com.ffdl.webjudicial.usuarios.controller.UsuarioController;
+import com.ffdl.webjudicial.usuarios.entity.Usuario;
+import com.ffdl.webjudicial.usuarios.repository.UsuarioRepository;
+import com.ffdl.webjudicial.usuarios.service.UsuarioService;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(controllers = {AuthController.class, UsuarioController.class, RolController.class,
+        SucursalController.class, CasoController.class, GrupoController.class, DemandadoController.class,
+        ActuacionController.class, DocumentoController.class, AuditoriaController.class,
+        EstadoController.class, OficialController.class, TipoJuicioController.class, TipoGarantiaController.class},
+        properties = {"app.security.jwt.ttl=PT1H", "app.security.bootstrap.enabled=false"})
+@Import({SecurityConfig.class, JwtConfig.class, SecurityErrors.class, UsuarioJwtConverter.class,
+        UsuarioSecurityService.class, AuthService.class, AuthExceptionHandler.class, UsuarioService.class})
+class AuthSecurityTests {
+    private static final String PASSWORD = "Solo-pruebas-123!";
+    private static final String HASH = new BCryptPasswordEncoder().encode(PASSWORD);
+    private static final byte[] KEY = new SecureRandom().generateSeed(32);
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("app.security.jwt.secret", () -> Base64.getEncoder().encodeToString(KEY));
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired JwtEncoder encoder;
+    @MockitoBean UsuarioRepository usuarios;
+    @MockitoBean RolRepository roles;
+    @MockitoBean SucursalRepository sucursales;
+    @MockitoBean RolService rolService;
+    @MockitoBean SucursalService sucursalService;
+    @MockitoBean CasoService casoService;
+    @MockitoBean GrupoService grupoService;
+    @MockitoBean DemandadoService demandadoService;
+    @MockitoBean ActuacionService actuacionService;
+    @MockitoBean DocumentoService documentoService;
+    @MockitoBean AuditoriaService auditoriaService;
+    @MockitoBean EstadoService estadoService;
+    @MockitoBean OficialService oficialService;
+    @MockitoBean TipoJuicioService tipoJuicioService;
+    @MockitoBean TipoGarantiaService tipoGarantiaService;
+    private Usuario admin;
+    private Usuario asesor;
+
+    @BeforeEach
+    void preparar() {
+        admin = usuario(1, "Admin", "admin@example.test");
+        asesor = usuario(2, "Asesor legal", "asesor@example.test");
+        when(usuarios.findByCorreo(admin.getCorreo())).thenReturn(Optional.of(admin));
+        when(usuarios.findByCorreo(asesor.getCorreo())).thenReturn(Optional.of(asesor));
+        when(usuarios.findById(1)).thenReturn(Optional.of(admin));
+        when(usuarios.findById(2)).thenReturn(Optional.of(asesor));
+    }
+
+    @Test
+    void loginYMeSinHashNiContrasena() throws Exception {
+        String token = login(admin.getCorreo(), PASSWORD);
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("correo").value(admin.getCorreo()))
+                .andExpect(jsonPath("rol").value("Admin"))
+                .andExpect(jsonPath("contrasenaHash").doesNotExist())
+                .andExpect(jsonPath("contrasena").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"incorrecta", ""})
+    void contrasenaInvalida(String password) throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(java.util.Map.of("correo", admin.getCorreo(), "contrasena", password))))
+                .andExpect(status().is(password.isEmpty() ? 400 : 401));
+    }
+
+    @Test
+    void usuarioInexistenteInactivoOHashAnteriorNoAutentican() throws Exception {
+        for (String correo : List.of("inexistente@example.test", admin.getCorreo(), asesor.getCorreo())) {
+            admin.setActivo(false);
+            asesor.setContrasenaHash("formato-anterior-no-convertir");
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                            .content(JSON.writeValueAsString(java.util.Map.of("correo", correo, "contrasena", PASSWORD))))
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("error").value("No autorizado"));
+        }
+    }
+
+    @Test
+    void tokenAusenteInvalidoVencidoOFirmaDistinta() throws Exception {
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+        var other = new NimbusJwtEncoder(new ImmutableSecret<>(new SecretKeySpec(new SecureRandom().generateSeed(32), "HmacSHA256")));
+        for (String token : List.of("invalido", token(encoder, "1", Instant.now().minusSeconds(300)),
+                token(other, "1", Instant.now().plusSeconds(3600)))) {
+            mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isUnauthorized()).andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+        }
+    }
+
+    @Test
+    void tokenSinVencimientoIssuerIncorrectoOSubjectInvalido() throws Exception {
+        for (var claims : List.of(
+                JwtClaimsSet.builder().issuer("webjudicial").subject("1").build(),
+                JwtClaimsSet.builder().issuer("otro-emisor").subject("1").expiresAt(Instant.now().plusSeconds(3600)).build(),
+                JwtClaimsSet.builder().issuer("webjudicial").subject("invalido").expiresAt(Instant.now().plusSeconds(3600)).build())) {
+            String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+            mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void desactivarOEliminarUsuarioInvalidaAccesoConTokenExistente() throws Exception {
+        String token = login(admin.getCorreo(), PASSWORD);
+        admin.setActivo(false);
+        mvc.perform(get("/api/casos").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+        when(usuarios.findById(1)).thenReturn(Optional.empty());
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void cambiarRolSeAplicaATokenExistente() throws Exception {
+        String token = login(admin.getCorreo(), PASSWORD);
+        admin.setRol(new Rol("Sin acceso"));
+        mvc.perform(get("/api/casos/1").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        verifyNoInteractions(casoService);
+    }
+
+    static Stream<Arguments> operacionesSensibles() {
+        return Stream.of("usuarios", "casos", "grupos", "demandados", "actuaciones", "documentos")
+                .flatMap(modulo -> Stream.of(Arguments.of("GET", "/api/" + modulo),
+                        Arguments.of("GET", "/api/" + modulo + "/1"), Arguments.of("POST", "/api/" + modulo),
+                        Arguments.of("PUT", "/api/" + modulo + "/1"), Arguments.of("DELETE", "/api/" + modulo + "/1")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("operacionesSensibles")
+    void rolNoAutorizadoNoAccedeASensiblesNiPorId(String method, String path) throws Exception {
+        asesor.setRol(new Rol("Sin acceso"));
+        mvc.perform(request(HttpMethod.valueOf(method), path)).andExpect(status().isUnauthorized());
+        String token = token(encoder, "2", Instant.now().plusSeconds(3600));
+        mvc.perform(request(HttpMethod.valueOf(method), path).header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("status").value(403));
+        verifyNoInteractions(casoService, grupoService, demandadoService, actuacionService, documentoService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"roles", "sucursales", "estados", "tiposJuicio", "tiposGarantia", "oficiales"})
+    void catalogosSoloLecturaParaNoAdmin(String modulo) throws Exception {
+        String token = token(encoder, "2", Instant.now().plusSeconds(3600));
+        for (String method : List.of("POST", "PUT", "DELETE")) {
+            mvc.perform(request(HttpMethod.valueOf(method), "/api/" + modulo + (method.equals("POST") ? "" : "/1"))
+                            .header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/api/" + modulo).header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+    }
+
+    @Test
+    void auditoriaSoloLecturaAdminYElRestoDenegado() throws Exception {
+        String adminToken = token(encoder, "1", Instant.now().plusSeconds(3600));
+        String asesorToken = token(encoder, "2", Instant.now().plusSeconds(3600));
+        mvc.perform(get("/api/auditoria").header("Authorization", "Bearer " + adminToken)).andExpect(status().isOk());
+        mvc.perform(get("/api/auditoria/1").header("Authorization", "Bearer " + asesorToken)).andExpect(status().isForbidden());
+        for (String method : List.of("POST", "PUT", "DELETE")) {
+            mvc.perform(request(HttpMethod.valueOf(method), "/api/auditoria" + (method.equals("POST") ? "" : "/1"))
+                            .header("Authorization", "Bearer " + adminToken)).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void adminPuedeConsultarSensibles() throws Exception {
+        String token = token(encoder, "1", Instant.now().plusSeconds(3600));
+        mvc.perform(get("/api/casos").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        mvc.perform(get("/api/casos/1").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        verify(casoService).listar();
+        verify(casoService).obtener(1);
+    }
+
+    @Test
+    void crudUsuarioGuardaBcryptYNoDevuelveCredenciales() throws Exception {
+        when(roles.findById(1)).thenReturn(Optional.of(admin.getRol()));
+        when(usuarios.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        String token = token(encoder, "1", Instant.now().plusSeconds(3600));
+        for (String method : List.of("POST", "PUT")) {
+            mvc.perform(request(HttpMethod.valueOf(method), "/api/usuarios" + (method.equals("PUT") ? "/1" : ""))
+                            .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nombre\":\"Prueba\",\"correo\":\"nuevo@example.test\",\"contrasena\":\"Solo-pruebas-123!\",\"rolId\":1}"))
+                    .andExpect(status().is(method.equals("POST") ? 201 : 200))
+                    .andExpect(jsonPath("contrasenaHash").doesNotExist()).andExpect(jsonPath("contrasena").doesNotExist());
+        }
+        var captor = org.mockito.ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarios, times(2)).save(captor.capture());
+        assertThat(captor.getAllValues()).allSatisfy(usuario -> {
+            assertThat(usuario.getContrasenaHash()).isNotEqualTo(PASSWORD);
+            assertThat(new BCryptPasswordEncoder().matches(PASSWORD, usuario.getContrasenaHash())).isTrue();
+        });
+    }
+
+    private String login(String correo, String password) throws Exception {
+        String body = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(java.util.Map.of("correo", correo, "contrasena", password))))
+                .andExpect(status().isOk()).andExpect(jsonPath("tokenType").value("Bearer"))
+                .andExpect(jsonPath("expiresIn").value(3600)).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(cookie().doesNotExist("JSESSIONID"))
+                .andExpect(jsonPath("usuario.contrasenaHash").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        return JSON.readTree(body).get("accessToken").asText();
+    }
+
+    private static String token(JwtEncoder encoder, String id, Instant expiration) {
+        var claims = JwtClaimsSet.builder().issuer("webjudicial").subject(id)
+                .issuedAt(expiration.minusSeconds(3600)).expiresAt(expiration).build();
+        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+    }
+
+    private static Usuario usuario(int id, String rolNombre, String correo) {
+        Rol rol = new Rol(rolNombre);
+        ReflectionTestUtils.setField(rol, "id", id);
+        Usuario usuario = new Usuario("Prueba", correo, HASH, rol, null);
+        ReflectionTestUtils.setField(usuario, "id", id);
+        return usuario;
+    }
+}

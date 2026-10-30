@@ -1,0 +1,7 @@
+${AnsiColor.WHITE}███████╗███████╗██████╗ ██╗
+${AnsiColor.WHITE}██╔════╝██╔════╝██╔══██╗██║
+${AnsiColor.WHITE}█████╗  █████╗  ██║  ██║██║
+${AnsiColor.WHITE}██╔══╝  ██╔══╝  ██║  ██║██║
+${AnsiColor.WHITE}██║     ██║     ██████╔╝███████╗
+${AnsiColor.WHITE}╚═╝     ╚═╝     ╚═════╝ ╚══════╝
+${AnsiColor.WHITE}D E   G U A T E M A L A
