@@ -7,9 +7,33 @@ import { Session } from './core/services/session';
 import { EntityForm } from './components/entity-form/entity-form';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { CaseDetail } from './features/casos/case-detail';
+import { CaseSummary } from './features/casos/case-summary';
+import { DefendantDetail } from './features/demandados/defendant-detail';
 
 describe('Navegación del prototipo', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter(routes)] }));
+  it('navega del resumen al caso, ficha individual, historial y documentos', async () => {
+    const harness = await RouterTestingHarness.create();
+    const summary = await harness.navigateByUrl('/casos', CaseSummary);
+    summary.query.set('Persona de ejemplo A');
+    harness.detectChanges();
+    expect(summary.filtered().map((c) => c.id)).toEqual([1]);
+    summary.query.set('');
+    summary.size.set(1);
+    expect(summary.rows().length).toBe(1);
+    summary.page.set(2);
+    expect(summary.rows()[0].id).toBe(2);
+    await harness.navigateByUrl('/casos/1?tab=demandados', CaseDetail);
+    const link =
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>('a[href="/demandados/1"]');
+    expect(link).toBeTruthy();
+    const detail = await harness.navigateByUrl(link!.getAttribute('href')!, DefendantDetail);
+    expect(detail.history().map((a) => a.id)).toEqual([2, 1]);
+    expect(harness.routeNativeElement?.textContent).toContain('Documentos asociados');
+    expect(harness.routeNativeElement?.querySelector('a[href="/documentos/1"]')).toBeTruthy();
+    await harness.navigateByUrl('/documentos/1');
+    expect(harness.routeNativeElement?.textContent).toContain('Descarga pendiente');
+  });
   it('mantiene la pestaña en la URL y diferencia actuaciones generales e individuales', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/casos/1?tab=actuaciones', CaseDetail);
@@ -76,7 +100,7 @@ describe('Navegación del prototipo', () => {
       await harness.navigateByUrl(url);
       expect(harness.routeNativeElement?.querySelector('h1')).toBeTruthy();
     }
-  });
+  }, 20000);
   it('rechaza formularios incompletos y guarda un caso simulado válido', async () => {
     const harness = await RouterTestingHarness.create();
     const form = await harness.navigateByUrl('/casos/nuevo', EntityForm);

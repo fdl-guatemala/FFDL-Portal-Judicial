@@ -21,8 +21,7 @@ export const routes: Routes = [
   },
   {
     path: ':id',
-    loadComponent: () =>
-      import('../../components/entity-detail/entity-detail').then((m) => m.EntityDetail),
+    loadComponent: () => import('./defendant-detail').then((m) => m.DefendantDetail),
     data: { feature },
   },
 ];

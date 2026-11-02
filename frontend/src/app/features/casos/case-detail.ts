@@ -8,12 +8,12 @@ import { RecordDetails } from '../../components/record-details/record-details';
 import { DataTable } from '../../components/data-table/data-table';
 import { Message } from '../../components/message/message';
 import { Tabs, Tab } from '../../components/tabs/tabs';
-import { Timeline } from '../../components/timeline/timeline';
+import { ActuationHistory } from '../../components/actuation-history/actuation-history';
 import { feature } from './casos.config';
 import { feature as demandados } from '../demandados/demandados.config';
 import { feature as documentos } from '../documentos/documentos.config';
 @Component({
-  imports: [RouterLink, PageHeader, RecordDetails, DataTable, Message, Tabs, Timeline],
+  imports: [RouterLink, PageHeader, RecordDetails, DataTable, Message, Tabs, ActuationHistory],
   templateUrl: './case-detail.html',
 })
 export class CaseDetail {
@@ -38,12 +38,27 @@ export class CaseDetail {
   );
   readonly title = computed(() => this.tabs().find((t) => t.key === this.active())!.label);
   readonly summary = feature.fields.filter((f) =>
-    ['sucursalId', 'correlativo', 'noExpediente', 'estadoId', 'version'].includes(f.key),
+    [
+      'sucursalId',
+      'correlativo',
+      'noAsistenciaFinanciera',
+      'noExpediente',
+      'juzgado',
+      'oficialId',
+      'tipoJuicioId',
+      'tipoGarantiaId',
+      'estadoId',
+      'fechaTrasladoJuridico',
+      'fechaPresentacionDemanda',
+      'version',
+    ].includes(f.key),
   );
   readonly general = feature.fields.filter((f) => !this.summary.includes(f));
   readonly financial = demandados.fields.filter((f) => !['casoId', 'version'].includes(f.key));
   readonly documentFields = documentos.fields.filter((f) =>
-    ['nombre', 'demandadoId', 'tipo', 'tamanoBytes', 'subidoEn'].includes(f.key),
+    ['nombre', 'casoId', 'demandadoId', 'tipo', 'tamanoBytes', 'subidoEn', 'subidoPor'].includes(
+      f.key,
+    ),
   );
   readonly auditFields: Field[] = [
     { key: 'fecha', label: 'Fecha' },

@@ -22,6 +22,12 @@ import { MockStore } from '../../core/services/mock-store';
             </p>
           }
           <p class="description">{{ entry['descripcion'] }}</p>
+          <p>
+            Caso:
+            <a [routerLink]="['/casos', entry['casoId']]">{{
+              store.label('casos', entry['casoId'])
+            }}</a>
+          </p>
           <p>Usuario que registra: #{{ entry['usuarioId'] }}</p>
           <a [routerLink]="['/actuaciones', entry.id]">Ver actuación #{{ entry.id }}</a>
         </article>

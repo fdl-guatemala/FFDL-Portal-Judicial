@@ -3,8 +3,7 @@ import { feature } from './casos.config';
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () =>
-      import('../../components/entity-list/entity-list').then((m) => m.EntityList),
+    loadComponent: () => import('./case-summary').then((m) => m.CaseSummary),
     data: { feature },
   },
   {

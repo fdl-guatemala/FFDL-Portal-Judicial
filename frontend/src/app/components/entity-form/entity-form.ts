@@ -33,7 +33,7 @@ import { Message } from '../message/message';
       @if (feature.key === 'documentos') {
         <label for="demo-file">Seleccionar archivo (solo metadatos)</label
         ><input id="demo-file" type="file" (change)="fileSelected($event)" />
-        <p>El archivo no se sube ni se almacena. La descarga será un texto de demostración.</p>
+        <p>El archivo no se sube ni se almacena. Visualización y descarga pendientes de integración.</p>
       }
       <form [formGroup]="form" (ngSubmit)="requestSave()" novalidate>
         <div class="form-grid">
@@ -93,6 +93,8 @@ export class EntityForm {
       let value: Value = this.existing?.[f.key] ?? (f.type === 'checkbox' ? false : null);
       if (f.key === 'casoId' && !this.id)
         value = Number(this.route.snapshot.queryParamMap.get('casoId')) || null;
+      if (f.key === 'demandadoId' && !this.id)
+        value = Number(this.route.snapshot.queryParamMap.get('demandadoId')) || null;
       if (f.key === 'sucursalId' && !this.store.session.global())
         value = this.store.session.profile().sucursalId;
       controls[f.key] = new FormControl<Value>(value, validators);

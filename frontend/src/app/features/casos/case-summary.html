@@ -1,0 +1,64 @@
+<app-page-header
+  title="Resumen general de casos"
+  description="FFDL · Portal Judicial · Prototipo con datos simulados"
+>
+  @if (store.canWrite('casos', true)) {
+    <a routerLink="/casos/nuevo">Crear caso</a>
+  }
+</app-page-header>
+<div class="filters">
+  <app-search-bar [(query)]="query" />
+  <label
+    >Sucursal<select (change)="branch.set(value($event))">
+      <option value="">Todas las autorizadas</option>
+      @for (b of store.list('sucursales'); track b.id) {
+        @if (store.session.global() || b.id === store.session.profile().sucursalId) {
+          <option [value]="b.id">{{ b['nombre'] }}</option>
+        }
+      }
+    </select></label
+  >
+  <label
+    >Estado<select (change)="state.set(value($event))">
+      <option value="">Todos</option>
+      @for (s of store.list('estados'); track s.id) {
+        <option [value]="s.id">{{ s['nombre'] }}</option>
+      }
+    </select></label
+  >
+  <label
+    >Tipo de juicio<select (change)="trial.set(value($event))">
+      <option value="">Todos</option>
+      @for (s of store.list('tipos-juicio'); track s.id) {
+        <option [value]="s.id">{{ s['nombre'] }}</option>
+      }
+    </select></label
+  >
+  <label>Traslado desde<input type="date" (input)="from.set(value($event))" /></label
+  ><label>Hasta<input type="date" (input)="to.set(value($event))" /></label>
+  <label
+    >Ordenar por<select [value]="order()" (change)="order.set(value($event))">
+      @for (f of allFields; track f.key) {
+        <option [value]="f.key">{{ f.label }}</option>
+      }
+    </select></label
+  ><button type="button" (click)="descending.set(!descending())">
+    {{ descending() ? 'Descendente' : 'Ascendente' }}
+  </button>
+</div>
+<p>
+  Busque por correlativo, expediente, asistencia financiera o demandado. El correlativo se
+  identifica junto con su sucursal.
+</p>
+<app-column-selector [fields]="allFields" [(selected)]="selected" />
+<app-data-table
+  caption="Expedientes autorizados, una fila por caso"
+  entity="casos"
+  [fields]="fields()"
+  [rows]="rows()"
+/>
+<app-pagination [total]="filtered().length" [(size)]="size" [(page)]="page" />
+<p>
+  Total a cobrar pendiente de validar con el Excel original. Los importes individuales se consultan
+  en cada demandado.
+</p>

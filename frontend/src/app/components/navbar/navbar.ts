@@ -6,7 +6,7 @@ import { MockStore } from '../../core/services/mock-store';
   selector: 'app-navbar',
   imports: [RouterLink],
   template: ` <header class="navbar">
-    <a routerLink="/dashboard">webJudicial</a
+    <a routerLink="/casos">FFDL · Portal Judicial</a
     ><span>Prototipo · datos ficticios · cambios solo en memoria</span>
     <span
       >Usuario: {{ session.profile().nombre }} · {{ session.profile().rol }} · Sucursal:

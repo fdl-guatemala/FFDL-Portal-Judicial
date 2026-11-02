@@ -39,7 +39,7 @@
             >Buscar y filtrar actuaciones</a
           >
         </div>
-        <app-timeline [entries]="related('actuaciones', record.id)" />
+        <app-actuation-history [entries]="related('actuaciones', record.id)" />
       }
       @case ('documentos') {
         <p>Metadatos de demostración. Los archivos no se almacenan.</p>

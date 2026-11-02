@@ -23,7 +23,7 @@ import { Message } from '../message/message';
       }
       @if (feature.key === 'documentos') {
         <p>Archivo simulado: no hay un archivo almacenado.</p>
-        <button type="button" (click)="download()">Descargar demostración (.txt)</button
+        <button type="button" disabled>Descarga pendiente de integración</button
         ><app-message [text]="message()" />
       }
     } @else {
@@ -43,20 +43,4 @@ export class EntityDetail {
   });
   readonly row = computed(() => this.store.find(this.feature.key, Number(this.params().get('id'))));
   readonly message = signal('');
-  download() {
-    const blob = new Blob(
-      [
-        'SIMULACIÓN webJudicial. Este texto no contiene el archivo original.\n' +
-          this.row()?.['nombre'],
-      ],
-      { type: 'text/plain;charset=utf-8' },
-    );
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'demostracion-webJudicial.txt';
-    link.click();
-    URL.revokeObjectURL(url);
-    this.message.set('Descarga simulada: se generó un texto de demostración.');
-  }
 }
