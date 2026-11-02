@@ -66,8 +66,14 @@ describe('Navegación del prototipo', () => {
     await TestBed.inject(Router).navigateByUrl('/dashboard');
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent).toContain(
-      'Resumen de expedientes',
+      'Resumen de expedientes judiciales',
     );
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('app-case-summary table')).toBeTruthy();
+    expect(page.querySelector('main .metrics')).toBeNull();
+    expect(page.querySelector('main')?.textContent).not.toContain('Accesos rápidos');
+    expect([...page.querySelectorAll('thead th')].map(th => th.textContent?.trim())).toContain('Oficial');
+    expect(page.querySelector('nav a[href="/dashboard"]')?.textContent).toContain('Resumen');
   });
   it('permite abrir listados, formularios y detalles de todas las funcionalidades', async () => {
     const harness = await RouterTestingHarness.create();
@@ -92,6 +98,8 @@ describe('Navegación del prototipo', () => {
     }
     for (const url of [
       '/login',
+      '/dashboard',
+      '/panel-control',
       '/auditoria',
       '/auditoria/1',
       '/acceso-denegado',

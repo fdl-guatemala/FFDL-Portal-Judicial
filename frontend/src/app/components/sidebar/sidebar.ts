@@ -32,6 +32,7 @@ export class Sidebar {
   readonly session = inject(Session);
   readonly links = [
     ['dashboard', 'Resumen'],
+    ['panel-control', 'Panel de control'],
     ['casos', 'Casos'],
     ['demandados', 'Demandados'],
     ['actuaciones', 'Actuaciones'],

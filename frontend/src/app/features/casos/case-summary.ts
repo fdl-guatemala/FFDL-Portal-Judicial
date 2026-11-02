@@ -9,6 +9,7 @@ import { ColumnSelector } from '../../components/column-selector/column-selector
 import { Pagination } from '../../components/pagination/pagination';
 import { feature } from './casos.config';
 @Component({
+  selector: 'app-case-summary',
   imports: [RouterLink, PageHeader, SearchBar, DataTable, ColumnSelector, Pagination],
   templateUrl: './case-summary.html',
 })
@@ -38,6 +39,7 @@ export class CaseSummary {
     'fechaTrasladoJuridico',
     'juzgado',
     'noExpediente',
+    'oficialId',
     'tipoJuicioId',
     'estadoId',
     'ultimaGestion',

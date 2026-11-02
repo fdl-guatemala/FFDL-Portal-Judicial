@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/access';
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'casos' },
+  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
     path: 'login',
     title: 'Inicio de sesión',
@@ -11,6 +11,11 @@ export const routes: Routes = [
     path: 'dashboard',
     title: 'Resumen',
     loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
+  },
+  {
+    path: 'panel-control',
+    title: 'Panel de control',
+    loadComponent: () => import('./features/dashboard/control-panel').then((m) => m.ControlPanel),
   },
   {
     path: 'sucursales',
