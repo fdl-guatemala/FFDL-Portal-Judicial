@@ -136,6 +136,14 @@ export const feature: Feature = {
       readonly: true,
     },
   ],
-  columns: ['noExpediente', 'correlativo', 'sucursalId', 'estadoId'],
+  columns: [
+    'noExpediente',
+    'correlativo',
+    'sucursalId',
+    'estadoId',
+    'fechaTrasladoJuridico',
+    'juzgado',
+    'version',
+  ],
   admin: false,
 };

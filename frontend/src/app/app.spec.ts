@@ -6,9 +6,37 @@ import { MockStore } from './core/services/mock-store';
 import { Session } from './core/services/session';
 import { EntityForm } from './components/entity-form/entity-form';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { CaseDetail } from './features/casos/case-detail';
 
 describe('Navegación del prototipo', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter(routes)] }));
+  it('mantiene la pestaña en la URL y diferencia actuaciones generales e individuales', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/casos/1?tab=actuaciones', CaseDetail);
+    expect(harness.routeNativeElement?.querySelectorAll('.timeline article').length).toBe(2);
+    expect(harness.routeNativeElement?.textContent).toContain('General del expediente');
+    expect(harness.routeNativeElement?.textContent).toContain('Individual');
+    expect(
+      harness.routeNativeElement?.querySelector('.tabs [aria-current="page"]')?.textContent,
+    ).toContain('Actuaciones');
+    await harness.navigateByUrl('/casos/1?tab=documentos');
+    expect(harness.routeNativeElement?.querySelector('caption')?.textContent).toContain(
+      'Documentos',
+    );
+    await harness.navigateByUrl('/casos/1?tab=demandados');
+    expect(harness.routeNativeElement?.textContent).toContain('Costas procesales');
+  });
+  it('limita la auditoría del expediente al rol Admin y al caso seleccionado', async () => {
+    const harness = await RouterTestingHarness.create();
+    const detail = await harness.navigateByUrl('/casos/1?tab=auditoria', CaseDetail);
+    expect(detail.active()).toBe('auditoria');
+    expect(detail.auditRows().every((a) => a['registroId'] === 1)).toBe(true);
+    TestBed.inject(Session).select(2);
+    harness.detectChanges();
+    expect(detail.tabs().some((t) => t.key === 'auditoria')).toBe(false);
+    expect(detail.active()).toBe('general');
+    expect(detail.auditRows()).toEqual([]);
+  });
   it('muestra la navegación y el resumen en la aplicación', async () => {
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/dashboard');

@@ -216,3 +216,39 @@ dialog {
     max-width: 100%;
   }
 }
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  border: 0;
+  border-bottom: 1px solid #888;
+  padding: 0.5rem 0;
+}
+.tabs a {
+  padding: 0.6rem;
+  border: 1px solid #aaa;
+}
+.tabs .active {
+  font-weight: bold;
+  border-bottom: 3px solid #202020;
+  background: #eee;
+}
+.timeline {
+  list-style: none;
+  padding-left: 1.25rem;
+  border-left: 2px solid #777;
+}
+.timeline li {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #aaa;
+  border-left: 4px solid #555;
+}
+.timeline li.individual {
+  border-left-style: double;
+  border-left-width: 8px;
+}
+.description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
