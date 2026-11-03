@@ -10,6 +10,12 @@ import org.hibernate.annotations.CreationTimestamp;
 @Entity
 @Table(name = "documentos")
 public class Documento {
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
+    public Long getVersion() { return version; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;

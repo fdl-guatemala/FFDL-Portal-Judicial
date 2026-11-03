@@ -13,7 +13,8 @@ public record UsuarioDto(
         @NotNull @Positive Integer rolId,
         @Positive Integer sucursalId,
         Boolean activo,
-        @JsonProperty(access = JsonProperty.Access.READ_ONLY) LocalDateTime creadoEn
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) LocalDateTime creadoEn,
+        @PositiveOrZero Long version
 ) {
     @Override
     public String toString() { return "UsuarioDto[credenciales protegidas]"; }

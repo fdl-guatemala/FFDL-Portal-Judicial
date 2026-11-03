@@ -13,5 +13,6 @@ public record DocumentoDto(
         @NotBlank @Size(max = 100) String tipo,
         @NotNull @Positive Integer tamanoBytes,
         @JsonProperty(access = JsonProperty.Access.READ_ONLY) Integer subidoPor,
-        @JsonProperty(access = JsonProperty.Access.READ_ONLY) LocalDateTime subidoEn
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) LocalDateTime subidoEn,
+        @PositiveOrZero Long version
 ) {}

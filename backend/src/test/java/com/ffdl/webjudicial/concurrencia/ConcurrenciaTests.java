@@ -50,6 +50,10 @@ class ConcurrenciaTests {
     @Autowired CasoRepository casoRepo;
     @Autowired DemandadoRepository demandadoRepo;
     @Autowired GrupoRepository grupoRepo;
+    @Autowired com.ffdl.webjudicial.usuarios.service.UsuarioService administracion;
+    @Autowired com.ffdl.webjudicial.casos.service.RegistroExpedienteService registro;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.ffdl.webjudicial.auditoria.service.AuditoriaService auditoriaService;
     @Autowired SucursalRepository sucursalRepo;
     @Autowired UsuarioRepository usuarioRepo;
     @Autowired RolRepository rolRepo;
@@ -58,11 +62,13 @@ class ConcurrenciaTests {
     @jakarta.persistence.PersistenceContext jakarta.persistence.EntityManager em;
     private int admin, operativo, sucursal, destinoSucursal, caso, otroCaso, demandado, grupo, otroGrupo;
     private ExecutorService workers;
+    private String prefijoRegistro;
 
     @BeforeEach
     void preparar() {
         assertThat(jdbc.queryForObject("select current_database()", String.class)).isEqualTo("webjudicial_test");
         workers = Executors.newFixedThreadPool(2);
+        prefijoRegistro = "R" + UUID.randomUUID().toString().substring(0, 12);
         new TransactionTemplate(manager).executeWithoutResult(tx -> {
             String marca = UUID.randomUUID().toString().substring(0, 8);
             Sucursal a = sucursalRepo.save(new Sucursal("C" + marca, "Concurrencia"));
@@ -94,6 +100,7 @@ class ConcurrenciaTests {
             jdbc.update("delete from demandados where caso_id in (select id from casos where sucursal_id in (?,?))", sucursal, destinoSucursal);
             jdbc.update("delete from casos where sucursal_id in (?,?)", sucursal, destinoSucursal);
             jdbc.update("delete from grupos where id in (?,?)", grupo, otroGrupo);
+            jdbc.update("delete from grupos where codigo like ?", prefijoRegistro + "%");
             jdbc.update("delete from usuarios where id in (?,?)", admin, operativo);
             jdbc.update("delete from sucursales where id in (?,?)", sucursal, destinoSucursal);
         });
@@ -188,8 +195,8 @@ class ConcurrenciaTests {
     }
 
     private void relacion(boolean documento) {
-        if (documento) documentos.crear(new DocumentoDto(null, caso, demandado, "Prueba", "/prueba", "application/pdf", 1, null, null));
-        else actuaciones.crear(new ActuacionDto(null, caso, demandado, LocalDate.now(), "Prueba", null));
+        if (documento) documentos.crear(new DocumentoDto(null, caso, demandado, "Prueba", "/prueba", "application/pdf", 1, null, null, 0L));
+        else actuaciones.crear(new ActuacionDto(null, caso, demandado, LocalDate.now(), "Prueba", null, 0L));
     }
 
     @ParameterizedTest
@@ -216,12 +223,12 @@ class ConcurrenciaTests {
     void modificacionDeRelacionTambienEsperaYRevalidaDemandado(boolean documento) throws Exception {
         var id = new java.util.concurrent.atomic.AtomicReference<Integer>();
         assertThat(ejecutar(admin, () -> {
-            if (documento) id.set(documentos.crear(new DocumentoDto(null, caso, null, "General", "/prueba", "application/pdf", 1, null, null)).id());
-            else id.set(actuaciones.crear(new ActuacionDto(null, caso, null, LocalDate.now(), "General", null)).id());
+            if (documento) id.set(documentos.crear(new DocumentoDto(null, caso, null, "General", "/prueba", "application/pdf", 1, null, null, 0L)).id());
+            else id.set(actuaciones.crear(new ActuacionDto(null, caso, null, LocalDate.now(), "General", null, 0L)).id());
         }, () -> {})).isEqualTo(200);
         int resultado = esperarBloqueoYResolver(() -> demandados.actualizar(demandado, demandadoDto(otroCaso, 0L)), admin, () -> {
-            if (documento) documentos.actualizar(id.get(), new DocumentoDto(null, caso, demandado, "Individual", "/prueba", "application/pdf", 1, null, null));
-            else actuaciones.actualizar(id.get(), new ActuacionDto(null, caso, demandado, LocalDate.now(), "Individual", null));
+            if (documento) documentos.actualizar(id.get(), new DocumentoDto(null, caso, demandado, "Individual", "/prueba", "application/pdf", 1, null, null, 0L));
+            else actuaciones.actualizar(id.get(), new ActuacionDto(null, caso, demandado, LocalDate.now(), "Individual", null, 0L));
         });
         assertThat(resultado).isEqualTo(403);
         assertThat(jdbc.queryForObject("select demandado_id from " + (documento ? "documentos" : "actuaciones") + " where id=?", Integer.class, id.get())).isNull();
@@ -255,5 +262,209 @@ class ConcurrenciaTests {
         assertThat(ejecutar(admin, () -> casos.actualizar(caso, casoDto(sucursal, 1, grupo, "No", null)), () -> {})).isEqualTo(400);
         assertThat(ejecutar(admin, () -> grupos.actualizar(grupo, new GrupoDto(null, "G" + grupo, "No", null)), () -> {})).isEqualTo(400);
         assertThat(ejecutar(admin, () -> demandados.actualizar(demandado, demandadoDto(caso, null)), () -> {})).isEqualTo(400);
+    }
+
+    @Test
+    void falloPosteriorAEscrituraFinancieraRevierteDatosYVersionEnOtraTransaccion() {
+        String consulta = "select nombre,capital,saldo_sistema,costas_procesales,version,caso_id from demandados where id=?";
+        var anterior = new TransactionTemplate(manager).execute(tx -> jdbc.queryForMap(consulta, demandado));
+        var transaccionFallida = new java.util.concurrent.atomic.AtomicLong();
+        var formulario = new DemandadoDto(null, caso, "No conservar", null, new java.math.BigDecimal("100.00"),
+                null, null, null, null, null, null, null, null, 0L);
+        assertThatThrownBy(() -> ejecutar(admin, () -> demandados.actualizar(demandado, formulario), () -> {
+            // saveAndFlush ya envio el UPDATE a PostgreSQL, aun sin commit.
+            var escrito = jdbc.queryForMap(consulta, demandado);
+            assertThat((java.math.BigDecimal) escrito.get("capital")).isEqualByComparingTo("100");
+            assertThat((java.math.BigDecimal) escrito.get("saldo_sistema")).isEqualByComparingTo("100");
+            assertThat((java.math.BigDecimal) escrito.get("costas_procesales")).isEqualByComparingTo("10");
+            assertThat(((Number) escrito.get("version")).longValue()).isEqualTo(1);
+            transaccionFallida.set(jdbc.queryForObject("select txid_current()", Long.class));
+            throw new IllegalStateException("Fallo simulado despues de escritura financiera");
+        })).isInstanceOf(IllegalStateException.class).hasMessage("Fallo simulado despues de escritura financiera");
+        new TransactionTemplate(manager).executeWithoutResult(tx -> {
+            assertThat(jdbc.queryForObject("select txid_current()", Long.class)).isNotEqualTo(transaccionFallida.get());
+            assertThat(jdbc.queryForMap(consulta, demandado)).isEqualTo(anterior);
+        });
+    }
+
+    @Test
+    void auditoriaExigeTransaccionActivaSinCrearUnaIndependiente() {
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                Integer.toString(operativo), null, List.of(new SimpleGrantedAuthority("ROLE_Asistente"))));
+        long cantidad = jdbc.queryForObject("select count(*) from auditoria", Long.class);
+        var evento = new com.ffdl.webjudicial.auditoria.dto.AuditoriaDto(null, operativo, "MODIFICAR", "casos", caso,
+                null, java.util.Map.of("juzgado", "No guardar"), null);
+        assertThatThrownBy(() -> auditoriaService.crear(evento))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+        assertThat(jdbc.queryForObject("select count(*) from auditoria", Long.class)).isEqualTo(cantidad);
+    }
+
+    @Test
+    void intentoDeSuplantacionRevierteCambioDeNegocioYAuditoriaEnOtraTransaccion() {
+        String consulta = "select juzgado,version from casos where id=?";
+        var anterior = new TransactionTemplate(manager).execute(tx -> jdbc.queryForMap(consulta, caso));
+        long eventos = jdbc.queryForObject("select count(*) from auditoria", Long.class);
+        int resultado = ejecutar(operativo, () -> {
+            casos.actualizar(caso, casoDto(sucursal, 1, grupo, "No conservar", 0L));
+            assertThat(jdbc.queryForObject("select version from casos where id=?", Long.class, caso)).isEqualTo(1L);
+            auditoriaService.crear(new com.ffdl.webjudicial.auditoria.dto.AuditoriaDto(null, admin, "MODIFICAR",
+                    "casos", caso, null, java.util.Map.of("juzgado", "Suplantado"), null));
+        }, () -> {});
+        assertThat(resultado).isEqualTo(403);
+        new TransactionTemplate(manager).executeWithoutResult(tx -> {
+            assertThat(jdbc.queryForMap(consulta, caso)).isEqualTo(anterior);
+            assertThat(jdbc.queryForObject("select count(*) from auditoria", Long.class)).isEqualTo(eventos);
+        });
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"crearDemandado", "editarDemandado", "crearGrupo", "editarGrupo",
+            "crearDocumento", "editarDocumento", "crearUsuario", "editarUsuario", "eliminarUsuario"})
+    void falloDeAuditoriaRevierteCadaOperacionPendiente(String operacion) {
+        Integer documento = new TransactionTemplate(manager).execute(tx -> {
+            var doc = new com.ffdl.webjudicial.documentos.entity.Documento(caso, null, "Original", "/original", "application/pdf", 5, admin);
+            em.persist(doc);
+            return doc.getId();
+        });
+        var anterior = new TransactionTemplate(manager).execute(tx -> estadoOperaciones());
+        com.ffdl.webjudicial.auditoria.service.AuditoriaService spy = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(auditoriaService);
+        org.mockito.Mockito.doAnswer(invocacion -> {
+            invocacion.callRealMethod();
+            em.flush();
+            throw new IllegalStateException("Fallo de auditoria pendiente");
+        }).when(spy).crear(org.mockito.ArgumentMatchers.any());
+        Runnable trabajo = () -> {
+            switch (operacion) {
+                case "crearDemandado" -> demandados.crear(new DemandadoDto(null, caso, "Nuevo", null,
+                        java.math.BigDecimal.TEN, null, null, null, null, null, null, null, null, null));
+                case "editarDemandado" -> demandados.actualizar(demandado, demandadoDto(caso, 0L));
+                case "crearGrupo" -> grupos.crear(new GrupoDto(null, prefijoRegistro, "Nuevo", null));
+                case "editarGrupo" -> grupos.actualizar(grupo, new GrupoDto(null, prefijoRegistro, "Editado", 0L));
+                case "crearDocumento" -> documentos.crear(new DocumentoDto(null, caso, null, "Nuevo", "/nuevo", "application/pdf", 1, null, null, 0L));
+                case "editarDocumento" -> documentos.actualizar(documento, new DocumentoDto(null, caso, null, "Editado", "/editado", "application/pdf", 2, null, null, 0L));
+                case "crearUsuario" -> administracion.crear(usuarioEntrada("nuevo-" + prefijoRegistro + "@example.test"));
+                case "editarUsuario" -> administracion.actualizar(operativo, usuarioEntrada("editado-" + prefijoRegistro + "@example.test"));
+                case "eliminarUsuario" -> administracion.eliminar(operativo, 0L);
+            }
+        };
+        assertThatThrownBy(() -> ejecutar(admin, trabajo, () -> {})).isInstanceOf(IllegalStateException.class)
+                .hasMessage("Fallo de auditoria pendiente");
+        new TransactionTemplate(manager).executeWithoutResult(tx -> assertThat(estadoOperaciones()).isEqualTo(anterior));
+    }
+
+    private com.ffdl.webjudicial.usuarios.dto.UsuarioDto usuarioEntrada(String correo) {
+        int rol = new TransactionTemplate(manager).execute(tx -> rolRepo.findByNombre("Asistente").orElseThrow().getId());
+        return new com.ffdl.webjudicial.usuarios.dto.UsuarioDto(null, "Editado", correo, "Solo-pruebas-123!", rol, sucursal, true, null, 0L);
+    }
+
+    private java.util.Map<String, Object> estadoOperaciones() {
+        return jdbc.queryForMap("select "
+                + "(select jsonb_agg(to_jsonb(d) order by id)::text from demandados d) personas, "
+                + "(select jsonb_agg(to_jsonb(g) order by id)::text from grupos g) grupos, "
+                + "(select jsonb_agg(to_jsonb(d) order by id)::text from documentos d) documentos, "
+                + "(select jsonb_agg(jsonb_build_array(id,nombre,correo,rol_id,sucursal_id,activo) order by id)::text from usuarios) usuarios, "
+                + "(select count(*) from auditoria) eventos");
+    }
+
+    @Test
+    void eliminacionConReferenciasConservaUsuarioYAuditoriaHistorica() {
+        ejecutar(operativo, () -> auditoriaService.crear(new com.ffdl.webjudicial.auditoria.dto.AuditoriaDto(null,
+                operativo, "CREAR", "casos", caso, null, java.util.Map.of("referencia", "Conservar"), null)), () -> {});
+        long cantidad = jdbc.queryForObject("select count(*) from auditoria", Long.class);
+        assertThat(ejecutar(admin, () -> administracion.eliminar(operativo, 0L), () -> {})).isEqualTo(409);
+        new TransactionTemplate(manager).executeWithoutResult(tx -> {
+            assertThat(usuarioRepo.existsById(operativo)).isTrue();
+            assertThat(jdbc.queryForObject("select count(*) from auditoria", Long.class)).isEqualTo(cantidad);
+            assertThat(jdbc.queryForObject("select count(*) from auditoria where usuario_id=?", Integer.class, operativo)).isEqualTo(1);
+        });
+    }
+
+    private com.ffdl.webjudicial.casos.dto.RegistroCompletoDto registroDto(int correlativo, String codigo, boolean fallaFinanzas) {
+        var persona = new com.ffdl.webjudicial.casos.dto.DemandadoRegistroDto(null, null, "Individual", null,
+                new java.math.BigDecimal("100"), null, null, null, null, null, null);
+        var invalido = new com.ffdl.webjudicial.casos.dto.DemandadoRegistroDto(null, null, "Desbordamiento", null,
+                new java.math.BigDecimal("9999999999.99"), java.math.BigDecimal.ONE, null, null, null, null, null);
+        return new com.ffdl.webjudicial.casos.dto.RegistroCompletoDto(casoDto(sucursal, correlativo, null, null, null),
+                new com.ffdl.webjudicial.casos.dto.GrupoNuevoDto(null, codigo, "Nuevo"),
+                fallaFinanzas ? List.of(persona, invalido) : List.of(persona));
+    }
+
+    private com.ffdl.webjudicial.casos.dto.VincularGrupoDto vinculo(String codigo) {
+        return new com.ffdl.webjudicial.casos.dto.VincularGrupoDto(0L,
+                new com.ffdl.webjudicial.casos.dto.GrupoNuevoDto(null, codigo, "Nuevo"));
+    }
+
+    private java.util.Map<String, Object> conteosRegistro() {
+        return jdbc.queryForMap("select (select count(*) from casos) casos, (select count(*) from grupos) grupos, "
+                + "(select count(*) from demandados) demandados, (select count(*) from auditoria) auditoria");
+    }
+
+    @Test
+    void falloDelUltimoDemandadoRevierteCasoGrupoPrimerDemandadoYAuditoria() {
+        var anterior = new TransactionTemplate(manager).execute(tx -> conteosRegistro());
+        assertThat(ejecutar(operativo, () -> registro.registrar(registroDto(41, prefijoRegistro, true)), () -> {})).isEqualTo(400);
+        new TransactionTemplate(manager).executeWithoutResult(tx -> assertThat(conteosRegistro()).isEqualTo(anterior));
+    }
+
+    @Test
+    void falloDespuesDeAuditarRevierteRegistroCompleto() {
+        var anterior = new TransactionTemplate(manager).execute(tx -> conteosRegistro());
+        // Configurar el spy real sin invocar el interceptor MANDATORY fuera de una transaccion.
+        com.ffdl.webjudicial.auditoria.service.AuditoriaService auditoriaSpy =
+                org.springframework.test.util.AopTestUtils.getUltimateTargetObject(auditoriaService);
+        org.mockito.Mockito.doAnswer(invocacion -> {
+            Object resultado = invocacion.callRealMethod();
+            var evento = (com.ffdl.webjudicial.auditoria.dto.AuditoriaDto) invocacion.getArgument(0);
+            if (evento.accion().equals("VINCULAR_GRUPO")) {
+                em.flush();
+                assertThat(jdbc.queryForObject("select count(*) from grupos where codigo=?", Integer.class, prefijoRegistro)).isEqualTo(1);
+                throw new IllegalStateException("Fallo posterior a auditoria");
+            }
+            return resultado;
+        }).when(auditoriaSpy).crear(org.mockito.ArgumentMatchers.any());
+        assertThatThrownBy(() -> ejecutar(operativo, () -> registro.registrar(registroDto(41, prefijoRegistro, false)), () -> {}))
+                .isInstanceOf(IllegalStateException.class).hasMessage("Fallo posterior a auditoria");
+        new TransactionTemplate(manager).executeWithoutResult(tx -> assertThat(conteosRegistro()).isEqualTo(anterior));
+    }
+
+    @Test
+    void vinculacionesSimultaneasSoloCreanUnGrupoSinHuerfanos() throws Exception {
+        assertThat(simultaneas(() -> registro.vincular(otroCaso, vinculo(prefijoRegistro + "A")),
+                () -> registro.vincular(otroCaso, vinculo(prefijoRegistro + "B")))).containsExactlyInAnyOrder(200, 409);
+        assertThat(jdbc.queryForObject("select count(*) from grupos where codigo like ?", Integer.class, prefijoRegistro + "%")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from casos where id=? and grupo_id is not null", Integer.class, otroCaso)).isEqualTo(1);
+    }
+
+    @Test
+    void registrosConcurrentesConCodigoDuplicadoNoDejanCasosParciales() throws Exception {
+        assertThat(simultaneas(() -> registro.registrar(registroDto(41, prefijoRegistro, false)),
+                () -> registro.registrar(registroDto(42, prefijoRegistro, false)))).containsExactlyInAnyOrder(200, 409);
+        assertThat(jdbc.queryForObject("select count(*) from grupos where codigo=?", Integer.class, prefijoRegistro)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from casos where sucursal_id=? and correlativo in (41,42)", Integer.class, sucursal)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from demandados where caso_id in (select id from casos where sucursal_id=? and correlativo in (41,42))", Integer.class, sucursal)).isEqualTo(1);
+    }
+
+    @Test
+    void trasladoConcurrenteRevalidaSucursalAntesDeCrearGrupo() throws Exception {
+        int resultado = esperarBloqueoYResolver(() -> casos.actualizar(otroCaso, casoDto(destinoSucursal, 2, null, null, 0L)),
+                operativo, () -> registro.vincular(otroCaso, vinculo(prefijoRegistro)));
+        assertThat(resultado).isEqualTo(404);
+        assertThat(jdbc.queryForObject("select count(*) from grupos where codigo=?", Integer.class, prefijoRegistro)).isZero();
+    }
+
+    @Test
+    void edicionesFinancierasConcurrentesNoMezclanBasesNiDerivados() throws Exception {
+        java.util.function.Function<String, DemandadoDto> formulario = capital -> new DemandadoDto(null, caso,
+                "Finanzas", null, new java.math.BigDecimal(capital), null, null, new java.math.BigDecimal("999"),
+                null, new java.math.BigDecimal("999"), null, null, null, 0L);
+        assertThat(simultaneas(() -> demandados.actualizar(demandado, formulario.apply("100.00")),
+                () -> demandados.actualizar(demandado, formulario.apply("200.00"))))
+                .containsExactlyInAnyOrder(200, 409);
+        var fila = jdbc.queryForMap("select capital,saldo_sistema,costas_procesales,version from demandados where id=?", demandado);
+        var capital = (java.math.BigDecimal) fila.get("capital");
+        assertThat((java.math.BigDecimal) fila.get("saldo_sistema")).isEqualByComparingTo(capital);
+        assertThat((java.math.BigDecimal) fila.get("costas_procesales"))
+                .isEqualByComparingTo(capital.multiply(new java.math.BigDecimal("0.10")));
+        assertThat(((Number) fila.get("version")).longValue()).isEqualTo(1);
     }
 }

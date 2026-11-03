@@ -30,7 +30,7 @@ class CasoServiceTests {
     final AuditoriaService auditoria = mock(AuditoriaService.class);
     final CasoService service = new CasoService(repository, sucursales, mock(TipoGarantiaRepository.class),
             mock(OficialRepository.class), mock(TipoJuicioRepository.class), mock(EstadoRepository.class),
-            acceso, relaciones, auditoria);
+            acceso, relaciones, auditoria, mock(com.ffdl.webjudicial.grupos.repository.GrupoRepository.class));
     final AccesoExpedientes.Alcance admin = new AccesoExpedientes.Alcance(7, null, true, true);
     Caso caso;
 

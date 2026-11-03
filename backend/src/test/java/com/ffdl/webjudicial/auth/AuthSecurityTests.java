@@ -80,7 +80,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         EstadoController.class, OficialController.class, TipoJuicioController.class, TipoGarantiaController.class},
         properties = {"app.security.jwt.ttl=PT1H", "app.security.bootstrap.enabled=false"})
 @Import({SecurityConfig.class, JwtConfig.class, SecurityErrors.class, UsuarioJwtConverter.class,
-        UsuarioSecurityService.class, AuthService.class, AuthExceptionHandler.class, UsuarioService.class})
+        UsuarioSecurityService.class, AuthService.class, AuthExceptionHandler.class, UsuarioService.class,
+        com.ffdl.webjudicial.auth.security.AccesoExpedientes.class})
 class AuthSecurityTests {
     private static final String PASSWORD = "Solo-pruebas-123!";
     private static final String HASH = new BCryptPasswordEncoder().encode(PASSWORD);
@@ -119,6 +120,7 @@ class AuthSecurityTests {
         when(usuarios.findByCorreo(admin.getCorreo())).thenReturn(Optional.of(admin));
         when(usuarios.findByCorreo(asesor.getCorreo())).thenReturn(Optional.of(asesor));
         when(usuarios.findById(1)).thenReturn(Optional.of(admin));
+        when(roles.bloquearAdmin()).thenReturn(Optional.of(admin.getRol()));
         when(usuarios.findById(2)).thenReturn(Optional.of(asesor));
     }
 
@@ -248,16 +250,34 @@ class AuthSecurityTests {
         for (String method : List.of("POST", "PUT")) {
             mvc.perform(request(HttpMethod.valueOf(method), "/api/usuarios" + (method.equals("PUT") ? "/1" : ""))
                             .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"nombre\":\"Prueba\",\"correo\":\"nuevo@example.test\",\"contrasena\":\"Solo-pruebas-123!\",\"rolId\":1}"))
+                            .content("{\"nombre\":\"Prueba\",\"correo\":\"nuevo@example.test\",\"contrasena\":\"Solo-pruebas-123!\",\"rolId\":1,\"version\":0}"))
                     .andExpect(status().is(method.equals("POST") ? 201 : 200))
                     .andExpect(jsonPath("contrasenaHash").doesNotExist()).andExpect(jsonPath("contrasena").doesNotExist());
         }
         var captor = org.mockito.ArgumentCaptor.forClass(Usuario.class);
-        verify(usuarios, times(2)).save(captor.capture());
+        verify(usuarios).save(captor.capture());
+        verify(usuarios).saveAndFlush(captor.capture());
         assertThat(captor.getAllValues()).allSatisfy(usuario -> {
             assertThat(usuario.getContrasenaHash()).isNotEqualTo(PASSWORD);
             assertThat(new BCryptPasswordEncoder().matches(PASSWORD, usuario.getContrasenaHash())).isTrue();
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void conflictosJpaDeUsuariosResponden409SinDetallesInternos(boolean optimista) throws Exception {
+        when(roles.findById(1)).thenReturn(Optional.of(admin.getRol()));
+        RuntimeException conflicto = optimista
+                ? new org.springframework.orm.ObjectOptimisticLockingFailureException(Usuario.class, 1)
+                : new org.springframework.dao.PessimisticLockingFailureException("Detalle interno sensible");
+        when(usuarios.saveAndFlush(any())).thenThrow(conflicto);
+        String respuesta = mvc.perform(put("/api/usuarios/1")
+                        .header("Authorization", "Bearer " + token(encoder, "1", Instant.now().plusSeconds(3600)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Editado\",\"correo\":\"admin@example.test\",\"contrasena\":\"Solo-pruebas-123!\",\"rolId\":1,\"version\":0}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("status").value(409))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(respuesta).doesNotContain("Detalle interno sensible", "Usuario.class", "contrasenaHash");
     }
 
     private String login(String correo, String password) throws Exception {
@@ -282,6 +302,7 @@ class AuthSecurityTests {
         ReflectionTestUtils.setField(rol, "id", id);
         Usuario usuario = new Usuario("Prueba", correo, HASH, rol, null);
         ReflectionTestUtils.setField(usuario, "id", id);
+        ReflectionTestUtils.setField(usuario, "version", 0L);
         return usuario;
     }
 }

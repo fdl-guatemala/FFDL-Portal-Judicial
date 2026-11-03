@@ -10,6 +10,7 @@ import com.ffdl.webjudicial.demandados.repository.DemandadoRepository;
 import com.ffdl.webjudicial.demandados.service.DemandadoService;
 import com.ffdl.webjudicial.sucursales.entity.Sucursal;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -110,5 +111,54 @@ class DemandadoServiceTests {
         assertThat(demandado.getCasoId()).isEqualTo(20);
         verify(auditoria).crear(argThat(a -> a.usuarioId().equals(7) && a.tabla().equals("demandados")
                 && a.valorAnterior().get("casoId").equals(10) && a.valorNuevo().get("casoId").equals(20)));
+    }
+
+    DemandadoDto financiero(String capital, String administrativos, String mora, String cobranza, String edictos) {
+        return new DemandadoDto(null, 10, "Editado", new BigDecimal("999.00"), new BigDecimal(capital),
+                new BigDecimal(administrativos), new BigDecimal(mora), new BigDecimal("9999"),
+                new BigDecimal(cobranza), new BigDecimal("9999"), new BigDecimal(edictos), "CLIENTE", null, 0L);
+    }
+
+    @Test
+    void creacionIgnoraDerivadosManipuladosInclusoDesdeServicio() {
+        var creado = service.crear(financiero("100", "20", "5", "10", "3"));
+        assertThat(creado.saldoSistema()).isEqualByComparingTo("125.00");
+        assertThat(creado.costasProcesales()).isEqualByComparingTo("13.50");
+        assertThat(creado.totalCobrar()).isEqualByComparingTo("151.50");
+        assertThat(creado.montoDemanda()).isEqualByComparingTo("999.00");
+    }
+
+    @Test
+    void edicionNoFinancieraConservaHistoricoYComparaSinEscala() {
+        demandado.setCapital(new BigDecimal("100.00"));
+        demandado.setSaldoSistema(new BigDecimal("777.00"));
+        demandado.setCostasProcesales(new BigDecimal("33.00"));
+        var editado = service.actualizar(1, financiero("100.0", "0", "0", "0", "0"));
+        assertThat(editado.saldoSistema()).isEqualByComparingTo("777");
+        assertThat(editado.costasProcesales()).isEqualByComparingTo("33");
+        assertThat(editado.totalCobrar()).isEqualByComparingTo("810");
+        assertThat(editado.nombre()).isEqualTo("Editado");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1,0,0,0,0", "0,1,0,0,0", "0,0,1,0,0", "0,0,0,1,0", "0,0,0,0,1"})
+    void cambioDeCadaBaseRecalculaHistorico(String capital, String administrativos, String mora, String cobranza, String edictos) {
+        demandado.setSaldoSistema(new BigDecimal("777"));
+        demandado.setCostasProcesales(new BigDecimal("33"));
+        var editado = service.actualizar(1, financiero(capital, administrativos, mora, cobranza, edictos));
+        var esperado = com.ffdl.webjudicial.demandados.service.CalculoFinanciero.calcular(new BigDecimal(capital),
+                new BigDecimal(administrativos), new BigDecimal(mora), new BigDecimal(cobranza), new BigDecimal(edictos));
+        assertThat(editado.saldoSistema()).isEqualTo(esperado.saldoSistema());
+        assertThat(editado.costasProcesales()).isEqualTo(esperado.costasProcesales());
+    }
+
+    @Test
+    void desbordamientoNoMutaEntidadNiGuarda() {
+        assertThatThrownBy(() -> service.actualizar(1, financiero("9999999999.99", "1", "0", "0", "0")))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThat(demandado.getNombre()).isEqualTo("Prueba");
+        assertThat(demandado.getCapital()).isEqualByComparingTo("0");
+        assertThat(demandado.getSaldoSistema()).isNull();
+        verify(repository, never()).saveAndFlush(any());
     }
 }

@@ -437,7 +437,7 @@ class AutorizacionSucursalTests {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.usuarioId").value(editor.getId()))
                 .andReturn().getResponse().getContentAsString();
         int id = JSON.readTree(respuesta).get("id").asInt();
-        contenido.put("descripcion", "Editada");
+        contenido.put("descripcion", "Editada").put("version", JSON.readTree(respuesta).get("version").asLong());
         mvc.perform(put("/api/actuaciones/" + id).header("Authorization", token(admin))
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.usuarioId").value(editor.getId()));
@@ -665,6 +665,254 @@ class AutorizacionSucursalTests {
         }
     }
 
+    @Test
+    void finanzasHttpCalculaIgnoraManipulacionYSeparaDemandados() throws Exception {
+        String autorizacion = token(usuario("Asistente", sucursalA));
+        var entrada = JSON.createObjectNode().put("casoId", a.caso().getId()).put("nombre", "Finanzas")
+                .put("capital", 10.05).put("gastosAdministrativos", 0).put("mora", 0)
+                .put("gastosCobranza", 0).put("edictos", 2).put("montoDemanda", 999)
+                .put("saldoSistema", -999).put("costasProcesales", -999).put("totalCobrar", -999);
+        String respuesta = mvc.perform(post("/api/demandados").header("Authorization", autorizacion)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("saldoSistema").value(10.05))
+                .andExpect(jsonPath("costasProcesales").value(1.01)).andExpect(jsonPath("totalCobrar").value(13.06))
+                .andExpect(jsonPath("montoDemanda").value(999)).andReturn().getResponse().getContentAsString();
+        int id = JSON.readTree(respuesta).get("id").asInt();
+        entrada.put("capital", 100).put("version", 0);
+        mvc.perform(put("/api/demandados/" + id).header("Authorization", autorizacion)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isOk()).andExpect(jsonPath("saldoSistema").value(100))
+                .andExpect(jsonPath("costasProcesales").value(10)).andExpect(jsonPath("totalCobrar").value(112));
+        mvc.perform(get("/api/demandados/" + id).header("Authorization", autorizacion))
+                .andExpect(status().isOk()).andExpect(jsonPath("totalCobrar").value(112));
+        assertThat(demandados.findById(a.demandado().getId()).orElseThrow().getCapital()).isEqualByComparingTo("0");
+        assertThat(demandados.findById(b.demandado().getId()).orElseThrow().getCapital()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void historicoConservaDerivadosEnConsultaYEdicionNoFinanciera() throws Exception {
+        a.demandado().setCapital(new java.math.BigDecimal("100.00"));
+        a.demandado().setSaldoSistema(new java.math.BigDecimal("777.00"));
+        a.demandado().setCostasProcesales(new java.math.BigDecimal("33.00"));
+        a.demandado().setOrigenDatos("LEGACY");
+        demandados.flush();
+        Long version = a.demandado().getVersion();
+        String autorizacion = token(admin);
+        mvc.perform(get("/api/demandados/" + a.demandado().getId()).header("Authorization", autorizacion))
+                .andExpect(status().isOk()).andExpect(jsonPath("saldoSistema").value(777))
+                .andExpect(jsonPath("totalCobrar").value(810));
+        mvc.perform(get("/api/demandados").param("casoId", a.caso().getId().toString()).header("Authorization", autorizacion))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].totalCobrar").value(810));
+        assertThat(a.demandado().getVersion()).isEqualTo(version);
+        var entrada = JSON.createObjectNode().put("casoId", a.caso().getId()).put("nombre", "Solo nombre")
+                .put("capital", 100).put("version", version).put("saldoSistema", 1).put("costasProcesales", 1)
+                .put("origenDatos", "OTRO");
+        mvc.perform(put("/api/demandados/" + a.demandado().getId()).header("Authorization", autorizacion)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isOk()).andExpect(jsonPath("saldoSistema").value(777))
+                .andExpect(jsonPath("costasProcesales").value(33)).andExpect(jsonPath("totalCobrar").value(810));
+        entrada.put("capital", 200).put("version", a.demandado().getVersion());
+        mvc.perform(put("/api/demandados/" + a.demandado().getId()).header("Authorization", autorizacion)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isOk()).andExpect(jsonPath("saldoSistema").value(200))
+                .andExpect(jsonPath("costasProcesales").value(20)).andExpect(jsonPath("totalCobrar").value(220));
+    }
+
+    @Test
+    void desbordamientoHttpNoInsertaNiModificaParcialmente() throws Exception {
+        long cantidad = demandados.count();
+        var entrada = JSON.createObjectNode().put("casoId", a.caso().getId()).put("nombre", "No guardar")
+                .put("capital", new java.math.BigDecimal("9999999999.99"))
+                .put("gastosAdministrativos", 1).put("version", a.demandado().getVersion());
+        for (var solicitud : List.of(post("/api/demandados"), put("/api/demandados/" + a.demandado().getId()))) {
+            mvc.perform(solicitud.header("Authorization", token(admin)).contentType(MediaType.APPLICATION_JSON)
+                            .content(JSON.writeValueAsString(entrada))).andExpect(status().isBadRequest());
+        }
+        assertThat(demandados.count()).isEqualTo(cantidad);
+        assertThat(a.demandado().getNombre()).isEqualTo("Prueba aislada");
+        assertThat(a.demandado().getCapital()).isEqualByComparingTo("0");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void putCompletoInterpretaCapitalOmitidoONuloComoCero(boolean nuloExplicito) throws Exception {
+        a.demandado().setCapital(new java.math.BigDecimal("100.00"));
+        a.demandado().setGastosAdministrativos(new java.math.BigDecimal("20.00"));
+        a.demandado().setMora(new java.math.BigDecimal("5.00"));
+        a.demandado().setGastosCobranza(new java.math.BigDecimal("10.00"));
+        a.demandado().setEdictos(new java.math.BigDecimal("3.00"));
+        a.demandado().setSaldoSistema(new java.math.BigDecimal("777.00"));
+        a.demandado().setCostasProcesales(new java.math.BigDecimal("33.00"));
+        demandados.flush();
+        // PUT completo: omitir capital o enviarlo null no significa conservarlo.
+        var entrada = JSON.createObjectNode().put("casoId", a.caso().getId()).put("nombre", "Editado")
+                .put("version", a.demandado().getVersion()).put("gastosAdministrativos", 20)
+                .put("mora", 5).put("gastosCobranza", 10).put("edictos", 3);
+        if (nuloExplicito) entrada.putNull("capital");
+        mvc.perform(put("/api/demandados/" + a.demandado().getId()).header("Authorization", token(admin))
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isOk()).andExpect(jsonPath("capital").value(0))
+                .andExpect(jsonPath("saldoSistema").value(25)).andExpect(jsonPath("costasProcesales").value(3.5))
+                .andExpect(jsonPath("totalCobrar").value(41.5));
+        demandados.flush();
+        var guardado = demandados.findById(a.demandado().getId()).orElseThrow();
+        assertThat(guardado.getCapital()).isEqualByComparingTo("0");
+        assertThat(guardado.getSaldoSistema()).isEqualByComparingTo("25");
+        assertThat(guardado.getCostasProcesales()).isEqualByComparingTo("3.50");
+    }
+
+    @Test
+    void historicoConSaldoNuloExponeTotalNullSinCambiarImportesNiVersion() throws Exception {
+        a.demandado().setCapital(new java.math.BigDecimal("100.00"));
+        a.demandado().setSaldoSistema(null);
+        a.demandado().setCostasProcesales(new java.math.BigDecimal("33.00"));
+        a.demandado().setOrigenDatos("LEGACY");
+        demandados.flush();
+        Long version = a.demandado().getVersion();
+        String autorizacion = token(admin);
+        for (var solicitud : List.of(get("/api/demandados/" + a.demandado().getId()),
+                get("/api/demandados").param("casoId", a.caso().getId().toString()))) {
+            String respuesta = mvc.perform(solicitud.header("Authorization", autorizacion))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            var nodo = JSON.readTree(respuesta);
+            if (nodo.isArray()) nodo = nodo.get(0);
+            // Distinguir una propiedad null de una propiedad ausente.
+            assertThat(nodo.has("totalCobrar")).isTrue();
+            assertThat(nodo.get("totalCobrar").isNull()).isTrue();
+        }
+        demandados.flush();
+        assertThat(a.demandado().getVersion()).isEqualTo(version);
+        assertThat(a.demandado().getSaldoSistema()).isNull();
+        assertThat(a.demandado().getCapital()).isEqualByComparingTo("100");
+        assertThat(a.demandado().getCostasProcesales()).isEqualByComparingTo("33");
+    }
+
+    private tools.jackson.databind.node.ObjectNode registro(boolean grupal, int cantidad) throws Exception {
+        var nodo = JSON.createObjectNode();
+        nodo.set("caso", JSON.readTree(casoBody(null, null, 20)));
+        if (grupal) nodo.set("grupo", JSON.createObjectNode().put("codigo", "R-" + UUID.randomUUID()).put("nombre", "Grupo nuevo"));
+        // Codigo maximo 30 caracteres.
+        if (grupal) ((tools.jackson.databind.node.ObjectNode) nodo.get("grupo")).put("codigo", "R" + UUID.randomUUID().toString().substring(0, 20));
+        var lista = nodo.putArray("demandados");
+        for (int i = 0; i < cantidad; i++) lista.addObject().put("nombre", "Demandado " + i)
+                .put("capital", 100 + i).put("gastosAdministrativos", 20).put("mora", 5)
+                .put("gastosCobranza", 10).put("edictos", 3).put("montoDemanda", 999)
+                .put("saldoSistema", 1).put("costasProcesales", 1).put("totalCobrar", 1);
+        return nodo;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal", "Gerente de sucursal", "Jefe de operaciones"})
+    void registroIndividualConservaPermisosDeCreacion(String rol) throws Exception {
+        var entrada = registro(false, 1);
+        if (rol.equals("Admin")) ((tools.jackson.databind.node.ObjectNode) entrada.get("caso")).put("sucursalId", sucursalB.getId());
+        mvc.perform(post("/api/casos/registro-completo").header("Authorization", token(usuario(rol, sucursalA)))
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("caso.sucursalId").value(rol.equals("Admin") ? sucursalB.getId() : sucursalA.getId()))
+                .andExpect(jsonPath("caso.version").isNumber()).andExpect(jsonPath("grupo").isEmpty())
+                .andExpect(jsonPath("demandados.length()").value(1)).andExpect(jsonPath("demandados[0].saldoSistema").value(125))
+                .andExpect(jsonPath("demandados[0].costasProcesales").value(13.5)).andExpect(jsonPath("demandados[0].totalCobrar").value(151.5))
+                .andExpect(jsonPath("demandados[0].montoDemanda").value(999)).andExpect(jsonPath("demandados[0].version").isNumber());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Admin", "Asistente"})
+    void registroGrupalAuditaResultadoFinalSinDuplicarEventos(String rol) throws Exception {
+        var actor = usuario(rol, sucursalA);
+        var entrada = registro(true, 2);
+        ((tools.jackson.databind.node.ObjectNode) entrada.get("caso")).put("sucursalId", sucursalA.getId());
+        String respuesta = mvc.perform(post("/api/casos/registro-completo").header("Authorization", token(actor))
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("demandados.length()").value(2))
+                .andExpect(jsonPath("demandados[0].totalCobrar").value(151.5))
+                .andExpect(jsonPath("demandados[1].totalCobrar").value(152.6))
+                .andExpect(jsonPath("grupo.version").isNumber()).andReturn().getResponse().getContentAsString();
+        var resultado = JSON.readTree(respuesta);
+        int casoId = resultado.get("caso").get("id").asInt(), grupoId = resultado.get("grupo").get("id").asInt();
+        assertThat(resultado.get("caso").get("grupoId").asInt()).isEqualTo(grupoId);
+        var eventosCaso = auditoria.findByTablaAndRegistroIdOrderByFechaDesc("casos", casoId);
+        assertThat(eventosCaso).hasSize(2).allSatisfy(e -> assertThat(e.getUsuario().getId()).isEqualTo(actor.getId()));
+        assertThat(eventosCaso.stream().filter(e -> e.getAccion().equals("CREAR")).findFirst().orElseThrow().getValorNuevo())
+                .containsEntry("grupoId", grupoId);
+        assertThat(eventosCaso.stream().filter(e -> e.getAccion().equals("VINCULAR_GRUPO")).count()).isEqualTo(1);
+        assertThat(auditoria.findByTablaAndRegistroIdOrderByFechaDesc("grupos", grupoId)).singleElement()
+                .satisfies(e -> assertThat(e.getUsuario().getId()).isEqualTo(actor.getId()));
+        for (var persona : resultado.get("demandados")) {
+            assertThat(auditoria.findByTablaAndRegistroIdOrderByFechaDesc("demandados", persona.get("id").asInt())).singleElement()
+                    .satisfies(e -> assertThat(e.getAccion()).isEqualTo("CREAR"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Asesor legal", "Gerente de sucursal", "Jefe de operaciones", "Gerencia general", "Auditoria"})
+    void otrosRolesNoCreanGruposMedianteRutasNuevas(String rol) throws Exception {
+        mvc.perform(post("/api/casos/registro-completo").header("Authorization", token(usuario(rol, sucursalA)))
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(registro(true, 1))))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/casos/" + a.caso().getId() + "/grupo").header("Authorization", token(usuario(rol, sucursalA)))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"versionCaso\":0,\"grupo\":{\"codigo\":\"X\",\"nombre\":\"X\"}}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sinDemandados", "variosSinGrupo", "grupoExistente", "casoDemandado", "idGrupo", "codigoDuplicado", "sucursalAjena", "nombreGrupo"})
+    void registroRechazaEntradasInconsistentesSinCrearFilas(String condicion) throws Exception {
+        var entrada = registro(true, 2);
+        int esperado = 400;
+        switch (condicion) {
+            case "sinDemandados" -> entrada.putArray("demandados");
+            case "variosSinGrupo" -> entrada.remove("grupo");
+            case "grupoExistente" -> ((tools.jackson.databind.node.ObjectNode) entrada.get("caso")).put("grupoId", huerfano.getId());
+            case "casoDemandado" -> ((tools.jackson.databind.node.ObjectNode) entrada.get("demandados").get(0)).put("casoId", b.caso().getId());
+            case "idGrupo" -> ((tools.jackson.databind.node.ObjectNode) entrada.get("grupo")).put("id", huerfano.getId());
+            case "codigoDuplicado" -> { ((tools.jackson.databind.node.ObjectNode) entrada.get("grupo")).put("codigo", a.grupo().getCodigo()); esperado = 409; }
+            case "sucursalAjena" -> { ((tools.jackson.databind.node.ObjectNode) entrada.get("caso")).put("sucursalId", sucursalB.getId()); esperado = 403; }
+            case "nombreGrupo" -> ((tools.jackson.databind.node.ObjectNode) entrada.get("grupo")).put("nombre", " ");
+        }
+        long casosAntes = casos.count(), gruposAntes = grupos.count(), personasAntes = demandados.count(), eventosAntes = auditoria.count();
+        mvc.perform(post("/api/casos/registro-completo").header("Authorization", token(usuario("Asistente", sucursalA)))
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada))).andExpect(status().is(esperado));
+        assertThat(casos.count()).isEqualTo(casosAntes);
+        assertThat(grupos.count()).isEqualTo(gruposAntes);
+        assertThat(demandados.count()).isEqualTo(personasAntes);
+        assertThat(auditoria.count()).isEqualTo(eventosAntes);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Admin", "Asistente"})
+    void agregaGrupoNuevoACasoSinGrupoSinAdoptarNiReemplazar(String rol) throws Exception {
+        var libre = casos.saveAndFlush(new Caso(sucursalA, 25, LocalDate.now()));
+        var entrada = JSON.createObjectNode().put("versionCaso", libre.getVersion());
+        entrada.set("grupo", JSON.createObjectNode().put("codigo", "N" + UUID.randomUUID().toString().substring(0, 20)).put("nombre", "Nuevo"));
+        String autorizacion = token(usuario(rol, sucursalA));
+        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").header("Authorization", autorizacion)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("caso.version").value(1)).andExpect(jsonPath("grupo.id").isNumber());
+        entrada.put("versionCaso", libre.getVersion());
+        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").header("Authorization", autorizacion)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada))).andExpect(status().isConflict());
+        assertThat(auditoria.findByTablaAndRegistroIdOrderByFechaDesc("casos", libre.getId())).singleElement()
+                .satisfies(e -> assertThat(e.getAccion()).isEqualTo("VINCULAR_GRUPO"));
+    }
+
+    @Test
+    void vinculacionRechazaCasoAjenoAdopcionYVersionObsoleta() throws Exception {
+        var libre = casos.saveAndFlush(new Caso(sucursalA, 25, LocalDate.now()));
+        String autorizacion = token(usuario("Asistente", sucursalA));
+        var entrada = JSON.createObjectNode().put("versionCaso", 0);
+        entrada.set("grupo", JSON.createObjectNode().put("codigo", "N" + UUID.randomUUID().toString().substring(0, 20)).put("nombre", "Nuevo"));
+        mvc.perform(post("/api/casos/" + b.caso().getId() + "/grupo").header("Authorization", autorizacion)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada))).andExpect(status().isNotFound());
+        entrada.put("versionCaso", 9);
+        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").header("Authorization", autorizacion)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada))).andExpect(status().isConflict());
+        entrada.put("versionCaso", 0);
+        ((tools.jackson.databind.node.ObjectNode) entrada.get("grupo")).put("id", huerfano.getId());
+        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").header("Authorization", autorizacion)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada))).andExpect(status().isBadRequest());
+        assertThat(libre.getGrupo()).isNull();
+    }
+
     private Sucursal sucursal() {
         return sucursales.save(new Sucursal("T" + UUID.randomUUID().toString().substring(0, 8), "Prueba aislada"));
     }
@@ -699,9 +947,9 @@ class AutorizacionSucursalTests {
             case "grupos" -> Map.of("codigo", datos.grupo().getCodigo(), "nombre", "Actualizado", "version", datos.grupo().getVersion());
             case "demandados" -> Map.of("casoId", datos.caso().getId(), "nombre", "Actualizado", "version", datos.demandado().getVersion());
             case "actuaciones" -> Map.of("casoId", datos.caso().getId(), "demandadoId", datos.demandado().getId(),
-                    "fecha", "2026-01-01", "descripcion", "Actualizado", "usuarioId", admin.getId());
+                    "fecha", "2026-01-01", "descripcion", "Actualizado", "usuarioId", admin.getId(), "version", datos.actuacion().getVersion());
             case "documentos" -> Map.of("casoId", datos.caso().getId(), "demandadoId", datos.demandado().getId(),
-                    "nombre", "Actualizado", "ruta", "/prueba", "tipo", "application/pdf", "tamanoBytes", 1, "subidoPor", admin.getId());
+                    "nombre", "Actualizado", "ruta", "/prueba", "tipo", "application/pdf", "tamanoBytes", 1, "subidoPor", admin.getId(), "version", datos.documento().getVersion());
             default -> throw new IllegalArgumentException(modulo);
         });
     }

@@ -47,6 +47,7 @@ insert into roles (nombre) values
     ('Jefe de operaciones');
 
 create table usuarios (
+    version bigint not null default 0 check (version >= 0),
     id int generated always as identity primary key,
     nombre varchar(100) not null,
     correo varchar(150) not null unique,
@@ -127,6 +128,7 @@ create table demandados (
 );
 
 create table actuaciones (
+    version bigint not null default 0 check (version >= 0),
     id int generated always as identity primary key,
     caso_id int not null,
     demandado_id int,
@@ -143,6 +145,7 @@ create table actuaciones (
 );
 
 create table documentos (
+    version bigint not null default 0 check (version >= 0),
     id int generated always as identity primary key,
     caso_id int not null,
     demandado_id int,

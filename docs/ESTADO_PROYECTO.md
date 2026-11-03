@@ -1,5 +1,32 @@
 # Estado técnico de webJudicial
 
+## Actualización 03/11/2026 — Fase 2C
+
+Actuaciones, documentos y usuarios incorporan @Version Long y versión esperada
+en PUT. DELETE de usuarios exige `?version=`. Se conservan permisos, bloqueos,
+auditoría transaccional y protección del último Admin. Nueva migración manual 002
+creada; NO aplicada a bases existentes. SQL inicial actualizado para bases nuevas.
+Verificación final `mvnw.cmd -o verify`: **BUILD SUCCESS**, 339 pruebas, 0 fallos,
+0 errores y 0 omitidas (03/11/2026, 07:43). Incluye 34 casos nuevos y la regresión
+completa; integración y migraciones exclusivamente en PostgreSQL temporal de
+Testcontainers. Registro: `backend/target/fase2c-verify-final.log`.
+Detalles y archivos modificados: [concurrencia](../backend/CONCURRENCIA.md).
+Angular, integración externa y reglas judiciales pendientes permanecen fuera del alcance.
+
+## Actualización 03/11/2026 — Fase 2B.2
+
+Implementada la conservación de al menos un Admin activo en UsuarioService con
+bloqueo pesimista del rol Admin y validación antes de auditar. Se permiten cambios
+propios si queda otro Admin y se conserva la prohibición de autoeliminación.
+El catálogo rechaza renombrar Admin. Sin cambios de esquema, frontend, bootstrap,
+DevSeed ni validaciones JWT. Pruebas añadidas de concurrencia, auditoría y rollback.
+Verificación final: `mvnw.cmd -o verify` con **BUILD SUCCESS**, 305 pruebas,
+0 fallos, 0 errores y 0 omitidas (03/11/2026, 03:09). Incluye 21 casos nuevos
+y regresión completa, con integración en PostgreSQL 17 de Testcontainers.
+Detalles: [último Admin activo](ultimo-admin-activo.md).
+El informe del 30/10/2026 que sigue es histórico.
+
+
 Fecha de revisión: 30/10/2026. Alcance: copia local, código, configuración, reportes y PostgreSQL en lectura.
 Único archivo creado/modificado en esta revisión: `ESTADO_PROYECTO.md`. No se arrancó la aplicación ni se ejecutaron seeds, migraciones o pruebas.
 Convenciones: **IMPLEMENTADO** = existe código; **PROBADO** = evidencia histórica de pruebas aprobadas; **PARCIAL** = alcance incompleto; **PENDIENTE** = no implementado o sin aprobación. PROBADO no significa apto para producción.

@@ -10,5 +10,6 @@ public record ActuacionDto(
         @Positive Integer demandadoId,
         @NotNull LocalDate fecha,
         @NotBlank String descripcion,
-        @JsonProperty(access = JsonProperty.Access.READ_ONLY) Integer usuarioId
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) Integer usuarioId,
+        @PositiveOrZero Long version
 ) {}

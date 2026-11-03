@@ -5,13 +5,14 @@ import com.ffdl.webjudicial.grupos.controller.GrupoController;
 import com.ffdl.webjudicial.actuaciones.controller.ActuacionController;
 import com.ffdl.webjudicial.documentos.controller.DocumentoController;
 import java.util.Map;
+import com.ffdl.webjudicial.usuarios.controller.UsuarioController;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {CasoController.class, GrupoController.class, DemandadoController.class,
-        ActuacionController.class, DocumentoController.class})
+@RestControllerAdvice(assignableTypes = {CasoController.class, RegistroExpedienteController.class, GrupoController.class, DemandadoController.class,
+        ActuacionController.class, DocumentoController.class, UsuarioController.class})
 public class IntegridadExpedienteHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> conflicto() {

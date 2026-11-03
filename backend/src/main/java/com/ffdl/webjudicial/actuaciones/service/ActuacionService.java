@@ -3,6 +3,7 @@ package com.ffdl.webjudicial.actuaciones.service;
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes.Alcance;
 import com.ffdl.webjudicial.casos.service.RelacionesExpediente;
+import com.ffdl.webjudicial.casos.service.Versiones;
 import com.ffdl.webjudicial.actuaciones.dto.ActuacionDto;
 import com.ffdl.webjudicial.actuaciones.entity.Actuacion;
 import com.ffdl.webjudicial.actuaciones.repository.ActuacionRepository;
@@ -83,6 +84,7 @@ public class ActuacionService {
         actuacion = buscar(id, alcance);
         relaciones.caso(dto.casoId(), alcance);
         relaciones.demandado(dto.demandadoId(), dto.casoId(), alcance);
+        Versiones.exigir(dto.version(), actuacion.getVersion());
         Map<String, Object> anterior = valores(actuacion);
         actuacion.setCasoId(dto.casoId());
         actuacion.setDemandadoId(dto.demandadoId());
@@ -90,6 +92,7 @@ public class ActuacionService {
         actuacion.setDescripcion(dto.descripcion());
         repository.save(actuacion);
         registrar(alcance, "MODIFICAR", actuacion, anterior);
+        repository.flush();
         return toDto(actuacion);
     }
 
@@ -118,6 +121,6 @@ public class ActuacionService {
 
     private ActuacionDto toDto(Actuacion a) {
         return new ActuacionDto(a.getId(), a.getCasoId(), a.getDemandadoId(), a.getFecha(),
-                a.getDescripcion(), a.getUsuarioId());
+                a.getDescripcion(), a.getUsuarioId(), a.getVersion());
     }
 }

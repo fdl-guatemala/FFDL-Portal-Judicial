@@ -8,6 +8,10 @@ import com.ffdl.webjudicial.grupos.repository.GrupoRepository;
 import com.ffdl.webjudicial.casos.service.RelacionesExpediente;
 import com.ffdl.webjudicial.casos.service.Versiones;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import com.ffdl.webjudicial.auditoria.service.AuditoriaService;
+import com.ffdl.webjudicial.auditoria.dto.AuditoriaDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,11 +23,13 @@ public class GrupoService {
     private final GrupoRepository repository;
     private final AccesoExpedientes acceso;
     private final RelacionesExpediente relaciones;
+    private final AuditoriaService auditoria;
 
-    public GrupoService(GrupoRepository repository, AccesoExpedientes acceso, RelacionesExpediente relaciones) {
+    public GrupoService(GrupoRepository repository, AccesoExpedientes acceso, RelacionesExpediente relaciones, AuditoriaService auditoria) {
         this.repository = repository;
         this.acceso = acceso;
         this.relaciones = relaciones;
+        this.auditoria = auditoria;
     }
 
     public List<GrupoDto> listar() {
@@ -36,9 +42,12 @@ public class GrupoService {
 
     @Transactional
     public GrupoDto crear(GrupoDto dto) {
-        acceso.escritura().exigirAdmin();
-        validarCodigo(dto.codigo(), null);
-        return toDto(repository.save(new Grupo(dto.codigo(), dto.nombre())));
+        var alcance = acceso.escritura();
+        alcance.exigirAdmin();
+        repository.validarCodigo(dto.codigo(), null);
+        Grupo grupo = repository.save(new Grupo(dto.codigo(), dto.nombre()));
+        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CREAR", "grupos", grupo.getId(), null, valores(grupo), null));
+        return toDto(grupo);
     }
 
     @Transactional
@@ -49,9 +58,13 @@ public class GrupoService {
         alcance = acceso.escritura();
         Grupo grupo = buscar(id, alcance);
         Versiones.exigir(dto.version(), grupo.getVersion());
-        validarCodigo(dto.codigo(), id);
+        repository.validarCodigo(dto.codigo(), id);
+        var anterior = valores(grupo);
         grupo.setCodigo(dto.codigo());
         grupo.setNombre(dto.nombre());
+        if (!anterior.equals(valores(grupo))) {
+            auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "MODIFICAR", "grupos", id, anterior, valores(grupo), null));
+        }
         repository.saveAndFlush(grupo);
         return toDto(grupo);
     }
@@ -64,9 +77,11 @@ public class GrupoService {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Grupo no encontrado"));
     }
 
-    private void validarCodigo(String codigo, Integer id) {
-        boolean existe = id == null ? repository.existsByCodigo(codigo) : repository.existsByCodigoAndIdNot(codigo, id);
-        if (existe) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un grupo con ese codigo");
+    private Map<String, Object> valores(Grupo grupo) {
+        Map<String, Object> v = new LinkedHashMap<>();
+        v.put("codigo", grupo.getCodigo());
+        v.put("nombre", grupo.getNombre());
+        return v;
     }
 
     private GrupoDto toDto(Grupo grupo) {

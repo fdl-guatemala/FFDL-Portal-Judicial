@@ -17,4 +17,10 @@ public interface GrupoRepository extends JpaRepository<Grupo, Integer> {
 
     boolean existsByCodigo(String codigo);
     boolean existsByCodigoAndIdNot(String codigo, Integer id);
+
+    default void validarCodigo(String codigo, Integer id) {
+        boolean existe = id == null ? existsByCodigo(codigo) : existsByCodigoAndIdNot(codigo, id);
+        if (existe) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT, "Ya existe un grupo con ese codigo");
+    }
 }

@@ -29,6 +29,18 @@ public class AccesoExpedientes {
     public Alcance lectura() { return resolver(false); }
     public Alcance escritura() { return resolver(true); }
 
+    public Alcance administracion() {
+        var alcance = lectura();
+        alcance.exigirAdmin();
+        return alcance;
+    }
+
+    public Alcance creacionGrupo() {
+        var alcance = escritura();
+        if (!alcance.admin() && !"Asistente".equals(usuarios.porId(alcance.usuarioId()).rol())) throw denegado();
+        return alcance;
+    }
+
     private Alcance resolver(boolean escritura) {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()

@@ -13,6 +13,8 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import java.util.Map;
+import java.util.LinkedHashMap;
+import com.ffdl.webjudicial.auditoria.service.ValoresAuditoria;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,8 +53,11 @@ public class DemandadoService {
         alcance = acceso.escritura();
         relaciones.caso(dto.casoId(), alcance);
         Demandado demandado = new Demandado(dto.casoId(), dto.nombre());
-        copiar(dto, demandado);
-        return toDto(repository.save(demandado));
+        copiar(dto, demandado, true);
+        repository.save(demandado);
+        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CREAR", "demandados", demandado.getId(),
+                null, valores(demandado), null));
+        return toDto(demandado);
     }
 
     @Transactional
@@ -84,10 +89,12 @@ public class DemandadoService {
             }
         }
         Versiones.exigir(dto.version(), demandado.getVersion());
-        copiar(dto, demandado);
-        if (cambio) {
-            auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CAMBIO_CASO", "demandados", id,
-                    Map.of("casoId", origenId), Map.of("casoId", dto.casoId()), null));
+        var anterior = valores(demandado);
+        copiar(dto, demandado, false);
+        var nuevo = valores(demandado);
+        if (!ValoresAuditoria.iguales(anterior, nuevo)) {
+            auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), cambio ? "CAMBIO_CASO" : "MODIFICAR", "demandados", id,
+                    anterior, nuevo, null));
         }
         repository.saveAndFlush(demandado);
         return toDto(demandado);
@@ -101,22 +108,52 @@ public class DemandadoService {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Demandado no encontrado"));
     }
 
-    private void copiar(DemandadoDto dto, Demandado demandado) {
+    private void copiar(DemandadoDto dto, Demandado demandado, boolean nuevo) {
+        // Validar y calcular antes de mutar la entidad administrada.
+        BigDecimal capital = CalculoFinanciero.base(dto.capital());
+        BigDecimal administrativos = CalculoFinanciero.base(dto.gastosAdministrativos());
+        BigDecimal mora = CalculoFinanciero.base(dto.mora());
+        BigDecimal cobranza = CalculoFinanciero.base(dto.gastosCobranza());
+        BigDecimal edictos = CalculoFinanciero.base(dto.edictos());
+        BigDecimal montoDemanda = dto.montoDemanda() == null ? null : CalculoFinanciero.base(dto.montoDemanda());
+        boolean recalcular = nuevo || capital.compareTo(demandado.getCapital()) != 0
+                || administrativos.compareTo(demandado.getGastosAdministrativos()) != 0
+                || mora.compareTo(demandado.getMora()) != 0
+                || cobranza.compareTo(demandado.getGastosCobranza()) != 0
+                || edictos.compareTo(demandado.getEdictos()) != 0;
+        var calculado = recalcular ? CalculoFinanciero.calcular(capital, administrativos, mora, cobranza, edictos) : null;
         demandado.setCasoId(dto.casoId());
         demandado.setNombre(dto.nombre());
-        demandado.setMontoDemanda(dto.montoDemanda());
-        demandado.setCapital(valorOZero(dto.capital()));
-        demandado.setGastosAdministrativos(valorOZero(dto.gastosAdministrativos()));
-        demandado.setMora(valorOZero(dto.mora()));
-        demandado.setSaldoSistema(dto.saldoSistema());
-        demandado.setGastosCobranza(valorOZero(dto.gastosCobranza()));
-        demandado.setCostasProcesales(valorOZero(dto.costasProcesales()));
-        demandado.setEdictos(valorOZero(dto.edictos()));
+        demandado.setMontoDemanda(montoDemanda);
+        demandado.setCapital(capital);
+        demandado.setGastosAdministrativos(administrativos);
+        demandado.setMora(mora);
+        demandado.setGastosCobranza(cobranza);
+        demandado.setEdictos(edictos);
+        if (recalcular) {
+            demandado.setSaldoSistema(calculado.saldoSistema());
+            demandado.setCostasProcesales(calculado.costasProcesales());
+        }
         demandado.setOrigenDatos(dto.origenDatos());
         demandado.setReferenciaOrigen(dto.referenciaOrigen());
     }
 
-    private BigDecimal valorOZero(BigDecimal valor) { return valor == null ? BigDecimal.ZERO : valor; }
+    private Map<String, Object> valores(Demandado d) {
+        Map<String, Object> v = new LinkedHashMap<>();
+        v.put("casoId", d.getCasoId());
+        v.put("nombre", d.getNombre());
+        v.put("montoDemanda", d.getMontoDemanda());
+        v.put("capital", d.getCapital());
+        v.put("gastosAdministrativos", d.getGastosAdministrativos());
+        v.put("mora", d.getMora());
+        v.put("saldoSistema", d.getSaldoSistema());
+        v.put("gastosCobranza", d.getGastosCobranza());
+        v.put("costasProcesales", d.getCostasProcesales());
+        v.put("edictos", d.getEdictos());
+        v.put("origenDatos", d.getOrigenDatos());
+        v.put("referenciaOrigen", d.getReferenciaOrigen());
+        return v;
+    }
 
     private DemandadoDto toDto(Demandado d) {
         return new DemandadoDto(d.getId(), d.getCasoId(), d.getNombre(), d.getMontoDemanda(),

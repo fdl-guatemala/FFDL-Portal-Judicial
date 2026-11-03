@@ -1,0 +1,354 @@
+# AGENTS.md — FFDL Portal Judicial
+
+## 1. Contexto del proyecto
+
+FFDL Portal Judicial (webJudicial) es un sistema para
+administrar expedientes judiciales de créditos de FFDL
+Guatemala.
+
+El proyecto ya contiene código funcional. NO debe
+reconstruirse desde cero.
+
+Equipo de desarrollo: 2 personas.
+
+Objetivos:
+- Gestionar expedientes judiciales por sucursal.
+- Administrar demandados y grupos de crédito.
+- Registrar actuaciones y documentos.
+- Conservar trazabilidad y auditoría.
+- Aplicar permisos por rol y sucursal.
+- Integrar datos del sistema antiguo FoxPro/MySQL.
+- Ofrecer una interfaz Angular conectada al backend.
+
+## 2. Tecnologías existentes
+
+Backend:
+- Java 25.
+- Spring Boot 4.1.2.
+- Spring Security.
+- JWT.
+- BCrypt.
+- Spring Data JPA.
+- Maven Wrapper.
+- JUnit y Testcontainers.
+
+Base de datos:
+- PostgreSQL 17.
+- Docker Compose.
+- Migraciones SQL controladas.
+
+Frontend:
+- Angular 22.
+- TypeScript 6.
+- SCSS.
+- pnpm 12.16.1.
+
+Repositorio:
+- Monorepo Git.
+- GitHub.
+- Frontend desplegado mediante Vercel.
+
+Conservar las versiones existentes salvo que exista una
+necesidad técnica justificada y autorizada.
+
+## 3. Arquitectura
+
+Backend: monolito modular por dominio.
+
+Estructura general:
+- controller
+- dto
+- entity
+- repository
+- service
+
+Mantener separación de responsabilidades.
+
+No introducir microservicios, patrones complejos,
+frameworks adicionales ni dependencias innecesarias.
+
+Frontend:
+- Organización por funcionalidades.
+- Componentes reutilizables en components/.
+- Servicios compartidos en core/.
+- Rutas con carga diferida cuando corresponda.
+
+Respetar también frontend/AGENTS.md.
+
+## 4. Reglas de negocio
+
+### Expedientes
+
+- Cada expediente pertenece a una sucursal.
+- La identificación lógica es sucursal + correlativo.
+- Un correlativo puede repetirse en distintas sucursales.
+- No puede repetirse dentro de una misma sucursal.
+- La fecha de traslado jurídico es obligatoria.
+- Conservar las relaciones entre casos, demandados,
+  grupos, actuaciones y documentos.
+
+### Demandados
+
+- Cada demandado pertenece a un expediente.
+- Los importes financieros son individuales.
+- No asumir que integrantes de un crédito grupal
+  tienen saldos iguales.
+- No permitir reasignaciones que comprometan el
+  historial judicial.
+
+### Grupos
+
+- Los grupos representan agrupaciones de crédito.
+- El código del grupo es único según el esquema actual.
+- Actualmente su sucursal se deduce del caso relacionado.
+- La tabla grupos no tiene sucursal_id.
+
+Decisión funcional:
+- Admin: administración global.
+- Asistente: consultar, crear y modificar grupos
+  de su propia sucursal.
+- Asistente: no puede eliminar ni trasladar grupos.
+
+La creación por asistentes está pendiente de implementación.
+
+Antes de implementarla, definir cómo se asignará
+la sucursal a un grupo nuevo.
+
+No realizar cambios de esquema sin autorización.
+
+### Actuaciones
+
+- Pertenecen a un expediente.
+- Pueden afectar al expediente completo o a
+  un demandado individual.
+- El historial debe conservar fechas y autores.
+- No confundir crédito grupal con alcance de actuación.
+
+### Documentos
+
+- Deben conservar su relación con el expediente.
+- El objetivo es vincularlos también con la actuación
+  que originó cada documento.
+- Actualmente esa relación todavía no existe.
+- La carga y descarga de archivos está pendiente.
+
+## 5. Seguridad y permisos
+
+Roles existentes:
+1. Admin
+2. Asistente
+3. Asesor legal
+4. Gerente de sucursal
+5. Gerencia general
+6. Auditoria
+7. Jefe de operaciones
+
+Reglas:
+- Admin tiene alcance global.
+- Gerencia general y Auditoria tienen lectura global.
+- Los usuarios operativos deben respetar su sucursal.
+- No permitir acceso a datos de otras sucursales.
+- La autorización real debe ejecutarse en Spring Boot.
+- Las restricciones visuales de Angular no sustituyen
+  las verificaciones del backend.
+
+No modificar permisos de otros roles sin autorización.
+
+Validar permisos tanto en rutas HTTP como en los
+servicios donde corresponda.
+
+No confiar en identificadores de usuario o sucursal
+proporcionados por el cliente.
+
+## 6. Integridad y concurrencia
+
+Se utiliza @Version en:
+- casos
+- demandados
+- grupos
+
+Conservar el versionado optimista y las validaciones
+de concurrencia existentes.
+
+Cuando exista conflicto:
+- No sobrescribir modificaciones.
+- Conservar los datos anteriores.
+- Responder con el error apropiado.
+- Mantener la integridad transaccional.
+
+Respetar restricciones UNIQUE, claves foráneas y
+bloqueos existentes.
+
+No eliminar datos ni modificar relaciones de manera
+destructiva.
+
+## 7. Auditoría
+
+Registrar cambios relevantes con:
+- Usuario responsable.
+- Fecha y hora.
+- Entidad afectada.
+- Acción realizada.
+- Valores anteriores y nuevos cuando corresponda.
+
+Las operaciones críticas y su auditoría deben
+mantenerse en la misma transacción.
+
+Antes de implementar auditoría adicional, revisar
+la existente para evitar duplicaciones.
+
+## 8. Base de datos
+
+El esquema principal está en:
+database/DB_judicial.sql
+
+Las migraciones están en:
+database/migrations/
+
+Reglas:
+- No borrar tablas.
+- No eliminar registros existentes.
+- No recrear bases de datos con información.
+- No modificar volúmenes Docker.
+- No ejecutar migraciones automáticamente.
+- No asumir que Flyway está habilitado.
+- No usar ddl-auto=create ni update.
+
+Preferir migraciones incrementales y compatibles.
+
+Toda migración debe explicar:
+- Objetivo.
+- Cambios propuestos.
+- Compatibilidad.
+- Riesgos.
+- Validación.
+- Procedimiento de recuperación.
+
+## 9. Frontend
+
+El frontend actual utiliza datos simulados.
+
+No asumir que ya está conectado a Spring Boot.
+
+Conservar:
+- Componentes reutilizables.
+- Estructura por funcionalidades.
+- Rutas existentes.
+- Formularios.
+- Tablas.
+- Filtros.
+
+Identidad visual:
+- Azul: #00234B
+- Amarillo: #FFDE6A
+- Blanco: #FFFFFF
+
+El diseño de Figma sirve como referencia visual.
+
+No asumir que una funcionalidad diseñada en Figma
+ya está implementada.
+
+## 10. Pruebas
+
+Cada modificación relevante debe incluir pruebas.
+
+Backend:
+- Pruebas unitarias.
+- Pruebas de integración.
+- Pruebas de autorización.
+- Pruebas de integridad.
+- Pruebas de concurrencia cuando corresponda.
+
+Comando:
+cd backend
+./mvnw verify
+
+En Windows:
+mvnw.cmd verify
+
+Frontend:
+cd frontend
+pnpm build
+pnpm test --watch=false
+
+Las pruebas de integración usan PostgreSQL aislado
+mediante Testcontainers.
+
+No ejecutar pruebas contra bases de producción.
+
+No afirmar que las pruebas pasan si no se ejecutaron.
+
+Si alguna prueba falla, identificar si el problema
+es nuevo o ya existía.
+
+## 11. Procedimiento obligatorio
+
+Antes de modificar código:
+
+1. Revisar el estado del repositorio.
+2. Leer las clases y archivos relacionados.
+3. Identificar funcionalidades existentes.
+4. Revisar pruebas relevantes.
+5. Evaluar riesgos.
+6. Proponer el cambio mínimo necesario.
+
+Durante la implementación:
+
+1. Respetar la arquitectura actual.
+2. Evitar duplicación de lógica.
+3. Mantener compatibilidad.
+4. Agregar validaciones.
+5. Incorporar pruebas relevantes.
+6. Evitar cambios fuera del alcance solicitado.
+
+Después:
+
+1. Ejecutar pruebas.
+2. Revisar errores.
+3. Verificar que no se afectaron otros módulos.
+4. Resumir los cambios realizados.
+5. Informar los pendientes.
+
+## 12. Restricciones
+
+NO realizar automáticamente:
+- git commit
+- git push
+- merge
+- despliegues
+- migraciones sobre bases existentes
+- eliminación de datos
+- cambios de infraestructura
+- modificaciones de secretos
+
+Estas acciones requieren autorización expresa.
+
+No modificar archivos .env reales.
+
+No sobrescribir cambios existentes del usuario.
+
+No actualizar dependencias sin justificación.
+
+No ejecutar acciones destructivas.
+
+## 13. Forma de trabajar
+
+Trabajar por fases.
+
+No comenzar una fase nueva hasta que el usuario
+revise los resultados de la anterior.
+
+Si falta una decisión de negocio importante,
+detener la implementación y solicitar confirmación.
+
+Al terminar una tarea, entregar:
+
+1. Resumen de cambios.
+2. Archivos modificados.
+3. Pruebas ejecutadas y resultados.
+4. Riesgos identificados.
+5. Pendientes.
+6. Recomendación del siguiente paso.
+
+Responder en español, con explicaciones técnicas
+precisas y fáciles de entender.

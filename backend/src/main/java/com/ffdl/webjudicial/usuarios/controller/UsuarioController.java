@@ -33,8 +33,8 @@ public class UsuarioController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Integer id) {
-        service.eliminar(id);
+    public ResponseEntity<Void> eliminar(@PathVariable Integer id, @RequestParam(required = false) Long version) {
+        service.eliminar(id, version);
         return ResponseEntity.noContent().build();
     }
 }

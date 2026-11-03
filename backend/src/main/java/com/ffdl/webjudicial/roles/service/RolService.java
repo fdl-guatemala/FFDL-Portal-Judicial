@@ -31,6 +31,11 @@ public class RolService {
 
     @Transactional
     public RolDto actualizar(Integer id, RolDto dto) {
+        // Comparte el bloqueo de UsuarioService; renombrar Admin eliminaria su alcance.
+        var admin = repository.bloquearAdmin();
+        if (admin.isPresent() && admin.get().getId().equals(id) && !"Admin".equals(dto.nombre())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No se puede renombrar el rol Admin");
+        }
         Rol rol = buscar(id);
         validarNombre(dto.nombre(), id);
         rol.setNombre(dto.nombre());

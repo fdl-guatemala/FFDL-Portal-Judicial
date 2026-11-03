@@ -41,6 +41,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, expedientes()).denyAll()
                         .requestMatchers(HttpMethod.GET, expedientes()).hasAnyRole(AccesoExpedientes.rolesLectura())
                         .requestMatchers(HttpMethod.POST, "/api/grupos", "/api/grupos/**").hasRole("Admin")
+                        .requestMatchers(HttpMethod.POST, "/api/casos/{casoId}/grupo").hasAnyRole("Admin", "Asistente")
                         .requestMatchers(HttpMethod.POST, expedientes()).hasAnyRole(AccesoExpedientes.rolesEscritura())
                         .requestMatchers(HttpMethod.PUT, expedientes()).hasAnyRole(AccesoExpedientes.rolesEscritura())
                         .requestMatchers(expedientes()).denyAll()

@@ -1,0 +1,49 @@
+package com.ffdl.webjudicial.auth;
+
+import com.ffdl.webjudicial.demandados.service.CalculoFinanciero;
+import java.math.BigDecimal;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.web.server.ResponseStatusException;
+import static org.assertj.core.api.Assertions.*;
+
+class CalculoFinancieroTests {
+    @ParameterizedTest
+    @CsvSource({"100,20,5,10,3,125.00,13.50,151.50", "0,0,0,0,0,0.00,0.00,0.00",
+            "1.01,2.02,3.03,4.04,5.05,6.06,1.01,16.16", "10.05,0,0,0,0,10.05,1.01,11.06",
+            "10.04,0,0,0,0,10.04,1.00,11.04"})
+    void formulasYRedondeo(String capital, String administrativos, String mora, String cobranza, String edictos,
+                          String saldo, String costas, String total) {
+        var resultado = CalculoFinanciero.calcular(new BigDecimal(capital), new BigDecimal(administrativos),
+                new BigDecimal(mora), new BigDecimal(cobranza), new BigDecimal(edictos));
+        assertThat(resultado.saldoSistema()).isEqualTo(new BigDecimal(saldo));
+        assertThat(resultado.costasProcesales()).isEqualTo(new BigDecimal(costas));
+        assertThat(resultado.totalCobrar()).isEqualTo(new BigDecimal(total));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-0.01", "10000000000.00", "1.001"})
+    void rechazaEntradasInvalidas(String valor) {
+        assertThatThrownBy(() -> CalculoFinanciero.base(new BigDecimal(valor)))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void rechazaSumaYTotalFueraDePrecision() {
+        BigDecimal maximo = new BigDecimal("9999999999.99");
+        assertThatThrownBy(() -> CalculoFinanciero.calcular(maximo, BigDecimal.ONE, null, null, null))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> CalculoFinanciero.calcular(maximo, null, null, null, null))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThat(CalculoFinanciero.base(maximo)).isEqualTo(maximo);
+    }
+
+    @Test
+    void totalHistoricoNoRecalculaDerivadosNiInventaSaldo() {
+        assertThat(CalculoFinanciero.total(new BigDecimal("777.00"), new BigDecimal("10.00"),
+                new BigDecimal("33.00"), new BigDecimal("5.00"))).isEqualTo(new BigDecimal("825.00"));
+        assertThat(CalculoFinanciero.total(null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)).isNull();
+    }
+}

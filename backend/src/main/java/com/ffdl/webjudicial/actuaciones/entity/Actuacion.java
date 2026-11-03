@@ -9,6 +9,12 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "actuaciones")
 public class Actuacion {
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
+    public Long getVersion() { return version; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;

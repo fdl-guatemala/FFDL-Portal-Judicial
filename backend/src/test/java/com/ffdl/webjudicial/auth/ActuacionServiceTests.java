@@ -40,7 +40,7 @@ class ActuacionServiceTests {
             ReflectionTestUtils.setField(a, "id", 30);
             return a;
         });
-        var dto = service.crear(new ActuacionDto(null, 10, demandadoId, fecha, "Prueba", 999));
+        var dto = service.crear(new ActuacionDto(null, 10, demandadoId, fecha, "Prueba", 999, 0L));
         assertThat(dto.usuarioId()).isEqualTo(7);
         assertThat(dto.demandadoId()).isEqualTo(demandadoId);
         verify(relaciones, atLeastOnce()).demandado(demandadoId, 10, alcance);
@@ -53,8 +53,9 @@ class ActuacionServiceTests {
         when(acceso.escritura()).thenReturn(alcance);
         Actuacion anterior = new Actuacion(10, null, fecha, "Anterior", 8);
         ReflectionTestUtils.setField(anterior, "id", 30);
+        ReflectionTestUtils.setField(anterior, "version", 0L);
         when(repository.buscarVisible(30, false, 1)).thenReturn(Optional.of(anterior));
-        var dto = service.actualizar(30, new ActuacionDto(null, 10, 20, fecha, "Nueva", 999));
+        var dto = service.actualizar(30, new ActuacionDto(null, 10, 20, fecha, "Nueva", 999, 0L));
         assertThat(dto.usuarioId()).isEqualTo(8);
         verify(auditoria).crear(argThat(a -> a.usuarioId().equals(7) && a.accion().equals("MODIFICAR")
                 && a.valorAnterior().get("demandadoId") == null
@@ -66,7 +67,7 @@ class ActuacionServiceTests {
     void relacionInvalidaNoGuardaNiAudita() {
         when(acceso.escritura()).thenReturn(alcance);
         doThrow(new AccessDeniedException("Caso distinto")).when(relaciones).demandado(20, 10, alcance);
-        assertThatThrownBy(() -> service.crear(new ActuacionDto(null, 10, 20, fecha, "Prueba", null)))
+        assertThatThrownBy(() -> service.crear(new ActuacionDto(null, 10, 20, fecha, "Prueba", null, 0L)))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(repository, auditoria);
     }

@@ -3,6 +3,10 @@ package com.ffdl.webjudicial.casos.service;
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes.Alcance;
 import com.ffdl.webjudicial.casos.dto.CasoDto;
+import com.ffdl.webjudicial.casos.dto.GrupoNuevoDto;
+import com.ffdl.webjudicial.casos.dto.VincularGrupoDto;
+import com.ffdl.webjudicial.grupos.entity.Grupo;
+import com.ffdl.webjudicial.grupos.repository.GrupoRepository;
 import com.ffdl.webjudicial.casos.entity.Caso;
 import com.ffdl.webjudicial.casos.repository.CasoRepository;
 import com.ffdl.webjudicial.auditoria.dto.AuditoriaDto;
@@ -34,12 +38,13 @@ public class CasoService {
     private final AccesoExpedientes acceso;
     private final RelacionesExpediente relaciones;
     private final AuditoriaService auditoria;
+    private final GrupoRepository grupos;
 
     public CasoService(CasoRepository repository, SucursalRepository sucursalRepository,
                        TipoGarantiaRepository tipoGarantiaRepository,
                        OficialRepository oficialRepository, TipoJuicioRepository tipoJuicioRepository,
                        EstadoRepository estadoRepository, AccesoExpedientes acceso, RelacionesExpediente relaciones,
-                       AuditoriaService auditoria) {
+                       AuditoriaService auditoria, GrupoRepository grupos) {
         this.repository = repository;
         this.sucursalRepository = sucursalRepository;
         this.tipoGarantiaRepository = tipoGarantiaRepository;
@@ -49,6 +54,7 @@ public class CasoService {
         this.acceso = acceso;
         this.relaciones = relaciones;
         this.auditoria = auditoria;
+        this.grupos = grupos;
     }
 
     public List<CasoDto> listar() {
@@ -60,6 +66,17 @@ public class CasoService {
 
     @Transactional
     public CasoDto crear(CasoDto dto) {
+        return crearInterno(dto, null);
+    }
+
+    @Transactional
+    public CasoDto crearConGrupoNuevo(CasoDto dto, GrupoNuevoDto grupo) {
+        acceso.creacionGrupo();
+        if (dto.grupoId() != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se admite un grupo existente");
+        return crearInterno(dto, grupo);
+    }
+
+    private CasoDto crearInterno(CasoDto dto, GrupoNuevoDto nuevoGrupo) {
         var alcance = acceso.escritura();
         Integer sucursalId = sucursalDestino(dto.sucursalId(), alcance);
         relaciones.grupo(dto.grupoId(), alcance);
@@ -72,9 +89,42 @@ public class CasoService {
                 buscarRelacion(sucursalRepository, sucursalId, "Sucursal"),
                 dto.correlativo(), dto.fechaTrasladoJuridico());
         copiar(dto, caso, alcance, sucursalId);
+        if (nuevoGrupo != null) caso.setGrupo(crearGrupoNuevo(nuevoGrupo));
         repository.save(caso);
         registrar(alcance, "CREAR", caso, null);
+        if (nuevoGrupo != null) auditarVinculacion(caso, acceso.creacionGrupo());
         return toDto(caso);
+    }
+
+    @Transactional
+    public CasoDto vincularGrupoNuevo(Integer id, VincularGrupoDto dto) {
+        var alcance = acceso.creacionGrupo();
+        relaciones.caso(id, alcance);
+        relaciones.protegerCasos(id);
+        alcance = acceso.creacionGrupo();
+        Caso caso = relaciones.caso(id, alcance);
+        Versiones.exigir(dto.versionCaso(), caso.getVersion());
+        if (caso.getGrupo() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "El caso ya tiene grupo");
+        caso.setGrupo(crearGrupoNuevo(dto.grupo()));
+        repository.saveAndFlush(caso);
+        auditarVinculacion(caso, alcance);
+        return toDto(caso);
+    }
+
+    private Grupo crearGrupoNuevo(GrupoNuevoDto dto) {
+        var alcance = acceso.creacionGrupo();
+        grupos.validarCodigo(dto.codigo(), null);
+        Grupo grupo = grupos.saveAndFlush(new Grupo(dto.codigo(), dto.nombre()));
+        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CREAR", "grupos", grupo.getId(), null,
+                Map.of("codigo", grupo.getCodigo(), "nombre", grupo.getNombre()), null));
+        return grupo;
+    }
+
+    private void auditarVinculacion(Caso caso, Alcance alcance) {
+        Map<String, Object> anterior = new LinkedHashMap<>();
+        anterior.put("grupoId", null);
+        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "VINCULAR_GRUPO", "casos", caso.getId(),
+                anterior, Map.of("grupoId", caso.getGrupo().getId()), null));
     }
 
     @Transactional

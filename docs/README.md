@@ -8,3 +8,5 @@
 - [Frontend](../frontend/README.md).
 
 Los documentos originales del backend permanecen en su ubicación para conservar sus referencias existentes.
+
+- [Último administrador activo (Fase 2B.2)](ultimo-admin-activo.md): regla, bloqueo transaccional y pruebas.

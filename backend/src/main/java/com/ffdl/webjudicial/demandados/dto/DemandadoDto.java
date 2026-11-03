@@ -3,6 +3,7 @@ package com.ffdl.webjudicial.demandados.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
+import com.ffdl.webjudicial.demandados.service.CalculoFinanciero;
 
 public record DemandadoDto(
         @JsonProperty(access = JsonProperty.Access.READ_ONLY) Integer id,
@@ -12,11 +13,16 @@ public record DemandadoDto(
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal capital,
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal gastosAdministrativos,
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal mora,
-        @Digits(integer = 10, fraction = 2) BigDecimal saldoSistema,
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) BigDecimal saldoSistema,
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal gastosCobranza,
-        @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal costasProcesales,
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) BigDecimal costasProcesales,
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal edictos,
         @Size(max = 30) String origenDatos,
         @Size(max = 150) String referenciaOrigen,
         @PositiveOrZero Long version
-) {}
+) {
+    @JsonProperty(value = "totalCobrar", access = JsonProperty.Access.READ_ONLY)
+    public BigDecimal totalCobrar() {
+        return CalculoFinanciero.total(saldoSistema, gastosCobranza, costasProcesales, edictos);
+    }
+}
