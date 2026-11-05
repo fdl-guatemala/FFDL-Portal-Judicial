@@ -1,0 +1,852 @@
+{
+  "simulated": true,
+  "reports": [
+    {
+      "name": "crear-general-1440",
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              [
+                "#field-actuation-descripcion"
+              ]
+            ]
+          }
+        ]
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "actuation-editor-title",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "crear-general-390",
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              [
+                "#field-actuation-descripcion"
+              ]
+            ]
+          }
+        ]
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          390,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "actuation-editor-title",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 145,
+              "height": 47,
+              "top": 7,
+              "right": 165,
+              "bottom": 54,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "crear-general-768",
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              [
+                "#field-actuation-descripcion"
+              ]
+            ]
+          }
+        ]
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          768,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "actuation-editor-title",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "confirmar-creacion",
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              [
+                "dialog > p"
+              ]
+            ]
+          }
+        ]
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        },
+        {
+          "target": "dialog p",
+          "foreground": "rgb(23, 43, 71)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 14.256920057926806
+        }
+      ]
+    },
+    {
+      "name": "general-guardada",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": []
+    },
+    {
+      "name": "editar-general-desde-individual",
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              [
+                "#field-actuation-descripcion"
+              ]
+            ]
+          }
+        ]
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "actuation-editor-title",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "confirmar-edicion-general",
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              [
+                "dialog > p"
+              ]
+            ]
+          }
+        ]
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        },
+        {
+          "target": "dialog p",
+          "foreground": "rgb(23, 43, 71)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 14.256920057926806
+        }
+      ]
+    },
+    {
+      "name": "conflicto",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "actuation-editor-title",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "consulta-sin-reemplazo",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "actuation-editor-title",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "edicion-guardada",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": []
+    },
+    {
+      "name": "crear-individual",
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              [
+                "#field-actuation-descripcion"
+              ]
+            ]
+          }
+        ]
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "actuation-editor-title",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "post-incierto",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "actuation-editor-title",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "revision-con-borrador",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "actuation-editor-title",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "post-incierto-390",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          390,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "focus": "actuation-editor-title",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 145,
+              "height": 47,
+              "top": 7,
+              "right": 165,
+              "bottom": 54,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": []
+      },
+      "contrast": [
+        {
+          "target": "field-actuation-descripcion",
+          "foreground": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados",
+      "query": "?casoId=80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones",
+      "query": "?casoId=80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/documentos",
+      "query": "?casoId=80"
+    },
+    {
+      "method": "POST",
+      "path": "/api/actuaciones",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones",
+      "query": "?casoId=80"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones",
+      "query": "?casoId=80&demandadoId=90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/documentos",
+      "query": "?casoId=80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones/30",
+      "query": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/api/actuaciones/30",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones/30",
+      "query": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/api/actuaciones/30",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones",
+      "query": "?casoId=80&demandadoId=90"
+    },
+    {
+      "method": "POST",
+      "path": "/api/actuaciones",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones",
+      "query": "?casoId=80&demandadoId=90"
+    },
+    {
+      "method": "POST",
+      "path": "/api/actuaciones",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones",
+      "query": "?casoId=80&demandadoId=90"
+    }
+  ],
+  "writes": [
+    {
+      "method": "POST",
+      "path": "/api/actuaciones",
+      "data": {
+        "casoId": 80,
+        "demandadoId": null,
+        "fecha": "2026-11-04",
+        "descripcion": "Seguimiento general de prueba"
+      },
+      "mode": "ok"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/actuaciones/30",
+      "data": {
+        "casoId": 80,
+        "demandadoId": null,
+        "fecha": "2026-11-01",
+        "descripcion": "Cambio general de prueba",
+        "version": 4
+      },
+      "mode": "409"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/actuaciones/30",
+      "data": {
+        "casoId": 80,
+        "demandadoId": null,
+        "fecha": "2026-11-01",
+        "descripcion": "Edición general confirmada",
+        "version": 4
+      },
+      "mode": "ok"
+    },
+    {
+      "method": "POST",
+      "path": "/api/actuaciones",
+      "data": {
+        "casoId": 80,
+        "demandadoId": 90,
+        "fecha": "2026-11-04",
+        "descripcion": "Individual de prueba"
+      },
+      "mode": "ok"
+    },
+    {
+      "method": "POST",
+      "path": "/api/actuaciones",
+      "data": {
+        "casoId": 80,
+        "demandadoId": 90,
+        "fecha": "2026-11-04",
+        "descripcion": "Resultado incierto de prueba"
+      },
+      "mode": "offline"
+    }
+  ]
+}

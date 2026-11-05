@@ -1,0 +1,64 @@
+:host {
+  display: block;
+  color: #00234b;
+}
+.integration-card {
+  background: #fff;
+  border: 1px solid #dfe6ef;
+  border-radius: 12px;
+  padding: 28px;
+  max-width: 820px;
+  margin-top: 24px;
+}
+.integration-badge {
+  display: inline-block;
+  background: #fff5d7;
+  border-left: 4px solid #ffde6a;
+  color: #00234b;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+h2 {
+  font-size: 22px;
+  margin: 20px 0 12px;
+}
+p {
+  line-height: 1.6;
+  max-width: 70ch;
+}
+.integration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border: 1px solid #00234b;
+  border-radius: 7px;
+  color: #00234b;
+  background: white;
+  font-weight: 600;
+  text-decoration: none;
+}
+a.primary {
+  color: white;
+  background: #00234b;
+}
+a:focus-visible {
+  outline: 3px solid #285e9a;
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .integration-card {
+    padding: 20px;
+  }
+  .integration-actions {
+    flex-direction: column;
+  }
+}

@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { JudicialView } from './judicial-view';
 import { Session } from './session';
+import { TestSession } from './session.testing';
 describe('Vistas judiciales', () => {
+  beforeEach(() =>
+    TestBed.configureTestingModule({ providers: [{ provide: Session, useExisting: TestSession }] }),
+  );
   it('mantiene una fila por ID aunque existan varios demandados y correlativos repetidos', () => {
     const view = TestBed.inject(JudicialView);
     view.store.save('demandados', { casoId: 1, nombre: 'Segundo demandado de prueba' });
@@ -36,7 +40,7 @@ describe('Vistas judiciales', () => {
     expect(history.some((a) => a.id === action.id)).toBe(false);
     expect(view.documents(1, 1).some((d) => d.id === doc.id)).toBe(false);
     expect(view.documents(1, 1).some((d) => !d['demandadoId'])).toBe(true);
-    TestBed.inject(Session).select(3);
+    TestBed.inject(TestSession).select(3);
     expect(view.history(1, 1)).toEqual([]);
     expect(view.documents(1, 1)).toEqual([]);
   });

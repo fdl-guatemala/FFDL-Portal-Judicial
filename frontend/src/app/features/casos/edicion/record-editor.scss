@@ -1,0 +1,201 @@
+﻿:host {
+  display: block;
+  color: #172b47;
+}
+.breadcrumb,
+.intro,
+.record-context,
+.hint {
+  color: #526581;
+  font-size: 12px;
+}
+.breadcrumb {
+  margin: 0 0 12px;
+}
+h1 {
+  color: #00234b;
+  font-size: 29px;
+}
+.intro {
+  margin: 10px 0 8px;
+}
+.record-context {
+  margin: 0 0 24px;
+}
+.edit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.edit-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 791fr) minmax(270px, 324fr);
+  gap: 24px;
+  align-items: start;
+}
+.card {
+  background: #fff;
+  border: 1px solid #dfe6ef;
+  border-radius: 11px;
+  padding: 20px;
+  margin: 0 0 24px;
+  min-width: 0;
+}
+h2 {
+  font-size: 16px;
+  color: #00234b;
+  margin: 0 0 20px;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 32px;
+}
+.flag,
+.financial-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+input[type='checkbox'] {
+  accent-color: #00234b;
+  flex-shrink: 0;
+}
+.financial-toggle {
+  border-top: 1px solid #dfe6ef;
+  padding-top: 20px;
+  margin-top: 24px;
+  font-weight: 700;
+}
+.hint {
+  line-height: 1.6;
+}
+.locked {
+  background: #f8fafc;
+}
+dl {
+  margin: 0;
+}
+dl div {
+  margin: 12px 0;
+}
+dt {
+  color: #526581;
+  font-size: 12px;
+  font-weight: 400;
+}
+dd {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin: 0 0 24px;
+}
+button {
+  min-height: 40px;
+  border: 1px solid #dfe6ef;
+  border-radius: 8px;
+  color: #00234b;
+  background: #fff;
+  padding: 10px 20px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.primary {
+  background: #00234b;
+  color: #fff;
+}
+button:disabled {
+  opacity: 0.65;
+}
+.recovery {
+  border-top: 1px solid #dfe6ef;
+  padding-top: 20px;
+}
+.current {
+  margin-top: 20px;
+}
+:host ::ng-deep app-confirm-dialog dialog {
+  background: #fff;
+  color: #172b47;
+  z-index: 1000;
+  border: 1px solid #dfe6ef;
+  border-radius: 11px;
+  padding: 24px;
+}
+:host ::ng-deep app-confirm-dialog dialog p {
+  background: #fff;
+  color: #172b47;
+  position: relative;
+}
+.current dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+:host ::ng-deep .field label {
+  color: #526581;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+:host ::ng-deep .field input,
+:host ::ng-deep .field select {
+  width: 100%;
+  min-height: 41px;
+  border: 1px solid #dfe6ef;
+  border-radius: 7px;
+  background: #fff;
+  color: #172b47;
+}
+:host ::ng-deep .field input:disabled {
+  background: #ecf1f7;
+  color: #526581;
+}
+:host ::ng-deep .field small {
+  font-size: 12px;
+  color: #8c2020;
+}
+@media (max-width: 1100px) {
+  .edit-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  h1 {
+    font-size: 24px;
+  }
+  .form-grid,
+  .current dl {
+    grid-template-columns: 1fr;
+  }
+  .actions {
+    gap: 12px;
+  }
+  .actions button {
+    flex: 1;
+  }
+}

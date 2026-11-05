@@ -32,16 +32,18 @@ public class UsuarioService {
     private final PasswordEncoder passwordEncoder;
     private final AccesoExpedientes acceso;
     private final AuditoriaService auditoria;
+    private final com.ffdl.webjudicial.auth.service.SesionService sesiones;
 
     public UsuarioService(UsuarioRepository repository, RolRepository rolRepository,
                           SucursalRepository sucursalRepository, PasswordEncoder passwordEncoder, AccesoExpedientes acceso,
-                          AuditoriaService auditoria) {
+                          AuditoriaService auditoria, com.ffdl.webjudicial.auth.service.SesionService sesiones) {
         this.repository = repository;
         this.rolRepository = rolRepository;
         this.sucursalRepository = sucursalRepository;
         this.passwordEncoder = passwordEncoder;
         this.acceso = acceso;
         this.auditoria = auditoria;
+        this.sesiones = sesiones;
     }
 
     public List<UsuarioDto> listar() {
@@ -71,8 +73,9 @@ public class UsuarioService {
     @Transactional
     public UsuarioDto actualizar(Integer id, UsuarioDto dto) {
         bloquearAdministracion();
+        sesiones.coordinar(id);
         var alcance = acceso.administracion();
-        Usuario usuario = buscar(id);
+        Usuario usuario = buscarBloqueado(id);
         Versiones.exigir(dto.version(), usuario.getVersion());
         validarCorreo(dto.correo(), id);
         Contrasenas.validar(dto.contrasena());
@@ -83,7 +86,11 @@ public class UsuarioService {
         var nuevo = valores(dto.nombre(), dto.correo(), rol.getId(), sucursal == null ? null : sucursal.getId(),
                 dto.activo() == null ? usuario.isActivo() : dto.activo());
         boolean cambiaCredencial = !passwordEncoder.matches(dto.contrasena(), usuario.getContrasenaHash());
-        String hashNuevo = passwordEncoder.encode(dto.contrasena());
+        String hashNuevo = cambiaCredencial ? passwordEncoder.encode(dto.contrasena()) : usuario.getContrasenaHash();
+        boolean cambiaSeguridad = cambiaCredencial || !Objects.equals(usuario.getCorreo(), dto.correo())
+                || !Objects.equals(usuario.getRol().getId(), rol.getId())
+                || !Objects.equals(usuario.getSucursal() == null ? null : usuario.getSucursal().getId(), sucursal == null ? null : sucursal.getId())
+                || (dto.activo() != null && dto.activo() != usuario.isActivo());
         if (cambiaCredencial) nuevo.put("credencialActualizada", true);
         // Auditar antes de desactivar/cambiar el rol del propio actor; todo comparte transaccion.
         if (!anterior.equals(nuevo)) {
@@ -96,15 +103,17 @@ public class UsuarioService {
         usuario.setSucursal(sucursal);
         if (dto.activo() != null) usuario.setActivo(dto.activo());
         repository.saveAndFlush(usuario);
+        if (cambiaSeguridad) sesiones.revocarUsuario(id, "CAMBIO_SEGURIDAD");
         return toDto(usuario);
     }
 
     @Transactional
     public void eliminar(Integer id, Long version) {
         bloquearAdministracion();
+        sesiones.coordinar(id);
         var alcance = acceso.administracion();
         if (Objects.equals(alcance.usuarioId(), id)) throw AccesoExpedientes.denegado();
-        Usuario usuario = buscar(id);
+        Usuario usuario = buscarBloqueado(id);
         Versiones.exigir(version, usuario.getVersion());
         validarAdminActivo(usuario, usuario.getRol(), false);
         var anterior = valores(usuario);
@@ -115,6 +124,7 @@ public class UsuarioService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El usuario tiene referencias que impiden eliminarlo");
         }
         auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "ELIMINAR", "usuarios", id, anterior, null, null));
+        sesiones.revocarUsuario(id, "ELIMINACION");
     }
 
     private void bloquearAdministracion() {
@@ -150,6 +160,11 @@ public class UsuarioService {
 
     private Usuario buscar(Integer id) {
         return repository.findById(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+    }
+
+    private Usuario buscarBloqueado(Integer id) {
+        return repository.bloquearPorId(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
     }
 

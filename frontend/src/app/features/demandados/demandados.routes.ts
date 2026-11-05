@@ -1,27 +1,20 @@
 import { Routes } from '@angular/router';
 import { feature } from './demandados.config';
+import { pendingEditGuard } from '../../core/guards/pending-edit';
+import { integrationRoutes } from '../auxiliary/integration.routes';
 export const routes: Routes = [
-  {
-    path: '',
-    loadComponent: () =>
-      import('../../components/entity-list/entity-list').then((m) => m.EntityList),
-    data: { feature },
-  },
-  {
-    path: 'nuevo',
-    loadComponent: () =>
-      import('../../components/entity-form/entity-form').then((m) => m.EntityForm),
-    data: { feature },
-  },
+  ...integrationRoutes(feature, ['', 'nuevo']),
   {
     path: ':id/editar',
-    loadComponent: () =>
-      import('../../components/entity-form/entity-form').then((m) => m.EntityForm),
-    data: { feature },
+    loadComponent: () => import('../casos/edicion/record-editor').then((m) => m.RecordEditor),
+    data: { individual: true },
+    canDeactivate: [pendingEditGuard],
   },
   {
     path: ':id',
     loadComponent: () => import('./defendant-detail').then((m) => m.DefendantDetail),
-    data: { feature },
+    data: { feature, individual: true },
+    canDeactivate: [pendingEditGuard],
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
   },
 ];

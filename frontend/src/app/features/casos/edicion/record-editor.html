@@ -1,0 +1,268 @@
+﻿<p class="breadcrumb">
+  Expedientes / Edición {{ individual ? 'del demandado' : 'del expediente' }}
+</p>
+<header class="edit-header">
+  <h1 tabindex="-1">{{ individual ? 'Editar demandado' : 'Editar expediente' }}</h1>
+  @if (record()) {
+    <button type="submit" form="record-edit-form" class="primary" [disabled]="blocked()">
+      {{ submitting() ? 'Guardando cambios…' : 'Guardar cambios' }}
+    </button>
+  }
+</header>
+<p class="intro">Modifique los campos autorizados. Los datos bloqueados se conservarán.</p>
+@if (loading()) {
+  <app-loading />
+}
+<app-message [text]="error()" [error]="true" />
+@if (record(); as data) {
+  <p class="record-context">
+    Caso {{ data.caso.correlativo }} · {{ data.caso.noExpediente ?? 'Sin número de expediente' }}
+    @if (data.person) {
+      · {{ data.person.nombre }}
+    }
+  </p>
+  @if (unsafeBases()) {
+    <app-message
+      text="Guardado bloqueado: una o más bases financieras son desconocidas o incompatibles. No se convertirán en cero, incluso si solo modifica el nombre."
+      [error]="true"
+    />
+  }
+  @if (success()) {
+    <p role="status">
+      Cambios guardados. La información y la versión proceden de la respuesta del servidor.
+    </p>
+  }
+  <form
+    id="record-edit-form"
+    [formGroup]="individual ? personForm : caseForm"
+    (ngSubmit)="requestSave()"
+    [attr.aria-busy]="submitting()"
+    novalidate
+  >
+    <fieldset [disabled]="blocked()">
+      <legend class="visually-hidden">Campos editables</legend>
+      <div class="edit-layout">
+        <section class="card" aria-labelledby="edit-heading">
+          <h2 id="edit-heading">
+            {{
+              individual
+                ? 'Identificación e importes individuales'
+                : 'Identificación y seguimiento del caso'
+            }}
+          </h2>
+          @if (data.person; as person) {
+            <div class="form-grid">
+              @for (field of personFields; track field.key) {
+                <app-form-field
+                  [field]="field"
+                  [control]="personControl(field)"
+                  idPrefix="edit-"
+                  [inputMode]="field.key === 'montoDemanda' ? 'decimal' : null"
+                />
+              }
+            </div>
+            <p class="hint">
+              Monto de demanda vacío: desconocido. Cero escrito explícitamente: Q 0.00.
+            </p>
+            <label class="financial-toggle"
+              ><input
+                id="edit-financial"
+                type="checkbox"
+                [checked]="financial()"
+                (change)="toggleFinancial($event)"
+              />Modificar bases financieras</label
+            >
+            <p class="hint">
+              Cambiar una base provoca un recálculo en el servidor. Los nuevos resultados podrían
+              diferir de los valores históricos.
+            </p>
+            <div class="form-grid">
+              @for (field of baseFields; track field.key) {
+                <app-form-field
+                  [field]="field"
+                  [control]="personControl(field)"
+                  idPrefix="edit-"
+                  inputMode="decimal"
+                />
+              }
+            </div>
+            <p class="hint">
+              Las cinco bases están bloqueadas hasta activar su modificación. No admiten valores
+              vacíos.
+            </p>
+          } @else {
+            <div class="form-grid">
+              @for (field of general; track field.key) {
+                <app-form-field
+                  [field]="field"
+                  [control]="control(field)"
+                  [options]="options(field)"
+                  idPrefix="edit-"
+                />
+              }
+            </div>
+          }
+        </section>
+        <aside>
+          @if (!individual) {
+            <section class="card" aria-labelledby="flags-heading">
+              <h2 id="flags-heading">Situación procesal</h2>
+              @for (field of flags; track field.key) {
+                <label class="flag" [for]="'edit-' + field.key"
+                  ><input
+                    type="checkbox"
+                    [id]="'edit-' + field.key"
+                    [formControl]="control(field)"
+                  />{{ field.label }}</label
+                >
+              }
+            </section>
+          }
+          <section class="card locked" aria-labelledby="locked-heading">
+            <h2 id="locked-heading">Datos bloqueados</h2>
+            <p class="hint">Se conservan sus valores originales al guardar.</p>
+            <dl>
+              <div>
+                <dt>Sucursal</dt>
+                <dd>ID {{ data.caso.sucursalId }}</dd>
+              </div>
+              <div>
+                <dt>Expediente</dt>
+                <dd>ID {{ data.caso.id }}</dd>
+              </div>
+              <div>
+                <dt>Grupo de crédito</dt>
+                <dd>{{ data.caso.grupoId === null ? 'Sin grupo' : 'ID ' + data.caso.grupoId }}</dd>
+              </div>
+              <div>
+                <dt>Versión original</dt>
+                <dd>{{ data.person?.version ?? data.caso.version }}</dd>
+              </div>
+              @if (data.person; as person) {
+                <div>
+                  <dt>Demandado</dt>
+                  <dd>ID {{ person.id }}</dd>
+                </div>
+                <div>
+                  <dt>Origen</dt>
+                  <dd>{{ person.origenDatos ?? 'Sin dato' }}</dd>
+                </div>
+                <div>
+                  <dt>Referencia de origen</dt>
+                  <dd>{{ person.referenciaOrigen ?? 'Sin dato' }}</dd>
+                </div>
+                <div>
+                  <dt>Saldo del sistema</dt>
+                  <dd>{{ money(person.saldoSistema) }}</dd>
+                </div>
+                <div>
+                  <dt>Costas procesales</dt>
+                  <dd>{{ money(person.costasProcesales) }}</dd>
+                </div>
+                <div>
+                  <dt>Total a cobrar</dt>
+                  <dd>{{ money(person.totalCobrar) }}</dd>
+                </div>
+              } @else {
+                <div>
+                  <dt>Actualizado en</dt>
+                  <dd>{{ data.caso.actualizadoEn ?? 'Sin dato' }}</dd>
+                </div>
+              }
+            </dl>
+            <p class="hint">
+              Sin traslados, reasignaciones ni cambios de grupo desde este formulario.
+            </p>
+          </section>
+        </aside>
+      </div>
+    </fieldset>
+    @if (submitting()) {
+      <p role="status">Guardando cambios… Espere la respuesta del servidor.</p>
+    }
+    <div class="actions">
+      <button type="button" (click)="cancel()" [disabled]="submitting()">Cancelar</button>
+      <button type="submit" class="primary" [disabled]="blocked()">
+        {{ submitting() ? 'Guardando cambios…' : 'Guardar cambios' }}
+      </button>
+    </div>
+  </form>
+  <div class="recovery">
+    <button type="button" (click)="consultCurrent()" [disabled]="submitting() || checking()">
+      Consultar datos actuales del servidor
+    </button>
+    @if (checking()) {
+      <p role="status">Consultando datos actuales…</p>
+    }
+    @if (server(); as current) {
+      <section class="card current" aria-labelledby="current-heading">
+        <h2 id="current-heading">Información actual del servidor</h2>
+        <p>Sus cambios locales aún no se han reemplazado.</p>
+        @if (current.person; as person) {
+          <dl>
+            <div>
+              <dt>Nombre</dt>
+              <dd>{{ person.nombre }}</dd>
+            </div>
+            <div>
+              <dt>Versión consultada</dt>
+              <dd>{{ person.version }}</dd>
+            </div>
+            <div>
+              <dt>Monto de demanda</dt>
+              <dd>{{ money(person.montoDemanda) }}</dd>
+            </div>
+            @for (field of baseFields; track field.key) {
+              <div>
+                <dt>{{ field.label }}</dt>
+                <dd>{{ serverAmount(person, field.key) }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Saldo del sistema</dt>
+              <dd>{{ money(person.saldoSistema) }}</dd>
+            </div>
+            <div>
+              <dt>Costas procesales</dt>
+              <dd>{{ money(person.costasProcesales) }}</dd>
+            </div>
+            <div>
+              <dt>Total a cobrar</dt>
+              <dd>{{ money(person.totalCobrar) }}</dd>
+            </div>
+          </dl>
+        } @else {
+          <dl>
+            <div>
+              <dt>Sucursal / grupo</dt>
+              <dd>{{ current.caso.sucursalId }} / {{ current.caso.grupoId ?? 'Sin grupo' }}</dd>
+            </div>
+            <div>
+              <dt>Versión consultada</dt>
+              <dd>{{ current.caso.version }}</dd>
+            </div>
+            @for (field of currentCaseFields; track field.key) {
+              <div>
+                <dt>{{ field.label }}</dt>
+                <dd>{{ serverCaseValue(current.caso, field.key) }}</dd>
+              </div>
+            }
+          </dl>
+        }
+        <button type="button" (click)="useCurrent()" [disabled]="checking()">
+          Descartar cambios y cargar estos datos
+        </button>
+      </section>
+    }
+  </div>
+} @else if (!loading()) {
+  <a routerLink="/casos">Volver a expedientes</a>
+}
+<app-confirm-dialog
+  #confirm
+  titleId="edit-confirm-title"
+  [title]="dialogTitle()"
+  [message]="dialogMessage()"
+  (confirmed)="answer(true)"
+  (closed)="answer(false)"
+/>

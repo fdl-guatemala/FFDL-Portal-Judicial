@@ -1,0 +1,1110 @@
+{
+  "simulated": true,
+  "reports": [
+    {
+      "name": "caso-1440",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 42
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/editar",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "caso-768",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 42
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/editar",
+        "overflow": false,
+        "viewport": [
+          768,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "caso-390",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 42
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/editar",
+        "overflow": false,
+        "viewport": [
+          390,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 145,
+              "height": 47,
+              "top": 7,
+              "right": 165,
+              "bottom": 54,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "descarte-caso",
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "dialog > p"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it partially overlaps other elements"
+              }
+            ]
+          }
+        ],
+        "passes": 11
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/editar",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": {
+        "foreground": "rgb(23, 43, 71)",
+        "background": "rgb(255, 255, 255)",
+        "fontSize": "16px",
+        "rect": {
+          "x": 481.5,
+          "y": 521.40625,
+          "width": 462,
+          "height": 48,
+          "top": 521.40625,
+          "right": 943.5,
+          "bottom": 569.40625,
+          "left": 481.5
+        },
+        "ratio": 14.256920057926806,
+        "passesAA": true
+      }
+    },
+    {
+      "name": "caso-guardado",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "url": "/casos/registrados/80",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "demandado-1440",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 41
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "nombre-guardado-historico",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 40
+      },
+      "geometry": {
+        "url": "/demandados/90",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "confirmacion-financiera",
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "dialog > p"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it partially overlaps other elements"
+              }
+            ]
+          }
+        ],
+        "passes": 11
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": {
+        "foreground": "rgb(23, 43, 71)",
+        "background": "rgb(255, 255, 255)",
+        "fontSize": "16px",
+        "rect": {
+          "x": 481.5,
+          "y": 497.40625,
+          "width": 462,
+          "height": 96,
+          "top": 497.40625,
+          "right": 943.5,
+          "bottom": 593.40625,
+          "left": 481.5
+        },
+        "ratio": 14.256920057926806,
+        "passesAA": true
+      }
+    },
+    {
+      "name": "finanzas-guardadas",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 40
+      },
+      "geometry": {
+        "url": "/demandados/90",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "conflicto-409",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 45
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "consulta-sin-reemplazo",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 45
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "confirmacion-carga",
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "dialog > p"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it partially overlaps other elements"
+              }
+            ]
+          }
+        ],
+        "passes": 11
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": {
+        "foreground": "rgb(23, 43, 71)",
+        "background": "rgb(255, 255, 255)",
+        "fontSize": "16px",
+        "rect": {
+          "x": 481.5,
+          "y": 509.40625,
+          "width": 462,
+          "height": 72,
+          "top": 509.40625,
+          "right": 943.5,
+          "bottom": 581.40625,
+          "left": 481.5
+        },
+        "ratio": 14.256920057926806,
+        "passesAA": true
+      }
+    },
+    {
+      "name": "conexion-incierta",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 45
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1100
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "demandado-768",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 41
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          768,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "demandado-390",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 41
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          390,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 145,
+              "height": 47,
+              "top": 7,
+              "right": 165,
+              "bottom": 54,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "foco-movil",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 41
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          390,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 145,
+              "height": 47,
+              "top": 7,
+              "right": 165,
+              "bottom": 54,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "recarga",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 41
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          390,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 145,
+              "height": 47,
+              "top": 7,
+              "right": 165,
+              "bottom": 54,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    },
+    {
+      "name": "base-desconocida",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 45
+      },
+      "geometry": {
+        "url": "/casos/registrados/80/demandados/90/editar",
+        "overflow": false,
+        "viewport": [
+          390,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 145,
+              "height": 47,
+              "top": 7,
+              "right": 165,
+              "bottom": 54,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "duplicateIds": []
+      },
+      "modalContrast": null
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones"
+    },
+    {
+      "method": "GET",
+      "path": "/api/documentos"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones"
+    },
+    {
+      "method": "GET",
+      "path": "/api/documentos"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones"
+    },
+    {
+      "method": "GET",
+      "path": "/api/documentos"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones"
+    },
+    {
+      "method": "GET",
+      "path": "/api/documentos"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones"
+    },
+    {
+      "method": "GET",
+      "path": "/api/documentos"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    }
+  ],
+  "writes": [
+    {
+      "path": "/api/casos/80",
+      "data": {
+        "sucursalId": 1,
+        "correlativo": 126,
+        "noAsistenciaFinanciera": "AF-126",
+        "tipoGarantiaId": 1,
+        "fechaTrasladoJuridico": "2020-07-24",
+        "juzgado": "Juzgado actualizado",
+        "noExpediente": "JV-2026-014",
+        "oficialId": 1,
+        "tipoJuicioId": 1,
+        "estadoId": 1,
+        "fechaPresentacionDemanda": null,
+        "demandaPresentada": false,
+        "conLugar": false,
+        "oficiosEntregadosJuzgado": false,
+        "oficiosBancosPresentados": false,
+        "oficioSalarioPresentado": false,
+        "cancelado": false,
+        "desistido": false,
+        "archivado": false,
+        "grupoId": null,
+        "version": 4
+      }
+    },
+    {
+      "path": "/api/demandados/90",
+      "data": {
+        "casoId": 80,
+        "version": 7,
+        "nombre": "Nombre corregido",
+        "montoDemanda": null,
+        "capital": 100,
+        "gastosAdministrativos": 20,
+        "mora": 5,
+        "gastosCobranza": 10,
+        "edictos": 3,
+        "origenDatos": "LEGACY",
+        "referenciaOrigen": "REF-90"
+      }
+    },
+    {
+      "path": "/api/demandados/90",
+      "data": {
+        "casoId": 80,
+        "version": 8,
+        "nombre": "Nombre corregido",
+        "montoDemanda": null,
+        "capital": 200.05,
+        "gastosAdministrativos": 20,
+        "mora": 5,
+        "gastosCobranza": 10,
+        "edictos": 3,
+        "origenDatos": "LEGACY",
+        "referenciaOrigen": "REF-90"
+      }
+    },
+    {
+      "path": "/api/demandados/90",
+      "data": {
+        "casoId": 80,
+        "version": 9,
+        "nombre": "Borrador local",
+        "montoDemanda": null,
+        "capital": 200.05,
+        "gastosAdministrativos": 20,
+        "mora": 5,
+        "gastosCobranza": 10,
+        "edictos": 3,
+        "origenDatos": "LEGACY",
+        "referenciaOrigen": "REF-90"
+      }
+    },
+    {
+      "path": "/api/demandados/90",
+      "data": {
+        "casoId": 80,
+        "version": 10,
+        "nombre": "Borrador incierto",
+        "montoDemanda": null,
+        "capital": 200.05,
+        "gastosAdministrativos": 20,
+        "mora": 5,
+        "gastosCobranza": 10,
+        "edictos": 3,
+        "origenDatos": "LEGACY",
+        "referenciaOrigen": "REF-90"
+      }
+    }
+  ],
+  "modalAudit": "Open native dialogs audited in isolation; document audited when closed."
+}

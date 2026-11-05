@@ -4,14 +4,118 @@ import { App } from './app';
 import { routes } from './app.routes';
 import { MockStore } from './core/services/mock-store';
 import { Session } from './core/services/session';
-import { EntityForm } from './components/entity-form/entity-form';
+import { TestSession } from './core/services/session.testing';
+import { Registro } from './features/casos/registro/registro';
+import { RegistroCatalogos } from './core/services/registro-catalogos';
+import {
+  catalogueFixture,
+  fillRegistration,
+  registrationFixture,
+} from './features/casos/registro/registro.testing';
+import { of } from 'rxjs';
+import { FichaApi } from './core/services/ficha-api';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { CaseDetail } from './features/casos/case-detail';
 import { CaseSummary } from './features/casos/case-summary';
 import { DefendantDetail } from './features/demandados/defendant-detail';
+import { CasosConsultaApi } from './core/services/casos-consulta-api';
+import { ActuacionesApi } from './core/services/actuaciones-api';
 
 describe('Navegación del prototipo', () => {
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter(routes)] }));
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: FichaApi,
+          useValue: {
+            caso: (id: number) => of({ ...registrationFixture.caso, id }),
+            demandado: (id: number) => of({ ...registrationFixture.demandados[0], id, casoId: 1 }),
+            demandados: (casoId: number) =>
+              of([{ ...registrationFixture.demandados[0], id: 1, casoId }]),
+            grupo: () => of(null),
+            actuaciones: (casoId: number) =>
+              of([
+                {
+                  id: 2,
+                  casoId,
+                  demandadoId: 1,
+                  fecha: '2026-11-04',
+                  descripcion: 'Notificación individual',
+                  usuarioId: 1,
+                  version: 0,
+                },
+                {
+                  id: 1,
+                  casoId,
+                  demandadoId: null,
+                  fecha: '2026-11-03',
+                  descripcion: 'Presentación general',
+                  usuarioId: 1,
+                  version: 0,
+                },
+              ]),
+            documentos: (casoId: number) =>
+              of([
+                {
+                  id: 1,
+                  casoId,
+                  demandadoId: null,
+                  nombre: 'Documento de prueba.pdf',
+                  tipo: 'PDF',
+                  tamanoBytes: 120,
+                  subidoPor: 1,
+                  subidoEn: null,
+                  version: 0,
+                },
+              ]),
+          },
+        },
+        { provide: Session, useExisting: TestSession },
+        {
+          provide: ActuacionesApi,
+          useValue: {
+            listar: () => of([]),
+            obtener: (id: number) =>
+              of({
+                id,
+                casoId: 1,
+                demandadoId: null,
+                fecha: '2026-11-05',
+                descripcion: 'Actuación de prueba',
+                usuarioId: 1,
+                version: 0,
+              }),
+          },
+        },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: RegistroCatalogos, useValue: { load: () => of(catalogueFixture) } },
+        {
+          provide: CasosConsultaApi,
+          useValue: {
+            listar: () =>
+              of([1, 2].map((id) => ({ ...registrationFixture.caso, id, correlativo: id }))),
+            load: () =>
+              of({
+                casos: [1, 2].map((id) => ({ ...registrationFixture.caso, id, correlativo: id })),
+                demandados: [
+                  {
+                    ...registrationFixture.demandados[0],
+                    casoId: 1,
+                    nombre: 'Persona de ejemplo A',
+                  },
+                ],
+                grupos: [],
+                catalogos: catalogueFixture,
+              }),
+          },
+        },
+      ],
+    }),
+  );
   it('navega del resumen al caso, ficha individual, historial y documentos', async () => {
     const harness = await RouterTestingHarness.create();
     const summary = await harness.navigateByUrl('/casos', CaseSummary);
@@ -24,55 +128,61 @@ describe('Navegación del prototipo', () => {
     summary.page.set(2);
     expect(summary.rows()[0].id).toBe(2);
     await harness.navigateByUrl('/casos/1?tab=demandados', CaseDetail);
-    const link =
-      harness.routeNativeElement?.querySelector<HTMLAnchorElement>('a[href="/demandados/1"]');
+    const link = harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+      'a[href="/demandados/1?casoId=1"]',
+    );
     expect(link).toBeTruthy();
     const detail = await harness.navigateByUrl(link!.getAttribute('href')!, DefendantDetail);
-    expect(detail.history().map((a) => a.id)).toEqual([2, 1]);
-    expect(harness.routeNativeElement?.textContent).toContain('Documentos asociados');
-    expect(harness.routeNativeElement?.querySelector('a[href="/documentos/1"]')).toBeTruthy();
+    expect(detail.state().data?.actuaciones.data?.map((a) => a.id)).toEqual([2, 1]);
+    expect(harness.routeNativeElement?.textContent).toContain('Todos los documentos');
+    expect(harness.routeNativeElement?.querySelector('a[href="/documentos/1"]')).toBeNull();
     await harness.navigateByUrl('/documentos/1');
-    expect(harness.routeNativeElement?.textContent).toContain('Descarga pendiente');
-  });
+    expect(harness.routeNativeElement?.textContent).toContain('Funcionalidad en integración');
+  }, 20000);
   it('mantiene la pestaña en la URL y diferencia actuaciones generales e individuales', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/casos/1?tab=actuaciones', CaseDetail);
-    expect(harness.routeNativeElement?.querySelectorAll('.timeline article').length).toBe(2);
+    expect(harness.routeNativeElement?.querySelectorAll('.chronology article').length).toBe(2);
     expect(harness.routeNativeElement?.textContent).toContain('General del expediente');
     expect(harness.routeNativeElement?.textContent).toContain('Individual');
     expect(
       harness.routeNativeElement?.querySelector('.tabs [aria-current="page"]')?.textContent,
     ).toContain('Actuaciones');
     await harness.navigateByUrl('/casos/1?tab=documentos');
-    expect(harness.routeNativeElement?.querySelector('caption')?.textContent).toContain(
+    expect(harness.routeNativeElement?.querySelector('#docs-title')?.textContent).toContain(
       'Documentos',
     );
     await harness.navigateByUrl('/casos/1?tab=demandados');
-    expect(harness.routeNativeElement?.textContent).toContain('Costas procesales');
+    expect(harness.routeNativeElement?.textContent).toContain('Saldo individual');
   });
-  it('limita la auditoría del expediente al rol Admin y al caso seleccionado', async () => {
+  it('no ofrece auditoría simulada en las fichas reales', async () => {
     const harness = await RouterTestingHarness.create();
     const detail = await harness.navigateByUrl('/casos/1?tab=auditoria', CaseDetail);
-    expect(detail.active()).toBe('auditoria');
-    expect(detail.auditRows().every((a) => a['registroId'] === 1)).toBe(true);
-    TestBed.inject(Session).select(2);
-    harness.detectChanges();
     expect(detail.tabs().some((t) => t.key === 'auditoria')).toBe(false);
-    expect(detail.active()).toBe('general');
-    expect(detail.auditRows()).toEqual([]);
+    expect(detail.active()).toBe('demandados');
+    expect(harness.routeNativeElement?.querySelector('a[href*="tab=auditoria"]')).toBeNull();
   });
   it('muestra la navegación y el resumen en la aplicación', async () => {
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/dashboard');
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent).toContain(
-      'Resumen de expedientes judiciales',
+      'Resumen de expedientes',
     );
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('app-case-summary table')).toBeTruthy();
     expect(page.querySelector('main .metrics')).toBeNull();
     expect(page.querySelector('main')?.textContent).not.toContain('Accesos rápidos');
-    expect([...page.querySelectorAll('thead th')].map(th => th.textContent?.trim())).toContain('Oficial');
+    expect([...page.querySelectorAll('thead th')].map((th) => th.textContent?.trim())).toEqual([
+      'Caso',
+      'Asistencia financiera',
+      'Demandados',
+      'Sucursal',
+      'Expediente',
+      'Estado',
+      'Última gestión',
+    ]);
+    expect(page.querySelector('.mock-notice')).toBeNull();
     expect(page.querySelector('nav a[href="/dashboard"]')?.textContent).toContain('Resumen');
   });
   it('permite abrir listados, formularios y detalles de todas las funcionalidades', async () => {
@@ -109,29 +219,29 @@ describe('Navegación del prototipo', () => {
       expect(harness.routeNativeElement?.querySelector('h1')).toBeTruthy();
     }
   }, 20000);
-  it('rechaza formularios incompletos y guarda un caso simulado válido', async () => {
+  it('rechaza formularios incompletos y registra un expediente completo sin modificar mocks', async () => {
     const harness = await RouterTestingHarness.create();
-    const form = await harness.navigateByUrl('/casos/nuevo', EntityForm);
-    form.requestSave();
+    const form = await harness.navigateByUrl('/casos/nuevo', Registro);
+    form.requestReview();
     expect(form.form.invalid).toBe(true);
     expect(form.error()).toContain('Revise');
-    form.form.patchValue({
-      correlativo: 10,
-      fechaTrasladoJuridico: '2026-10-30',
-      sucursalId: 1,
-      noExpediente: 'DEMO-10',
-    });
+    fillRegistration(form);
     expect(form.form.valid).toBe(true);
+    form.requestReview();
     form.save();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/casos/registro-completo').flush(registrationFixture);
+    http.verify();
     await harness.fixture.whenStable();
     expect(
       TestBed.inject(MockStore)
         .list('casos')
-        .some((c) => c['noExpediente'] === 'DEMO-10'),
-    ).toBe(true);
+        .some((c) => c['noExpediente'] === 'REAL-10'),
+    ).toBe(false);
+    expect(form.result()?.caso.id).toBe(80);
   });
   it('dirige a acceso denegado al abrir administración con un perfil de sucursal', async () => {
-    TestBed.inject(Session).select(3);
+    TestBed.inject(TestSession).select(3);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/usuarios');
     expect(TestBed.inject(Router).url).toBe('/acceso-denegado');

@@ -1,0 +1,96 @@
+{
+  "api": "Intercepted fixtures only, me delayed 500ms",
+  "reports": [
+    {
+      "check": "Figma geometry",
+      "geometry": {
+        "titleFont": "29px",
+        "filterX": 266,
+        "filterWidth": 1123,
+        "tableHeaderHeight": 45
+      }
+    },
+    {
+      "capture": "listado-escritorio",
+      "width": 1440,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "capture": "listado-tableta",
+      "width": 768,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "capture": "listado-movil",
+      "width": 390,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "check": "Keyboard navigation, visible focus and immediate search preserve URL without HTTP"
+    },
+    {
+      "check": "List reload with delayed me",
+      "url": "/actuaciones",
+      "me": 1
+    },
+    {
+      "check": "Detail reload retains filters",
+      "url": "/actuaciones/26?alcance=individual&casoId=80&q=notificacion&orden=fecha-asc",
+      "me": 1
+    },
+    {
+      "check": "Branch reader only sees authorized cases"
+    },
+    {
+      "check": "Foreign branch record returns unavailable error"
+    },
+    {
+      "check": "Global read only",
+      "role": "Gerencia general"
+    },
+    {
+      "check": "Global read only",
+      "role": "Auditoria"
+    },
+    {
+      "capture": "cargando-escritorio",
+      "width": 1440,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "capture": "error-escritorio",
+      "width": 1440,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "capture": "vacio-escritorio",
+      "width": 1440,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    }
+  ],
+  "runtimeErrors": []
+}

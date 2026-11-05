@@ -53,6 +53,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = "app.security.bootstrap.enabled=false")
@@ -69,7 +70,15 @@ class AutorizacionSucursalTests {
     }
 
     @Autowired MockMvc mvc;
-    @Autowired JwtEncoder encoder;
+    @Autowired com.ffdl.webjudicial.auth.service.SesionService sesiones;
+    @Autowired com.ffdl.webjudicial.auth.security.SesionCookies sessionCookies;
+    @Autowired org.springframework.transaction.PlatformTransactionManager sessionManager;
+    private final java.util.Map<String,org.springframework.mock.web.MockHttpSession> httpSessions=new java.util.HashMap<>();
+    private org.springframework.mock.web.MockHttpSession session(String value) { return httpSessions.get(value); }
+    private String registrar(Usuario usuario) {
+        var session=com.ffdl.webjudicial.support.SesionFixtures.crear(sesiones,usuario);
+        httpSessions.put(session.getId(),session); return session.getId();
+    }
     @Autowired UsuarioRepository usuarios;
     @Autowired RolRepository roles;
     @Autowired SucursalRepository sucursales;
@@ -109,15 +118,15 @@ class AutorizacionSucursalTests {
         Usuario editor = usuario(rol, sucursalA);
         String token = token(editor);
         for (String modulo : modulos()) {
-            mvc.perform(get("/api/" + modulo).header("Authorization", token).param("sucursalId", sucursalB.getId().toString()))
+            mvc.perform(get("/api/" + modulo).session(session(token)).with(csrf().asHeader()).param("sucursalId", sucursalB.getId().toString()))
                     .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
                     .andExpect(jsonPath("$[0].id").value(a.id(modulo)));
-            mvc.perform(get("/api/" + modulo + "/" + a.id(modulo)).header("Authorization", token)).andExpect(status().isOk());
-            mvc.perform(get("/api/" + modulo + "/" + b.id(modulo)).header("Authorization", token)).andExpect(status().isNotFound());
-            mvc.perform(put("/api/" + modulo + "/" + b.id(modulo)).header("Authorization", token)
+            mvc.perform(get("/api/" + modulo + "/" + a.id(modulo)).session(session(token)).with(csrf().asHeader())).andExpect(status().isOk());
+            mvc.perform(get("/api/" + modulo + "/" + b.id(modulo)).session(session(token)).with(csrf().asHeader())).andExpect(status().isNotFound());
+            mvc.perform(put("/api/" + modulo + "/" + b.id(modulo)).session(session(token)).with(csrf().asHeader())
                             .contentType(MediaType.APPLICATION_JSON).content(body(modulo, b)))
                     .andExpect(status().isNotFound());
-            mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).header("Authorization", token)
+            mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).session(session(token)).with(csrf().asHeader())
                             .contentType(MediaType.APPLICATION_JSON).content(body(modulo, a)))
                     .andExpect(status().isOk());
         }
@@ -131,21 +140,21 @@ class AutorizacionSucursalTests {
     void creacionUsaSucursalYAutorAutenticados(String rol) throws Exception {
         Usuario editor = usuario(rol, sucursalA);
         String token = token(editor);
-        mvc.perform(post("/api/casos").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/casos").session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                         .content(casoBody(null, null, 2)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("sucursalId").value(sucursalA.getId()));
-        mvc.perform(post("/api/casos").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/casos").session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                         .content(casoBody(sucursalB.getId(), null, 3)))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/grupos").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/grupos").session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"codigo\":\"no-permitido\"}"))
                 .andExpect(status().isForbidden());
         for (String modulo : List.of("demandados", "actuaciones", "documentos")) {
-            mvc.perform(post("/api/" + modulo).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/" + modulo).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                             .content(body(modulo, a)))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("casoId").value(a.caso().getId()));
-            mvc.perform(post("/api/" + modulo).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/" + modulo).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                             .content(body(modulo, b)))
                     .andExpect(status().isNotFound());
         }
@@ -162,30 +171,30 @@ class AutorizacionSucursalTests {
     void lectoresGlobalesVenAmbasSucursalesSinEscribirNiVerHuerfanos(String rol) throws Exception {
         String token = token(usuario(rol, null));
         for (String modulo : modulos()) {
-            mvc.perform(get("/api/" + modulo).header("Authorization", token))
+            mvc.perform(get("/api/" + modulo).session(session(token)).with(csrf().asHeader()))
                     .andExpect(status().isOk()).andExpect(jsonPath("$[*].id", hasItem(a.id(modulo))))
                     .andExpect(jsonPath("$[*].id", hasItem(b.id(modulo))));
-            mvc.perform(get("/api/" + modulo + "/" + b.id(modulo)).header("Authorization", token)).andExpect(status().isOk());
-            mvc.perform(post("/api/" + modulo).header("Authorization", token)
+            mvc.perform(get("/api/" + modulo + "/" + b.id(modulo)).session(session(token)).with(csrf().asHeader())).andExpect(status().isOk());
+            mvc.perform(post("/api/" + modulo).session(session(token)).with(csrf().asHeader())
                             .contentType(MediaType.APPLICATION_JSON).content(body(modulo, a))).andExpect(status().isForbidden());
-            mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).header("Authorization", token)
+            mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).session(session(token)).with(csrf().asHeader())
                             .contentType(MediaType.APPLICATION_JSON).content(body(modulo, a))).andExpect(status().isForbidden());
         }
-        mvc.perform(get("/api/grupos").header("Authorization", token))
+        mvc.perform(get("/api/grupos").session(session(token)).with(csrf().asHeader()))
                 .andExpect(jsonPath("$[*].id", not(hasItem(huerfano.getId()))));
-        mvc.perform(get("/api/grupos/" + huerfano.getId()).header("Authorization", token)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/grupos/" + huerfano.getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isNotFound());
     }
 
     @Test
     void adminAccedeGlobalmenteYCreaGruposIndependientes() throws Exception {
         String token = token(admin);
         for (String modulo : modulos()) {
-            mvc.perform(get("/api/" + modulo + "/" + b.id(modulo)).header("Authorization", token)).andExpect(status().isOk());
-            mvc.perform(put("/api/" + modulo + "/" + b.id(modulo)).header("Authorization", token)
+            mvc.perform(get("/api/" + modulo + "/" + b.id(modulo)).session(session(token)).with(csrf().asHeader())).andExpect(status().isOk());
+            mvc.perform(put("/api/" + modulo + "/" + b.id(modulo)).session(session(token)).with(csrf().asHeader())
                             .contentType(MediaType.APPLICATION_JSON).content(body(modulo, b))).andExpect(status().isOk());
         }
-        mvc.perform(get("/api/grupos/" + huerfano.getId()).header("Authorization", token)).andExpect(status().isOk());
-        mvc.perform(post("/api/grupos").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(get("/api/grupos/" + huerfano.getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isOk());
+        mvc.perform(post("/api/grupos").session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                         .content(JSON.writeValueAsString(Map.of("codigo", "T-" + UUID.randomUUID().toString().substring(0, 20)))))
                 .andExpect(status().isCreated());
     }
@@ -195,7 +204,7 @@ class AutorizacionSucursalTests {
     void nadiePuedeEliminarFisicamente(String rol) throws Exception {
         String token = token(usuario(rol, sucursalA));
         for (String modulo : modulos()) {
-            mvc.perform(delete("/api/" + modulo + "/" + a.id(modulo)).header("Authorization", token)).andExpect(status().isForbidden());
+            mvc.perform(delete("/api/" + modulo + "/" + a.id(modulo)).session(session(token)).with(csrf().asHeader())).andExpect(status().isForbidden());
         }
         assertThat(casos.existsById(a.caso().getId())).isTrue();
         assertThat(grupos.existsById(a.grupo().getId())).isTrue();
@@ -214,31 +223,35 @@ class AutorizacionSucursalTests {
     }
 
     @Test
-    void editorSinSucursalNoTieneAccesoYUnTokenUsaLaSucursalActual() throws Exception {
+    void editorSinSucursalNoTieneAccesoYCambiarSucursalRevocaSesion() throws Exception {
         Usuario editor = usuario("Asesor legal", null);
         String token = token(editor);
         for (String modulo : modulos()) {
-            mvc.perform(get("/api/" + modulo).header("Authorization", token)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/" + modulo).session(session(token)).with(csrf().asHeader())).andExpect(status().isForbidden());
         }
         editor.setSucursal(sucursalA);
         usuarios.saveAndFlush(editor);
-        mvc.perform(get("/api/casos/" + a.caso().getId()).header("Authorization", token)).andExpect(status().isOk());
+        mvc.perform(get("/api/casos/" + a.caso().getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isUnauthorized());
+        token = token(editor);
+        mvc.perform(get("/api/casos/" + a.caso().getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isOk());
         editor.setSucursal(sucursalB);
         usuarios.saveAndFlush(editor);
-        mvc.perform(get("/api/casos/" + a.caso().getId()).header("Authorization", token)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/casos/" + b.caso().getId()).header("Authorization", token)).andExpect(status().isOk());
+        mvc.perform(get("/api/casos/" + a.caso().getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isUnauthorized());
+        token = token(editor);
+        mvc.perform(get("/api/casos/" + a.caso().getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/casos/" + b.caso().getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isOk());
     }
 
     @Test
     void filtrosYReasignacionesNoPermitenAccesoEntreSucursales() throws Exception {
         String token = token(usuario("Asistente", sucursalA));
         for (String modulo : List.of("demandados", "actuaciones", "documentos")) {
-            mvc.perform(get("/api/" + modulo).param("casoId", b.caso().getId().toString()).header("Authorization", token))
+            mvc.perform(get("/api/" + modulo).param("casoId", b.caso().getId().toString()).session(session(token)).with(csrf().asHeader()))
                     .andExpect(status().isNotFound());
-            mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).header("Authorization", token)
+            mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).session(session(token)).with(csrf().asHeader())
                             .contentType(MediaType.APPLICATION_JSON).content(body(modulo, b))).andExpect(status().isNotFound());
         }
-        mvc.perform(put("/api/casos/" + a.caso().getId()).header("Authorization", token)
+        mvc.perform(put("/api/casos/" + a.caso().getId()).session(session(token)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(body("casos", b)))
                 .andExpect(status().isForbidden());
         assertThat(demandados.findById(a.demandado().getId()).orElseThrow().getCasoId()).isEqualTo(a.caso().getId());
@@ -248,13 +261,13 @@ class AutorizacionSucursalTests {
     void grupoAjenoOHuerfanoNoSePuedeVincularNiModificar() throws Exception {
         String token = token(usuario("Gerente de sucursal", sucursalA));
         for (Grupo grupo : List.of(b.grupo(), huerfano)) {
-            mvc.perform(get("/api/grupos/" + grupo.getId()).header("Authorization", token)).andExpect(status().isNotFound());
-            mvc.perform(put("/api/grupos/" + grupo.getId()).header("Authorization", token)
+            mvc.perform(get("/api/grupos/" + grupo.getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isNotFound());
+            mvc.perform(put("/api/grupos/" + grupo.getId()).session(session(token)).with(csrf().asHeader())
                             .contentType(MediaType.APPLICATION_JSON).content(body("grupos", a))).andExpect(status().isNotFound());
-            mvc.perform(post("/api/casos").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/casos").session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                             .content(casoBody(null, grupo.getId(), 5))).andExpect(status().isNotFound());
         }
-        mvc.perform(put("/api/casos/" + a.caso().getId()).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/casos/" + a.caso().getId()).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                         .content(casoBody(null, huerfano.getId(), 1))).andExpect(status().isForbidden());
     }
 
@@ -266,11 +279,11 @@ class AutorizacionSucursalTests {
             var contenido = JSON.readTree(body(modulo, a));
             var nodo = (tools.jackson.databind.node.ObjectNode) contenido;
             nodo.put("casoId", otroCaso.getId());
-            mvc.perform(post("/api/" + modulo).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/" + modulo).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                             .content(JSON.writeValueAsString(nodo))).andExpect(status().isForbidden());
             nodo.put("casoId", a.caso().getId());
             nodo.put("demandadoId", b.demandado().getId());
-            mvc.perform(post("/api/" + modulo).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/" + modulo).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                             .content(JSON.writeValueAsString(nodo))).andExpect(status().isNotFound());
         }
     }
@@ -279,15 +292,15 @@ class AutorizacionSucursalTests {
     void noTrasladaDemandadoConReferenciasNiMuestraRelacionesAnterioresInconsistentes() throws Exception {
         String token = token(usuario("Asesor legal", sucursalA));
         Caso otroCaso = casos.save(new Caso(sucursalA, 2, LocalDate.now()));
-        mvc.perform(put("/api/demandados/" + a.demandado().getId()).header("Authorization", token(admin))
+        mvc.perform(put("/api/demandados/" + a.demandado().getId()).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(
                                 Map.of("casoId", otroCaso.getId(), "nombre", "Prueba")))).andExpect(status().isConflict());
         Actuacion invalida = actuaciones.save(new Actuacion(a.caso().getId(), b.demandado().getId(), LocalDate.now(), "Prueba", admin.getId()));
         Documento invalido = documentos.save(new Documento(a.caso().getId(), b.demandado().getId(), "Prueba", "/prueba", "application/pdf", 1, admin.getId()));
-        mvc.perform(get("/api/actuaciones").header("Authorization", token)).andExpect(jsonPath("$[*].id", not(hasItem(invalida.getId()))));
-        mvc.perform(get("/api/documentos").header("Authorization", token)).andExpect(jsonPath("$[*].id", not(hasItem(invalido.getId()))));
-        mvc.perform(get("/api/actuaciones/" + invalida.getId()).header("Authorization", token)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/documentos/" + invalido.getId()).header("Authorization", token)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/actuaciones").session(session(token)).with(csrf().asHeader())).andExpect(jsonPath("$[*].id", not(hasItem(invalida.getId()))));
+        mvc.perform(get("/api/documentos").session(session(token)).with(csrf().asHeader())).andExpect(jsonPath("$[*].id", not(hasItem(invalido.getId()))));
+        mvc.perform(get("/api/actuaciones/" + invalida.getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/documentos/" + invalido.getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isNotFound());
     }
 
     private List<String> modulos() { return List.of("casos", "grupos", "demandados", "actuaciones", "documentos"); }
@@ -297,16 +310,16 @@ class AutorizacionSucursalTests {
     void httpRechazaVersionAntiguaYOmitidaSinModificacionesParciales(String modulo) throws Exception {
         String contenido = body(modulo, a);
         String autorizacion = token(admin);
-        mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).header("Authorization", autorizacion)
+        mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(contenido))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
         long registros = auditoria.count();
-        mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).header("Authorization", autorizacion)
+        mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(contenido))
                 .andExpect(status().isConflict());
         var sinVersion = (tools.jackson.databind.node.ObjectNode) JSON.readTree(contenido);
         sinVersion.remove("version");
-        mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).header("Authorization", autorizacion)
+        mvc.perform(put("/api/" + modulo + "/" + a.id(modulo)).session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(sinVersion)))
                 .andExpect(status().isBadRequest());
         assertThat(auditoria.count()).isEqualTo(registros);
@@ -318,7 +331,7 @@ class AutorizacionSucursalTests {
         Usuario actor = usuario(rol, sucursalA);
         var contenido = (tools.jackson.databind.node.ObjectNode) JSON.readTree(casoBody(sucursalA.getId(), null, 3));
         contenido.put("usuarioId", admin.getId()).put("actualizadoEn", "2000-01-01T00:00:00");
-        String respuesta = mvc.perform(post("/api/casos").header("Authorization", token(actor))
+        String respuesta = mvc.perform(post("/api/casos").session(session(token(actor))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         int id = JSON.readTree(respuesta).get("id").asInt();
@@ -333,7 +346,7 @@ class AutorizacionSucursalTests {
         assertThat(creaciones.getFirst().getValorNuevo()).containsEntry("estadoId", null);
         contenido.put("demandaPresentada", true).put("fechaPresentacionDemanda", "2026-01-01")
                 .put("conLugar", true).put("cancelado", true).put("desistido", true).put("archivado", true);
-        mvc.perform(put("/api/casos/" + id).header("Authorization", token(actor))
+        mvc.perform(put("/api/casos/" + id).session(session(token(actor))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
                 .andExpect(status().isOk());
         casos.flush();
@@ -349,7 +362,7 @@ class AutorizacionSucursalTests {
         assertThat(cambio.getValorNuevo()).containsEntry("fechaPresentacionDemanda", "2026-01-01");
         assertThat(caso.getEstado()).isNull();
         contenido.put("version", caso.getVersion());
-        mvc.perform(put("/api/casos/" + id).header("Authorization", token(actor))
+        mvc.perform(put("/api/casos/" + id).session(session(token(actor))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
                 .andExpect(status().isOk());
         assertThat(auditoria.findByTablaAndRegistroIdOrderByFechaDesc("casos", id)).hasSize(2);
@@ -360,10 +373,10 @@ class AutorizacionSucursalTests {
     void lectoresGlobalesNoEscribenCasosNiAuditoria(String rol) throws Exception {
         String autorizacion = token(usuario(rol, null));
         long registros = auditoria.count();
-        mvc.perform(post("/api/casos").header("Authorization", autorizacion)
+        mvc.perform(post("/api/casos").session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(casoBody(sucursalA.getId(), null, 3)))
                 .andExpect(status().isForbidden());
-        mvc.perform(put("/api/casos/" + a.caso().getId()).header("Authorization", autorizacion)
+        mvc.perform(put("/api/casos/" + a.caso().getId()).session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(body("casos", a)))
                 .andExpect(status().isForbidden());
         assertThat(auditoria.count()).isEqualTo(registros);
@@ -382,7 +395,7 @@ class AutorizacionSucursalTests {
         var contenido = (tools.jackson.databind.node.ObjectNode) JSON.readTree(casoBody(sucursalA.getId(),
                 accion.equals("CREAR") ? null : a.grupo().getId(), accion.equals("CREAR") ? 3 : 1));
         contenido.put("archivado", true);
-        assertThatThrownBy(() -> mvc.perform(solicitud.header("Authorization", token(admin))
+        assertThatThrownBy(() -> mvc.perform(solicitud.session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido))))
                 .hasRootCauseInstanceOf(IllegalStateException.class);
         org.springframework.test.context.transaction.TestTransaction.flagForRollback();
@@ -402,27 +415,27 @@ class AutorizacionSucursalTests {
         Actuacion individual = actuaciones.save(new Actuacion(a.caso().getId(), a.demandado().getId(), general.getFecha(), "Individual", admin.getId()));
         String autorizacion = token(usuario(rol, sucursalA));
         mvc.perform(get("/api/actuaciones").param("demandadoId", a.demandado().getId().toString())
-                        .header("Authorization", autorizacion))
+                        .session(session(autorizacion)).with(csrf().asHeader()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(3)))
                 .andExpect(jsonPath("$[0].id").value(individual.getId()))
                 .andExpect(jsonPath("$[1].id").value(general.getId()))
                 .andExpect(jsonPath("$[*].id", not(hasItem(individualOtro.getId()))));
         mvc.perform(get("/api/actuaciones").param("casoId", a.caso().getId().toString())
-                        .header("Authorization", autorizacion))
+                        .session(session(autorizacion)).with(csrf().asHeader()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(4)));
         boolean global = List.of("Admin", "Gerencia general", "Auditoria").contains(rol);
         mvc.perform(get("/api/actuaciones").param("demandadoId", b.demandado().getId().toString())
-                        .header("Authorization", autorizacion)).andExpect(status().is(global ? 200 : 404));
+                        .session(session(autorizacion)).with(csrf().asHeader())).andExpect(status().is(global ? 200 : 404));
     }
 
     @Test
     void historialNoAceptaDemandadoDeOtroCasoNiIdsInexistentes() throws Exception {
         String autorizacion = token(admin);
         mvc.perform(get("/api/actuaciones").param("casoId", a.caso().getId().toString())
-                        .param("demandadoId", b.demandado().getId().toString()).header("Authorization", autorizacion))
+                        .param("demandadoId", b.demandado().getId().toString()).session(session(autorizacion)).with(csrf().asHeader()))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/actuaciones").param("demandadoId", "2147483647")
-                        .header("Authorization", autorizacion)).andExpect(status().isNotFound());
+                        .session(session(autorizacion)).with(csrf().asHeader())).andExpect(status().isNotFound());
     }
 
     @ParameterizedTest
@@ -432,13 +445,13 @@ class AutorizacionSucursalTests {
         var contenido = JSON.createObjectNode().put("casoId", a.caso().getId()).put("fecha", "2026-01-02")
                 .put("descripcion", "Creada").put("usuarioId", admin.getId());
         if (tipo.equals("INDIVIDUAL")) contenido.put("demandadoId", a.demandado().getId());
-        String respuesta = mvc.perform(post("/api/actuaciones").header("Authorization", token(editor))
+        String respuesta = mvc.perform(post("/api/actuaciones").session(session(token(editor))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.usuarioId").value(editor.getId()))
                 .andReturn().getResponse().getContentAsString();
         int id = JSON.readTree(respuesta).get("id").asInt();
         contenido.put("descripcion", "Editada").put("version", JSON.readTree(respuesta).get("version").asLong());
-        mvc.perform(put("/api/actuaciones/" + id).header("Authorization", token(admin))
+        mvc.perform(put("/api/actuaciones/" + id).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.usuarioId").value(editor.getId()));
         var registros = auditoria.findByTablaAndRegistroIdOrderByFechaDesc("actuaciones", id);
@@ -458,7 +471,7 @@ class AutorizacionSucursalTests {
     void actuacionInvalidaNoGeneraRegistroNiAuditoria() throws Exception {
         long cantidad = actuaciones.count(), registros = auditoria.count();
         var contenido = Map.of("casoId", a.caso().getId(), "fecha", "2026-01-01", "descripcion", "  ");
-        mvc.perform(post("/api/actuaciones").header("Authorization", token(admin))
+        mvc.perform(post("/api/actuaciones").session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
                 .andExpect(status().isBadRequest());
         assertThat(actuaciones.count()).isEqualTo(cantidad);
@@ -476,7 +489,7 @@ class AutorizacionSucursalTests {
             throw new IllegalStateException("Fallo simulado de auditoria de actuacion");
         }).when(auditoriaService).crear(org.mockito.ArgumentMatchers.any());
         var solicitud = accion.equals("CREAR") ? post("/api/actuaciones") : put("/api/actuaciones/" + originalId);
-        assertThatThrownBy(() -> mvc.perform(solicitud.header("Authorization", token(admin))
+        assertThatThrownBy(() -> mvc.perform(solicitud.session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(body("actuaciones", a))))
                 .hasRootCauseInstanceOf(IllegalStateException.class);
         org.springframework.test.context.transaction.TestTransaction.flagForRollback();
@@ -494,7 +507,7 @@ class AutorizacionSucursalTests {
         casos.flush();
         var contenido = (tools.jackson.databind.node.ObjectNode) JSON.readTree(body("casos", a));
         contenido.put("sucursalId", sucursalB.getId()).put("noExpediente", "EXP-ORIGINAL");
-        mvc.perform(put("/api/casos/" + a.caso().getId()).header("Authorization", token(admin))
+        mvc.perform(put("/api/casos/" + a.caso().getId()).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
                 .andExpect(status().isOk());
         casos.flush();
@@ -505,10 +518,10 @@ class AutorizacionSucursalTests {
         assertThat(a.demandado().getCasoId()).isEqualTo(a.caso().getId());
         for (String modulo : modulos()) {
             mvc.perform(get("/api/" + modulo + "/" + a.id(modulo))
-                            .header("Authorization", token(usuario("Asistente", sucursalA))))
+                            .session(session(token(usuario("Asistente", sucursalA)))).with(csrf().asHeader()))
                     .andExpect(status().isNotFound());
             mvc.perform(get("/api/" + modulo + "/" + a.id(modulo))
-                            .header("Authorization", token(usuario("Asistente", sucursalB))))
+                            .session(session(token(usuario("Asistente", sucursalB)))).with(csrf().asHeader()))
                     .andExpect(status().isOk());
         }
         var registros = auditoria.findByTablaAndRegistroIdOrderByFechaDesc("casos", a.caso().getId());
@@ -522,7 +535,7 @@ class AutorizacionSucursalTests {
     void correlativoDuplicadoEnDestinoNoTrasladaNiAudita() throws Exception {
         var contenido = (tools.jackson.databind.node.ObjectNode) JSON.readTree(body("casos", a));
         contenido.put("sucursalId", sucursalB.getId());
-        mvc.perform(put("/api/casos/" + a.caso().getId()).header("Authorization", token(admin))
+        mvc.perform(put("/api/casos/" + a.caso().getId()).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
                 .andExpect(status().isConflict());
         assertThat(a.caso().getSucursal().getId()).isEqualTo(sucursalA.getId());
@@ -540,7 +553,7 @@ class AutorizacionSucursalTests {
         }).when(auditoriaService).crear(org.mockito.ArgumentMatchers.any());
         var contenido = (tools.jackson.databind.node.ObjectNode) JSON.readTree(body("casos", a));
         contenido.put("sucursalId", sucursalB.getId());
-        assertThatThrownBy(() -> mvc.perform(put("/api/casos/" + casoId).header("Authorization", token(admin))
+        assertThatThrownBy(() -> mvc.perform(put("/api/casos/" + casoId).session(session(token(admin))).with(csrf().asHeader())
                 .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido))))
                 .hasRootCauseInstanceOf(IllegalStateException.class);
         org.springframework.test.context.transaction.TestTransaction.flagForRollback();
@@ -558,7 +571,7 @@ class AutorizacionSucursalTests {
         assertThat(destino.isDemandaPresentada()).isFalse();
         assertThat(destino.getFechaPresentacionDemanda()).isNull();
         Demandado libre = demandados.save(new Demandado(a.caso().getId(), "Sin referencias"));
-        mvc.perform(put("/api/demandados/" + libre.getId()).header("Authorization", token(admin))
+        mvc.perform(put("/api/demandados/" + libre.getId()).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(
                                 Map.of("casoId", destino.getId(), "nombre", "Sin referencias", "version", 0))))
                 .andExpect(status().isOk());
@@ -584,7 +597,7 @@ class AutorizacionSucursalTests {
         if (condicion.equals("documento")) {
             documentos.save(new Documento(a.caso().getId(), libre.getId(), "Prueba", "/prueba", "application/pdf", 1, admin.getId()));
         }
-        mvc.perform(put("/api/demandados/" + libre.getId()).header("Authorization", token(admin))
+        mvc.perform(put("/api/demandados/" + libre.getId()).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(
                                 Map.of("casoId", destino.getId(), "nombre", "Prueba de integridad"))))
                 .andExpect(status().isConflict());
@@ -603,7 +616,7 @@ class AutorizacionSucursalTests {
         afectado.setFechaPresentacionDemanda(conFecha ? LocalDate.of(2026, 1, 1) : null);
         Demandado libre = demandados.save(new Demandado(a.caso().getId(), "Nombre original"));
         casos.flush();
-        mvc.perform(put("/api/demandados/" + libre.getId()).header("Authorization", token(admin))
+        mvc.perform(put("/api/demandados/" + libre.getId()).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(
                                 Map.of("casoId", destino.getId(), "nombre", "No debe guardarse", "capital", 999))))
                 .andExpect(status().isConflict());
@@ -624,7 +637,7 @@ class AutorizacionSucursalTests {
             invocacion.callRealMethod();
             throw new IllegalStateException("Fallo de auditoria simulado");
         }).when(auditoriaService).crear(org.mockito.ArgumentMatchers.any());
-        assertThatThrownBy(() -> mvc.perform(put("/api/demandados/" + id).header("Authorization", token(admin))
+        assertThatThrownBy(() -> mvc.perform(put("/api/demandados/" + id).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(
                                 Map.of("casoId", destino.getId(), "nombre", "Cambio", "version", 0)))))
                 .hasRootCauseInstanceOf(IllegalStateException.class);
@@ -640,7 +653,7 @@ class AutorizacionSucursalTests {
     void soloAdminPuedeCambiarCasoDeDemandado(String rol) throws Exception {
         Caso destino = casos.save(new Caso(sucursalA, 2, LocalDate.now()));
         Demandado libre = demandados.save(new Demandado(a.caso().getId(), "Sin referencias"));
-        mvc.perform(put("/api/demandados/" + libre.getId()).header("Authorization", token(usuario(rol, sucursalA)))
+        mvc.perform(put("/api/demandados/" + libre.getId()).session(session(token(usuario(rol, sucursalA)))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(
                                 Map.of("casoId", destino.getId(), "nombre", "Sin referencias"))))
                 .andExpect(status().isForbidden());
@@ -657,9 +670,9 @@ class AutorizacionSucursalTests {
             Datos propios = sede == sucursalA ? a : b;
             Datos ajenos = sede == sucursalA ? b : a;
             for (String modulo : List.of("casos", "demandados")) {
-                mvc.perform(get("/api/" + modulo + "/" + propios.id(modulo)).header("Authorization", autorizacion))
+                mvc.perform(get("/api/" + modulo + "/" + propios.id(modulo)).session(session(autorizacion)).with(csrf().asHeader()))
                         .andExpect(status().isOk());
-                mvc.perform(get("/api/" + modulo + "/" + ajenos.id(modulo)).header("Authorization", autorizacion))
+                mvc.perform(get("/api/" + modulo + "/" + ajenos.id(modulo)).session(session(autorizacion)).with(csrf().asHeader()))
                         .andExpect(status().is(global ? 200 : 404));
             }
         }
@@ -672,18 +685,18 @@ class AutorizacionSucursalTests {
                 .put("capital", 10.05).put("gastosAdministrativos", 0).put("mora", 0)
                 .put("gastosCobranza", 0).put("edictos", 2).put("montoDemanda", 999)
                 .put("saldoSistema", -999).put("costasProcesales", -999).put("totalCobrar", -999);
-        String respuesta = mvc.perform(post("/api/demandados").header("Authorization", autorizacion)
+        String respuesta = mvc.perform(post("/api/demandados").session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("saldoSistema").value(10.05))
                 .andExpect(jsonPath("costasProcesales").value(1.01)).andExpect(jsonPath("totalCobrar").value(13.06))
                 .andExpect(jsonPath("montoDemanda").value(999)).andReturn().getResponse().getContentAsString();
         int id = JSON.readTree(respuesta).get("id").asInt();
         entrada.put("capital", 100).put("version", 0);
-        mvc.perform(put("/api/demandados/" + id).header("Authorization", autorizacion)
+        mvc.perform(put("/api/demandados/" + id).session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isOk()).andExpect(jsonPath("saldoSistema").value(100))
                 .andExpect(jsonPath("costasProcesales").value(10)).andExpect(jsonPath("totalCobrar").value(112));
-        mvc.perform(get("/api/demandados/" + id).header("Authorization", autorizacion))
+        mvc.perform(get("/api/demandados/" + id).session(session(autorizacion)).with(csrf().asHeader()))
                 .andExpect(status().isOk()).andExpect(jsonPath("totalCobrar").value(112));
         assertThat(demandados.findById(a.demandado().getId()).orElseThrow().getCapital()).isEqualByComparingTo("0");
         assertThat(demandados.findById(b.demandado().getId()).orElseThrow().getCapital()).isEqualByComparingTo("0");
@@ -698,21 +711,21 @@ class AutorizacionSucursalTests {
         demandados.flush();
         Long version = a.demandado().getVersion();
         String autorizacion = token(admin);
-        mvc.perform(get("/api/demandados/" + a.demandado().getId()).header("Authorization", autorizacion))
+        mvc.perform(get("/api/demandados/" + a.demandado().getId()).session(session(autorizacion)).with(csrf().asHeader()))
                 .andExpect(status().isOk()).andExpect(jsonPath("saldoSistema").value(777))
                 .andExpect(jsonPath("totalCobrar").value(810));
-        mvc.perform(get("/api/demandados").param("casoId", a.caso().getId().toString()).header("Authorization", autorizacion))
+        mvc.perform(get("/api/demandados").param("casoId", a.caso().getId().toString()).session(session(autorizacion)).with(csrf().asHeader()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].totalCobrar").value(810));
         assertThat(a.demandado().getVersion()).isEqualTo(version);
         var entrada = JSON.createObjectNode().put("casoId", a.caso().getId()).put("nombre", "Solo nombre")
                 .put("capital", 100).put("version", version).put("saldoSistema", 1).put("costasProcesales", 1)
                 .put("origenDatos", "OTRO");
-        mvc.perform(put("/api/demandados/" + a.demandado().getId()).header("Authorization", autorizacion)
+        mvc.perform(put("/api/demandados/" + a.demandado().getId()).session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isOk()).andExpect(jsonPath("saldoSistema").value(777))
                 .andExpect(jsonPath("costasProcesales").value(33)).andExpect(jsonPath("totalCobrar").value(810));
         entrada.put("capital", 200).put("version", a.demandado().getVersion());
-        mvc.perform(put("/api/demandados/" + a.demandado().getId()).header("Authorization", autorizacion)
+        mvc.perform(put("/api/demandados/" + a.demandado().getId()).session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isOk()).andExpect(jsonPath("saldoSistema").value(200))
                 .andExpect(jsonPath("costasProcesales").value(20)).andExpect(jsonPath("totalCobrar").value(220));
@@ -725,7 +738,7 @@ class AutorizacionSucursalTests {
                 .put("capital", new java.math.BigDecimal("9999999999.99"))
                 .put("gastosAdministrativos", 1).put("version", a.demandado().getVersion());
         for (var solicitud : List.of(post("/api/demandados"), put("/api/demandados/" + a.demandado().getId()))) {
-            mvc.perform(solicitud.header("Authorization", token(admin)).contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(solicitud.session(session(token(admin))).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                             .content(JSON.writeValueAsString(entrada))).andExpect(status().isBadRequest());
         }
         assertThat(demandados.count()).isEqualTo(cantidad);
@@ -749,7 +762,7 @@ class AutorizacionSucursalTests {
                 .put("version", a.demandado().getVersion()).put("gastosAdministrativos", 20)
                 .put("mora", 5).put("gastosCobranza", 10).put("edictos", 3);
         if (nuloExplicito) entrada.putNull("capital");
-        mvc.perform(put("/api/demandados/" + a.demandado().getId()).header("Authorization", token(admin))
+        mvc.perform(put("/api/demandados/" + a.demandado().getId()).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isOk()).andExpect(jsonPath("capital").value(0))
                 .andExpect(jsonPath("saldoSistema").value(25)).andExpect(jsonPath("costasProcesales").value(3.5))
@@ -772,7 +785,7 @@ class AutorizacionSucursalTests {
         String autorizacion = token(admin);
         for (var solicitud : List.of(get("/api/demandados/" + a.demandado().getId()),
                 get("/api/demandados").param("casoId", a.caso().getId().toString()))) {
-            String respuesta = mvc.perform(solicitud.header("Authorization", autorizacion))
+            String respuesta = mvc.perform(solicitud.session(session(autorizacion)).with(csrf().asHeader()))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             var nodo = JSON.readTree(respuesta);
             if (nodo.isArray()) nodo = nodo.get(0);
@@ -806,7 +819,7 @@ class AutorizacionSucursalTests {
     void registroIndividualConservaPermisosDeCreacion(String rol) throws Exception {
         var entrada = registro(false, 1);
         if (rol.equals("Admin")) ((tools.jackson.databind.node.ObjectNode) entrada.get("caso")).put("sucursalId", sucursalB.getId());
-        mvc.perform(post("/api/casos/registro-completo").header("Authorization", token(usuario(rol, sucursalA)))
+        mvc.perform(post("/api/casos/registro-completo").session(session(token(usuario(rol, sucursalA)))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("caso.sucursalId").value(rol.equals("Admin") ? sucursalB.getId() : sucursalA.getId()))
                 .andExpect(jsonPath("caso.version").isNumber()).andExpect(jsonPath("grupo").isEmpty())
@@ -821,7 +834,7 @@ class AutorizacionSucursalTests {
         var actor = usuario(rol, sucursalA);
         var entrada = registro(true, 2);
         ((tools.jackson.databind.node.ObjectNode) entrada.get("caso")).put("sucursalId", sucursalA.getId());
-        String respuesta = mvc.perform(post("/api/casos/registro-completo").header("Authorization", token(actor))
+        String respuesta = mvc.perform(post("/api/casos/registro-completo").session(session(token(actor))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("demandados.length()").value(2))
                 .andExpect(jsonPath("demandados[0].totalCobrar").value(151.5))
@@ -846,10 +859,10 @@ class AutorizacionSucursalTests {
     @ParameterizedTest
     @ValueSource(strings = {"Asesor legal", "Gerente de sucursal", "Jefe de operaciones", "Gerencia general", "Auditoria"})
     void otrosRolesNoCreanGruposMedianteRutasNuevas(String rol) throws Exception {
-        mvc.perform(post("/api/casos/registro-completo").header("Authorization", token(usuario(rol, sucursalA)))
+        mvc.perform(post("/api/casos/registro-completo").session(session(token(usuario(rol, sucursalA)))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(registro(true, 1))))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/casos/" + a.caso().getId() + "/grupo").header("Authorization", token(usuario(rol, sucursalA)))
+        mvc.perform(post("/api/casos/" + a.caso().getId() + "/grupo").session(session(token(usuario(rol, sucursalA)))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"versionCaso\":0,\"grupo\":{\"codigo\":\"X\",\"nombre\":\"X\"}}"))
                 .andExpect(status().isForbidden());
     }
@@ -870,7 +883,7 @@ class AutorizacionSucursalTests {
             case "nombreGrupo" -> ((tools.jackson.databind.node.ObjectNode) entrada.get("grupo")).put("nombre", " ");
         }
         long casosAntes = casos.count(), gruposAntes = grupos.count(), personasAntes = demandados.count(), eventosAntes = auditoria.count();
-        mvc.perform(post("/api/casos/registro-completo").header("Authorization", token(usuario("Asistente", sucursalA)))
+        mvc.perform(post("/api/casos/registro-completo").session(session(token(usuario("Asistente", sucursalA)))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada))).andExpect(status().is(esperado));
         assertThat(casos.count()).isEqualTo(casosAntes);
         assertThat(grupos.count()).isEqualTo(gruposAntes);
@@ -885,11 +898,11 @@ class AutorizacionSucursalTests {
         var entrada = JSON.createObjectNode().put("versionCaso", libre.getVersion());
         entrada.set("grupo", JSON.createObjectNode().put("codigo", "N" + UUID.randomUUID().toString().substring(0, 20)).put("nombre", "Nuevo"));
         String autorizacion = token(usuario(rol, sucursalA));
-        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").header("Authorization", autorizacion)
+        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("caso.version").value(1)).andExpect(jsonPath("grupo.id").isNumber());
         entrada.put("versionCaso", libre.getVersion());
-        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").header("Authorization", autorizacion)
+        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada))).andExpect(status().isConflict());
         assertThat(auditoria.findByTablaAndRegistroIdOrderByFechaDesc("casos", libre.getId())).singleElement()
                 .satisfies(e -> assertThat(e.getAccion()).isEqualTo("VINCULAR_GRUPO"));
@@ -901,14 +914,14 @@ class AutorizacionSucursalTests {
         String autorizacion = token(usuario("Asistente", sucursalA));
         var entrada = JSON.createObjectNode().put("versionCaso", 0);
         entrada.set("grupo", JSON.createObjectNode().put("codigo", "N" + UUID.randomUUID().toString().substring(0, 20)).put("nombre", "Nuevo"));
-        mvc.perform(post("/api/casos/" + b.caso().getId() + "/grupo").header("Authorization", autorizacion)
+        mvc.perform(post("/api/casos/" + b.caso().getId() + "/grupo").session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada))).andExpect(status().isNotFound());
         entrada.put("versionCaso", 9);
-        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").header("Authorization", autorizacion)
+        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada))).andExpect(status().isConflict());
         entrada.put("versionCaso", 0);
         ((tools.jackson.databind.node.ObjectNode) entrada.get("grupo")).put("id", huerfano.getId());
-        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").header("Authorization", autorizacion)
+        mvc.perform(post("/api/casos/" + libre.getId() + "/grupo").session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada))).andExpect(status().isBadRequest());
         assertThat(libre.getGrupo()).isNull();
     }
@@ -934,10 +947,7 @@ class AutorizacionSucursalTests {
     }
 
     private String token(Usuario usuario) {
-        Instant now = Instant.now();
-        var claims = JwtClaimsSet.builder().issuer("webjudicial").subject(usuario.getId().toString())
-                .issuedAt(now).expiresAt(now.plusSeconds(3600)).build();
-        return "Bearer " + encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+        return new org.springframework.transaction.support.TransactionTemplate(sessionManager).execute(status -> registrar(usuario));
     }
 
     private String body(String modulo, Datos datos) throws Exception {

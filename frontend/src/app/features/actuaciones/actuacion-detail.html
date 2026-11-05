@@ -1,0 +1,69 @@
+<app-page-header
+  title="Detalle de actuación"
+  description="Información registrada en el expediente judicial."
+>
+  <a routerLink="/actuaciones" queryParamsHandling="preserve">Volver a actuaciones</a>
+</app-page-header>
+@if (state().loading) {
+  <app-loading />
+} @else if (state().error) {
+  <app-message [text]="state().error" [error]="true" />
+  <button type="button" (click)="retry.next()">Reintentar consulta</button>
+} @else if (state().data; as row) {
+  <article class="read-card detail" aria-labelledby="actuation-title">
+    <div class="detail-heading">
+      <h2 id="actuation-title">Actuación {{ row.actuacion.id }}</h2>
+      <span class="scope-badge" [class.individual]="row.demandado !== null">{{
+        row.demandado ? 'Individual' : 'General del expediente'
+      }}</span>
+    </div>
+    <dl>
+      <div>
+        <dt>Fecha</dt>
+        <dd>
+          <time [attr.datetime]="row.actuacion.fecha">{{ row.actuacion.fecha }}</time>
+        </dd>
+      </div>
+      <div>
+        <dt>Expediente</dt>
+        <dd>
+          <a [routerLink]="['/casos/registrados', row.caso.id]"
+            >Sucursal {{ row.caso.sucursalId }} · {{ row.caso.correlativo }}</a
+          ><span class="secondary">{{ row.caso.noExpediente }}</span>
+        </dd>
+      </div>
+      <div>
+        <dt>Demandado</dt>
+        <dd>
+          @if (row.demandado; as d) {
+            <a [routerLink]="['/demandados', d.id]" [queryParams]="{ casoId: row.caso.id }">{{
+              d.nombre
+            }}</a
+            ><span class="secondary">ID {{ d.id }}</span>
+          } @else {
+            Todo el expediente
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Usuario que registró</dt>
+        <dd>
+          {{
+            row.actuacion.usuarioId === null
+              ? 'No disponible en el registro'
+              : 'ID ' + row.actuacion.usuarioId
+          }}
+        </dd>
+      </div>
+      <div>
+        <dt>Versión</dt>
+        <dd>{{ row.actuacion.version }}</dd>
+      </div>
+    </dl>
+    <h3>Descripción</h3>
+    <p class="full-description">{{ row.actuacion.descripcion }}</p>
+    <a [routerLink]="['/casos/registrados', row.caso.id]" [queryParams]="{ tab: 'actuaciones' }"
+      >Consultar historial del expediente</a
+    >
+  </article>
+}

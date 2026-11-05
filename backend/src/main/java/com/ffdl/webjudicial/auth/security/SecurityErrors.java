@@ -16,14 +16,18 @@ public class SecurityErrors implements AuthenticationEntryPoint, AccessDeniedHan
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException exception) throws IOException {
-        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         responder(response, 401, "No autorizado");
     }
 
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException exception) throws IOException {
-        responder(response, 403, "Acceso denegado");
+        responder(response, 403, exception instanceof org.springframework.security.web.csrf.CsrfException
+                ? "Validacion CSRF requerida" : "Acceso denegado");
+    }
+
+    public void unavailable(HttpServletResponse response) throws IOException {
+        responder(response, 503, "Autenticacion temporalmente no disponible");
     }
 
     private void responder(HttpServletResponse response, int status, String error) throws IOException {

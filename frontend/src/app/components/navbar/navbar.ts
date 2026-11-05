@@ -1,37 +1,24 @@
+import { NgOptimizedImage } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { Session } from '../../core/services/session';
-import { MockStore } from '../../core/services/mock-store';
+
 @Component({
   selector: 'app-navbar',
-  imports: [RouterLink],
-  template: ` <header class="navbar">
-    <a routerLink="/dashboard">FFDL · Portal Judicial</a
-    ><span>Prototipo · datos ficticios · cambios solo en memoria</span>
-    <span
-      >Usuario: {{ session.profile().nombre }} · {{ session.profile().rol }} · Sucursal:
-      {{
-        session.profile().sucursalId
-          ? store.label('sucursales', session.profile().sucursalId)
-          : 'Alcance global'
-      }}</span
-    >
-    <label for="demo-profile">Perfil de demostración</label
-    ><select id="demo-profile" [value]="session.profile().id" (change)="select($event)">
-      @for (p of session.profiles; track p.id) {
-        <option [value]="p.id">
-          {{ p.rol }} · {{ p.sucursalId ? 'Sucursal ' + p.sucursalId : 'Global' }}
-        </option>
-      }</select
-    ><a routerLink="/login">Inicio de sesión</a>
+  imports: [RouterLink, NgOptimizedImage],
+  styleUrl: './navbar.scss',
+  template: `<header class="navbar">
+    <a routerLink="/dashboard" class="brand" aria-label="FFDL de Guatemala · Portal Judicial">
+      <span class="brand-logo">
+        <img ngSrc="/brand/ffdl-logo-header.png" fill disableOptimizedSrcset priority alt="FFDL de Guatemala" />
+      </span>
+      <span>PORTAL JUDICIAL</span>
+    </a>
+    <span class="branch">{{ session.branchLabel() }}</span>
+    <span class="identity">{{ session.profile().nombre }} · {{ session.profile().rol }}</span>
+    <button type="button" (click)="session.logout()">Cerrar sesión</button>
   </header>`,
 })
 export class Navbar {
   readonly session = inject(Session);
-  readonly store = inject(MockStore);
-  private readonly router = inject(Router);
-  select(event: Event) {
-    this.session.select(Number((event.target as HTMLSelectElement).value));
-    void this.router.navigate(['/dashboard']);
-  }
 }

@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { MockStore } from './mock-store';
 import { Session } from './session';
+import { TestSession } from './session.testing';
 describe('Prototipo en memoria', () => {
   let store: MockStore;
-  let session: Session;
+  let session: TestSession;
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: [{ provide: Session, useExisting: TestSession }] });
     store = TestBed.inject(MockStore);
-    session = TestBed.inject(Session);
+    session = TestBed.inject(TestSession);
   });
   it('limita expedientes y registros relacionados a la sucursal del perfil', () => {
     session.select(3);

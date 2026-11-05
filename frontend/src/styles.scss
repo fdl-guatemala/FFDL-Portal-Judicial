@@ -3,10 +3,67 @@
 }
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
+  font-family: Inter, Arial, sans-serif;
   line-height: 1.5;
   color: #202020;
   background: #fff;
+}
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+.login-main {
+  padding: 0;
+}
+.layout {
+  grid-template-columns: 230px minmax(0, 1fr);
+  min-height: calc(100dvh - 72px);
+  background: #f4f6fa;
+}
+.mock-notice {
+  color: #526581;
+  font-size: 12px;
+  margin: 0 0 16px;
+}
+.login-panel .field {
+  margin-bottom: 32px;
+}
+.login-panel .field label {
+  color: #526581;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.login-panel .field input {
+  border: 1px solid #dfe6ef;
+  border-radius: 7px;
+  min-height: 41px;
+  font-size: 14px;
+  color: #172b47;
+}
+.login-panel .field small {
+  color: #8c2020;
+  font-size: 12px;
+}
+.registration-page .field label {
+  color: #526581;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.registration-page .field input:not([type='checkbox']),
+.registration-page .field select {
+  min-height: 41px;
+  border: 1px solid #dfe6ef;
+  border-radius: 7px;
+  width: 100%;
+  background: #fff;
+  color: #172b47;
+}
+.registration-page .field small {
+  font-size: 12px;
+  color: #8c2020;
 }
 a {
   color: #184878;
@@ -52,7 +109,7 @@ button:disabled {
 }
 .layout {
   display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
+  grid-template-columns: 230px minmax(0, 1fr);
 }
 nav {
   padding: 1rem;

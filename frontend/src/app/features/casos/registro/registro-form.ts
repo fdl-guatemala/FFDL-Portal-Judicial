@@ -1,0 +1,133 @@
+import { FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
+import { Field } from '../../../core/models/prototype';
+import { CasoNuevo, DemandadoRegistro } from '../../../core/models/registro-api';
+
+export const nonBlank: ValidatorFn = (control) =>
+  typeof control.value === 'string' && !control.value.trim() ? { required: true } : null;
+export const money: ValidatorFn = (control) =>
+  control.value === '' ||
+  control.value === null ||
+  /^\d{1,10}(\.\d{1,2})?$/.test(String(control.value))
+    ? null
+    : { money: true };
+export const positiveInteger: ValidatorFn = (control) =>
+  control.value === null ||
+  (Number.isInteger(control.value) && control.value > 0 && control.value <= 2147483647)
+    ? null
+    : { integer: true };
+const text = (max: number, required = false) =>
+  new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.maxLength(max), ...(required ? [Validators.required, nonBlank] : [])],
+  });
+const amount = (required = true) =>
+  new FormControl('', {
+    nonNullable: true,
+    validators: [money, ...(required ? [Validators.required] : [])],
+  });
+const reference = (required = false) =>
+  new FormControl<number | null>(null, [
+    positiveInteger,
+    ...(required ? [Validators.required] : []),
+  ]);
+const date: ValidatorFn = (control) => {
+  if (!control.value) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(control.value)) return { date: true };
+  const parsed = new Date(control.value + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === control.value
+    ? null
+    : { date: true };
+};
+
+export function caseForm() {
+  return new FormGroup({
+    sucursalId: reference(true),
+    correlativo: reference(true),
+    noAsistenciaFinanciera: text(50),
+    tipoGarantiaId: reference(),
+    fechaTrasladoJuridico: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, date],
+    }),
+    juzgado: text(150),
+    noExpediente: text(50),
+    oficialId: reference(),
+    tipoJuicioId: reference(),
+    estadoId: reference(),
+    fechaPresentacionDemanda: new FormControl('', { nonNullable: true, validators: [date] }),
+    demandaPresentada: new FormControl(false, { nonNullable: true }),
+    conLugar: new FormControl(false, { nonNullable: true }),
+    oficiosEntregadosJuzgado: new FormControl(false, { nonNullable: true }),
+    oficiosBancosPresentados: new FormControl(false, { nonNullable: true }),
+    oficioSalarioPresentado: new FormControl(false, { nonNullable: true }),
+    cancelado: new FormControl(false, { nonNullable: true }),
+    desistido: new FormControl(false, { nonNullable: true }),
+    archivado: new FormControl(false, { nonNullable: true }),
+  });
+}
+export function defendantForm() {
+  return new FormGroup({
+    nombre: text(150, true),
+    montoDemanda: amount(false),
+    capital: amount(),
+    gastosAdministrativos: amount(),
+    mora: amount(),
+    gastosCobranza: amount(),
+    edictos: amount(),
+    origenDatos: text(30),
+    referenciaOrigen: text(150),
+  });
+}
+export type DefendantForm = ReturnType<typeof defendantForm>;
+export const defendantFields: Field[] = [
+  { key: 'nombre', label: 'Nombre del demandado', required: true, max: 150 },
+  { key: 'montoDemanda', label: 'Monto de demanda (independiente)' },
+  ...[
+    ['capital', 'Capital'],
+    ['gastosAdministrativos', 'Gastos administrativos'],
+    ['mora', 'Mora'],
+    ['gastosCobranza', 'Gastos de cobranza'],
+    ['edictos', 'Edictos'],
+  ].map(([key, label]) => ({ key, label, required: true })),
+  { key: 'origenDatos', label: 'Origen de datos', max: 30 },
+  { key: 'referenciaOrigen', label: 'Referencia de origen', max: 150 },
+];
+export const moneyKeys = [
+  'capital',
+  'gastosAdministrativos',
+  'mora',
+  'gastosCobranza',
+  'edictos',
+  'montoDemanda',
+];
+export function optionalText(value: string): string | null {
+  return value.trim() || null;
+}
+export function defendantPayload(form: DefendantForm): DemandadoRegistro {
+  if (form.invalid) throw new Error('Revise los datos del demandado.');
+  const value = form.getRawValue();
+  // Transport conversion only, after lexical validation. No arithmetic, rounding or derived amounts.
+  return {
+    nombre: value.nombre.trim(),
+    montoDemanda: value.montoDemanda === '' ? null : Number(value.montoDemanda),
+    capital: Number(value.capital),
+    gastosAdministrativos: Number(value.gastosAdministrativos),
+    mora: Number(value.mora),
+    gastosCobranza: Number(value.gastosCobranza),
+    edictos: Number(value.edictos),
+    origenDatos: optionalText(value.origenDatos),
+    referenciaOrigen: optionalText(value.referenciaOrigen),
+  };
+}
+export function casePayload(form: ReturnType<typeof caseForm>, sucursalId: number): CasoNuevo {
+  const value = form.getRawValue();
+  return {
+    ...value,
+    sucursalId,
+    correlativo: value.correlativo!,
+    noAsistenciaFinanciera: optionalText(value.noAsistenciaFinanciera),
+    juzgado: optionalText(value.juzgado),
+    noExpediente: optionalText(value.noExpediente),
+    fechaPresentacionDemanda: optionalText(value.fechaPresentacionDemanda),
+  };
+}

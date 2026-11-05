@@ -35,10 +35,11 @@ class UltimoAdminServiceTests {
         ReflectionTestUtils.setField(destino, "version", 0L);
         when(roles.bloquearAdmin()).thenReturn(Optional.of(admin));
         when(acceso.administracion()).thenReturn(new AccesoExpedientes.Alcance(7, null, true, true));
-        when(usuarios.findById(7)).thenReturn(Optional.of(destino));
+        when(usuarios.bloquearPorId(7)).thenReturn(Optional.of(destino));
         when(roles.findById(desactivar ? 83 : 92)).thenReturn(Optional.of(desactivar ? admin : asistente));
         when(usuarios.countByRolNombreAndActivoTrue("Admin")).thenReturn(1L);
-        var servicio = new UsuarioService(usuarios, roles, mock(SucursalRepository.class), encoder, acceso, auditoria);
+        var servicio = new UsuarioService(usuarios, roles, mock(SucursalRepository.class), encoder, acceso, auditoria,
+                mock(com.ffdl.webjudicial.auth.service.SesionService.class));
         var dto = new UsuarioDto(null, "Admin", destino.getCorreo(), "Solo-pruebas-123!", desactivar ? 83 : 92,
                 null, !desactivar, null, 0L);
         assertThatThrownBy(() -> servicio.actualizar(7, dto)).isInstanceOfSatisfying(ResponseStatusException.class,
@@ -46,7 +47,7 @@ class UltimoAdminServiceTests {
         var orden = inOrder(roles, acceso, usuarios);
         orden.verify(roles).bloquearAdmin();
         orden.verify(acceso).administracion();
-        orden.verify(usuarios).findById(7);
+        orden.verify(usuarios).bloquearPorId(7);
         verifyNoInteractions(auditoria, encoder);
         verify(usuarios, never()).save(any());
         assertThat(destino.isActivo()).isTrue();

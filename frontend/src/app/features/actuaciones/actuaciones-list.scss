@@ -1,0 +1,233 @@
+:host {
+  --primary: #00234b;
+  --text: #172b47;
+  // Accessible adaptation of Figma's #64748b on the #f4f6fa page/striped rows.
+  --muted: #617187;
+  --border: #dfe6ef;
+  display: block;
+  padding: 0 12px;
+  color: var(--text);
+}
+.filter-card,
+.feedback {
+  padding: 12px 19px 20px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+.primary-filters {
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) repeat(3, minmax(125px, 1fr)) minmax(130px, 0.9fr);
+  align-items: end;
+  gap: 18px;
+}
+.secondary-filters {
+  display: grid;
+  grid-template-columns: 1.5fr 1.5fr 1fr;
+  align-items: end;
+  gap: 18px;
+  margin-top: 16px;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 18px;
+}
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 41px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--text);
+  font-size: 12px;
+}
+button {
+  min-height: 41px;
+  padding: 9px 12px;
+  border: 1px solid #8b9eb6;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.feedback {
+  margin-top: 20px;
+}
+.history {
+  margin-top: 20px;
+}
+.history-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 20px;
+  margin-bottom: 14px;
+}
+h2 {
+  margin: 0;
+  color: var(--primary);
+  font-size: 18px;
+  line-height: 25px;
+}
+.history-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.table-wrap {
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  min-width: 1000px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.date-column {
+  width: 10%;
+}
+.scope-column {
+  width: 13%;
+}
+.case-column {
+  width: 12%;
+}
+.person-column {
+  width: 14%;
+}
+.description-column {
+  width: 27%;
+}
+.author-column {
+  width: 15%;
+}
+.action-column {
+  width: 9%;
+}
+th,
+td {
+  border: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+th {
+  height: 45px;
+  padding: 12px 11px;
+  background: #eaf0f7;
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+}
+td {
+  height: 66px;
+  padding: 12px 11px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 18px;
+  vertical-align: middle;
+}
+tbody tr:nth-child(odd) {
+  background: #fff;
+}
+tbody tr:nth-child(even) {
+  background: #f4f6fa;
+}
+time {
+  color: var(--primary);
+  font-weight: 700;
+  white-space: nowrap;
+}
+a {
+  color: var(--text);
+}
+.description {
+  white-space: pre-wrap;
+}
+.secondary {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 3px;
+}
+.scope-badge {
+  display: inline-block;
+  width: 100%;
+  max-width: 136px;
+  padding: 5px 10px;
+  border-radius: 13px;
+  background: #fff5d7;
+  color: #956000;
+  font-size: 11px;
+  line-height: 17px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.scope-badge.individual {
+  background: #e2f5ed;
+  color: #177a62;
+}
+.empty-state {
+  height: 100px;
+  text-align: center;
+}
+.scope-note {
+  margin: 16px 20px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+@media (max-width: 1200px) {
+  .primary-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  app-search-bar {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 900px) {
+  :host {
+    padding: 0;
+  }
+  .primary-filters,
+  .secondary-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 500px) {
+  .primary-filters,
+  .secondary-filters {
+    grid-template-columns: 1fr;
+  }
+  app-search-bar {
+    grid-column: auto;
+  }
+  .filter-card {
+    padding: 16px;
+  }
+  .scope-note {
+    margin-inline: 0;
+  }
+}

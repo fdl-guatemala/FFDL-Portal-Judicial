@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
-import { adminGuard } from './core/guards/access';
-export const routes: Routes = [
+import { adminGuard, authGuard, guestGuard, permissionGuard } from './core/guards/access';
+const featureRoutes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
     path: 'login',
@@ -15,7 +15,9 @@ export const routes: Routes = [
   {
     path: 'panel-control',
     title: 'Panel de control',
-    loadComponent: () => import('./features/dashboard/control-panel').then((m) => m.ControlPanel),
+    loadComponent: () =>
+      import('./features/auxiliary/integration-page').then((m) => m.IntegrationPage),
+    data: { integrationSection: 'Panel de control' },
   },
   {
     path: 'sucursales',
@@ -90,7 +92,7 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auxiliary/message-page').then((m) => m.MessagePage),
     data: {
       title: 'Acceso denegado',
-      message: 'El perfil de demostración seleccionado no tiene acceso a esta sección.',
+      message: 'Su usuario no tiene permiso para acceder a esta sección.',
     },
   },
   {
@@ -100,3 +102,15 @@ export const routes: Routes = [
     data: { title: 'Página no encontrada', message: 'La dirección solicitada no existe.' },
   },
 ];
+
+export const routes: Routes = featureRoutes.map((route) =>
+  route.redirectTo
+    ? route
+    : route.path === 'login'
+      ? { ...route, canActivate: [guestGuard] }
+      : {
+          ...route,
+          canActivate: [authGuard, permissionGuard, ...(route.canActivate ?? [])],
+          canActivateChild: [authGuard, permissionGuard],
+        },
+);

@@ -1,0 +1,75 @@
+{
+  "api": "Intercepted fixtures only, me delayed 500ms",
+  "reports": [
+    {
+      "capture": "listado-escritorio",
+      "width": 1440,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "capture": "listado-movil",
+      "width": 390,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "check": "List reload with delayed me",
+      "url": "/actuaciones",
+      "me": 1
+    },
+    {
+      "capture": "detalle-movil",
+      "width": 390,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "capture": "detalle-escritorio",
+      "width": 1440,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "check": "Detail reload retains filters",
+      "url": "/actuaciones/26?alcance=individual&casoId=80&q=notificacion&orden=fecha-asc",
+      "me": 1
+    },
+    {
+      "check": "Branch reader only sees authorized cases"
+    },
+    {
+      "check": "Foreign branch record returns unavailable error"
+    },
+    {
+      "check": "Global read only",
+      "role": "Gerencia general"
+    },
+    {
+      "check": "Global read only",
+      "role": "Auditoria"
+    },
+    {
+      "capture": "error-escritorio",
+      "width": 1440,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    }
+  ],
+  "runtimeErrors": []
+}

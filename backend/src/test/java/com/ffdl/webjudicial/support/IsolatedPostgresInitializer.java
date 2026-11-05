@@ -54,6 +54,7 @@ public class IsolatedPostgresInitializer
         properties.put("spring.sql.init.mode", "never");
         properties.put("app.security.bootstrap.enabled", "false");
         properties.put("app.dev.seed.enabled", "false");
+        properties.put("app.security.session.local-http", "false");
         properties.put("app.security.jwt.secret", Base64.getEncoder().encodeToString(new SecureRandom().generateSeed(32)));
         properties.put("app.security.jwt.ttl", "PT1H");
         environment.getPropertySources().addFirst(new MapPropertySource("isolated-test-postgres", properties));
@@ -70,6 +71,7 @@ public class IsolatedPostgresInitializer
                 || !"false".equals(environment.getProperty("spring.datasource.jndi-name"))
                 || !"false".equals(environment.getProperty("app.security.bootstrap.enabled"))
                 || !"false".equals(environment.getProperty("app.dev.seed.enabled"))
+                || !"false".equals(environment.getProperty("app.security.session.local-http"))
                 || !"false".equals(environment.getProperty("spring.flyway.enabled"))
                 || !"never".equals(environment.getProperty("spring.sql.init.mode"))
                 || !"validate".equals(environment.getProperty("spring.jpa.hibernate.ddl-auto"))) {

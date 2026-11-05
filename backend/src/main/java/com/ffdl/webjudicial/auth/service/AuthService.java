@@ -1,44 +1,28 @@
 package com.ffdl.webjudicial.auth.service;
 
-import com.ffdl.webjudicial.auth.dto.LoginRequest;
-import com.ffdl.webjudicial.auth.dto.LoginResponse;
-import java.time.Duration;
-import java.time.Instant;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.*;
+import com.ffdl.webjudicial.auth.dto.*;
+import com.ffdl.webjudicial.usuarios.repository.UsuarioRepository;
+import jakarta.servlet.http.*;
+import org.springframework.security.authentication.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
     private final AuthenticationManager authenticationManager;
-    private final UsuarioSecurityService usuarios;
-    private final JwtEncoder encoder;
-    private final Duration ttl;
-
-    public AuthService(AuthenticationManager authenticationManager, UsuarioSecurityService usuarios,
-                       JwtEncoder encoder, @Value("${app.security.jwt.ttl}") Duration ttl) {
-        if (ttl.isNegative() || ttl.isZero() || ttl.compareTo(Duration.ofHours(24)) > 0) {
-            throw new IllegalArgumentException("JWT_TTL debe ser mayor que cero y menor o igual a 24 horas");
-        }
-        this.authenticationManager = authenticationManager;
-        this.usuarios = usuarios;
-        this.encoder = encoder;
-        this.ttl = ttl;
+    private final UsuarioRepository usuarios;
+    private final SesionService sesiones;
+    public AuthService(AuthenticationManager authenticationManager,UsuarioRepository usuarios,SesionService sesiones) {
+        this.authenticationManager=authenticationManager; this.usuarios=usuarios; this.sesiones=sesiones;
     }
-
-    public LoginResponse login(LoginRequest request) {
+    @Transactional
+    public SesionResponse login(LoginRequest request,HttpServletRequest http,HttpServletResponse response) {
         Contrasenas.validar(request.contrasena());
-        authenticationManager.authenticate(UsernamePasswordAuthenticationToken
-                .unauthenticated(request.correo(), request.contrasena()));
-        var usuario = usuarios.porCorreo(request.correo());
-        Instant now = Instant.now();
-        var claims = JwtClaimsSet.builder().issuer("webjudicial").subject(usuario.id().toString())
-                .issuedAt(now).expiresAt(now.plus(ttl)).build();
-        String token = encoder.encode(JwtEncoderParameters.from(
-                JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
-        return new LoginResponse(token, "Bearer", ttl.toSeconds(), usuario);
+        // Proyeccion escalar: no cargar credenciales en el contexto JPA antes de esperar el bloqueo.
+        usuarios.buscarIdPorCorreo(request.correo()).ifPresent(sesiones::coordinar);
+        var usuario=usuarios.bloquearPorCorreo(request.correo());
+        authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(request.correo(),request.contrasena()));
+        return sesiones.establecer(usuario.orElseThrow(() -> new BadCredentialsException("Credenciales invalidas")),
+                Boolean.TRUE.equals(request.mantenerSesion()),http,response);
     }
 }

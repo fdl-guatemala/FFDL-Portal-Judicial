@@ -1,23 +1,49 @@
-import { Component, computed, inject } from '@angular/core';
+﻿import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { Entity, Field, Row } from '../../core/models/prototype';
-import { MockStore } from '../../core/services/mock-store';
-import { PageHeader } from '../../components/page-header/page-header';
-import { RecordDetails } from '../../components/record-details/record-details';
-import { DataTable } from '../../components/data-table/data-table';
-import { Message } from '../../components/message/message';
+import { ElementRef, effect, signal, untracked, viewChild } from '@angular/core';
+import { ActuacionContexto, ActuacionEditor } from '../actuaciones/actuacion-editor';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+  Observable,
+  Subject,
+  catchError,
+  combineLatest,
+  filter,
+  map,
+  of,
+  startWith,
+  switchMap,
+  throwError,
+} from 'rxjs';
+import { CasoDto, DemandadoDto } from '../../core/models/expediente-api';
+import { FichaApi } from '../../core/services/ficha-api';
+import { RegistroCatalogos } from '../../core/services/registro-catalogos';
+import { Session } from '../../core/services/session';
+import { ApiError } from '../../core/http/api-error';
 import { Tabs, Tab } from '../../components/tabs/tabs';
-import { ActuationHistory } from '../../components/actuation-history/actuation-history';
+import { Loading } from '../../components/loading/loading';
+import { Message } from '../../components/message/message';
 import { feature } from './casos.config';
-import { feature as demandados } from '../demandados/demandados.config';
-import { feature as documentos } from '../documentos/documentos.config';
+import { feature as defendants } from '../demandados/demandados.config';
+
+interface Section<T> {
+  loading: boolean;
+  data: T | null;
+  error: string;
+}
+const empty = <T>(): Section<T> => ({ loading: true, data: null, error: '' });
+const validId = (raw: string | null) =>
+  raw !== null && /^\d+$/.test(raw) && Number(raw) > 0 && Number(raw) <= 2147483647;
+
 @Component({
-  imports: [RouterLink, PageHeader, RecordDetails, DataTable, Message, Tabs, ActuationHistory],
+  imports: [RouterLink, Tabs, Loading, Message, ActuacionEditor],
   templateUrl: './case-detail.html',
+  styleUrl: './case-detail.scss',
 })
 export class CaseDetail {
-  readonly store = inject(MockStore);
+  private readonly api = inject(FichaApi);
+  private readonly catalogs = inject(RegistroCatalogos);
+  readonly session = inject(Session);
   private readonly route = inject(ActivatedRoute);
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -25,62 +51,301 @@ export class CaseDetail {
   private readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
-  readonly row = computed(() => this.store.find('casos', Number(this.params().get('id'))));
-  readonly tabs = computed<Tab[]>(() => [
-    { key: 'general', label: 'Información general' },
-    { key: 'demandados', label: 'Demandados y datos financieros' },
-    { key: 'actuaciones', label: 'Actuaciones y seguimiento' },
-    { key: 'documentos', label: 'Documentos' },
-    ...(this.store.session.admin() ? [{ key: 'auditoria', label: 'Auditoría' }] : []),
-  ]);
-  readonly active = computed(
-    () => this.tabs().find((t) => t.key === this.query().get('tab'))?.key ?? 'general',
+  readonly individual = this.route.snapshot.data['individual'] === true;
+  readonly retry = new Subject<string>();
+  private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly editing = signal<{ scope: unknown; context: ActuacionContexto } | null>(null);
+  readonly editor = viewChild(ActuacionEditor);
+  readonly editorContext = computed(() => {
+    const entry = this.editing();
+    return entry?.scope === this.scope() && this.session.canWrite('actuaciones')
+      ? entry.context
+      : null;
+  });
+  private readonly notice = signal<{ scope: unknown; text: string } | null>(null);
+  readonly savedNotice = computed(() =>
+    this.notice()?.scope === this.scope() ? this.notice()!.text : '',
   );
-  readonly title = computed(() => this.tabs().find((t) => t.key === this.active())!.label);
-  readonly summary = feature.fields.filter((f) =>
-    [
-      'sucursalId',
-      'correlativo',
-      'noAsistenciaFinanciera',
-      'noExpediente',
-      'juzgado',
-      'oficialId',
-      'tipoJuicioId',
-      'tipoGarantiaId',
-      'estadoId',
-      'fechaTrasladoJuridico',
-      'fechaPresentacionDemanda',
-      'version',
-    ].includes(f.key),
-  );
-  readonly general = feature.fields.filter((f) => !this.summary.includes(f));
-  readonly financial = demandados.fields.filter((f) => !['casoId', 'version'].includes(f.key));
-  readonly documentFields = documentos.fields.filter((f) =>
-    ['nombre', 'casoId', 'demandadoId', 'tipo', 'tamanoBytes', 'subidoEn', 'subidoPor'].includes(
-      f.key,
+  openActuation(actuacionId?: number) {
+    const data = this.state().data;
+    if (!data || this.editorContext() || !this.session.canWrite('actuaciones')) return;
+    this.notice.set(null);
+    this.editing.set({
+      scope: this.scope(),
+      context: {
+        caso: data.caso,
+        person: data.person,
+        people: data.demandados.data,
+        actuacionId,
+      },
+    });
+  }
+  closeActuation() {
+    this.editing.set(null);
+    queueMicrotask(() =>
+      this.element.nativeElement
+        .querySelector<HTMLElement>('.actuation-action:not(:disabled)')
+        ?.focus(),
+    );
+  }
+  actuationSaved() {
+    this.notice.set({
+      scope: this.scope(),
+      text: 'Actuación guardada. Se está consultando el historial actualizado.',
+    });
+    this.closeActuation();
+    this.retry.next('actuaciones');
+  }
+  canLeave(): boolean | Promise<boolean> {
+    const editor = this.editor();
+    if (!this.editorContext() || !editor) return true;
+    const answer = editor.canLeave();
+    if (typeof answer === 'boolean') return answer;
+    return answer.then((accepted) => {
+      if (accepted && this.editor() === editor) this.closeActuation();
+      return accepted;
+    });
+  }
+  constructor() {
+    effect(() => {
+      const scope = this.scope();
+      untracked(() => {
+        if (this.editing()?.scope !== scope) this.editing.set(null);
+        if (this.notice()?.scope !== scope) this.notice.set(null);
+      });
+    });
+  }
+  private readonly expectedCase = computed(() => this.query().get('casoId'));
+  private readonly scope = computed(() => ({
+    params: this.params(),
+    expected: this.expectedCase(),
+    user: this.session.profile(),
+    allowed: this.session.reader(),
+    global: this.session.global(),
+  }));
+  private section<T>(key: string, request: () => Observable<T>) {
+    return this.retry.pipe(
+      filter((k) => k === key),
+      startWith(key),
+      switchMap(() =>
+        request().pipe(
+          map((data) => ({ loading: false, data, error: '' })),
+          catchError((e: unknown) =>
+            of({
+              loading: false,
+              data: null,
+              error: e instanceof ApiError ? e.message : 'No se pudo consultar esta sección.',
+            }),
+          ),
+          startWith(empty<T>()),
+        ),
+      ),
+    );
+  }
+  private readonly result = toSignal(
+    combineLatest([
+      toObservable(this.scope),
+      this.retry.pipe(
+        filter((k) => k === 'ficha'),
+        startWith('ficha'),
+      ),
+    ]).pipe(
+      switchMap(([scope]) => {
+        const wrap = <T>(state: Section<T>) => ({ ...state, scope });
+        const id = scope.params.get('id');
+        const parent = scope.expected;
+        if (!scope.allowed || !validId(id) || (parent !== null && !validId(parent)))
+          return of(
+            wrap({
+              loading: false,
+              data: null,
+              error: 'Identificador inválido o acceso no autorizado.',
+            }),
+          );
+        const root: Observable<{ caso: CasoDto; person: DemandadoDto | null }> = this.individual
+          ? this.api.demandado(Number(id)).pipe(
+              switchMap((person) => {
+                if (
+                  person.id !== Number(id) ||
+                  (parent !== null && person.casoId !== Number(parent))
+                )
+                  return throwError(() => new Error('Pertenencia inválida'));
+                return this.api.caso(person.casoId).pipe(map((caso) => ({ caso, person })));
+              }),
+            )
+          : this.api.caso(Number(id)).pipe(map((caso) => ({ caso, person: null })));
+        return root.pipe(
+          switchMap(({ caso, person }) => {
+            if (
+              caso.id !== (person?.casoId ?? Number(id)) ||
+              (!scope.global && caso.sucursalId !== scope.user.sucursalId)
+            )
+              return throwError(() => new Error('Acceso inválido'));
+            // No related requests before validating case and selected defendant.
+            return combineLatest({
+              catalogos: this.section('catalogos', () =>
+                this.catalogs.load(scope.global, scope.user.sucursalId),
+              ),
+              grupo: this.section('grupo', () =>
+                caso.grupoId === null ? of(null) : this.api.grupo(caso.grupoId),
+              ),
+              demandados: this.section('demandados', () =>
+                person
+                  ? of([person])
+                  : this.api
+                      .demandados(caso.id)
+                      .pipe(map((rows) => rows.filter((d) => d.casoId === caso.id))),
+              ),
+              actuaciones: this.section('actuaciones', () =>
+                this.api
+                  .actuaciones(caso.id, person?.id)
+                  .pipe(
+                    map((rows) =>
+                      rows
+                        .filter(
+                          (a) =>
+                            a.casoId === caso.id &&
+                            (!person || a.demandadoId === null || a.demandadoId === person.id),
+                        )
+                        .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id),
+                    ),
+                  ),
+              ),
+              documentos: this.section('documentos', () =>
+                this.api
+                  .documentos(caso.id)
+                  .pipe(
+                    map((rows) =>
+                      rows.filter(
+                        (d) =>
+                          d.casoId === caso.id &&
+                          (!person || d.demandadoId === null || d.demandadoId === person.id),
+                      ),
+                    ),
+                  ),
+              ),
+            }).pipe(
+              map((sections) =>
+                wrap({ loading: false, data: { caso, person, ...sections }, error: '' }),
+              ),
+            );
+          }),
+          catchError((e: unknown) =>
+            of(
+              wrap({
+                loading: false,
+                data: null,
+                error:
+                  e instanceof ApiError
+                    ? e.message
+                    : 'No se pudo consultar la ficha o comprobar su pertenencia al expediente.',
+              }),
+            ),
+          ),
+          startWith(wrap(empty<never>())),
+        );
+      }),
     ),
   );
-  readonly auditFields: Field[] = [
-    { key: 'fecha', label: 'Fecha' },
-    { key: 'usuarioId', label: 'Usuario ID' },
-    { key: 'accion', label: 'Acción' },
-    { key: 'registroId', label: 'Caso ID' },
-  ];
-  readonly auditRows = computed<Row[]>(() =>
-    !this.store.session.admin() || !this.row()
-      ? []
-      : this.store
-          .audit()
-          .filter((a) => a.tabla === 'casos' && a.registroId === this.row()!.id)
-          .map((a) => ({
-            id: a.id,
-            fecha: a.fecha,
-            usuarioId: a.usuarioId,
-            accion: a.accion,
-            registroId: a.registroId,
-          })),
+  // Hide stale state synchronously, before observable cancellation on identity/URL changes.
+  readonly state = computed(() => {
+    const result = this.result();
+    return result?.scope === this.scope() ? result : empty<never>();
+  });
+  readonly tabs = computed<Tab[]>(() =>
+    this.individual
+      ? [
+          { key: 'general', label: 'Información personal' },
+          { key: 'finanzas', label: 'Datos financieros' },
+          { key: 'actuaciones', label: 'Cronología' },
+          { key: 'documentos', label: 'Documentos' },
+        ]
+      : [
+          { key: 'general', label: 'Información general' },
+          { key: 'demandados', label: 'Demandados' },
+          { key: 'actuaciones', label: 'Actuaciones' },
+          { key: 'documentos', label: 'Documentos' },
+        ],
   );
-  related(key: Entity, id: number) {
-    return this.store.list(key).filter((r) => r['casoId'] === id);
+  readonly active = computed(
+    () =>
+      this.tabs().find((t) => t.key === this.query().get('tab'))?.key ??
+      (this.individual ? 'actuaciones' : 'demandados'),
+  );
+  readonly generalFields = feature.fields.filter(
+    (f) =>
+      ![
+        'correlativo',
+        'fechaTrasladoJuridico',
+        'juzgado',
+        'noExpediente',
+        'oficialId',
+        'tipoJuicioId',
+        'tipoGarantiaId',
+        'sucursalId',
+      ].includes(f.key),
+  );
+  readonly processFields = [
+    'correlativo',
+    'fechaTrasladoJuridico',
+    'juzgado',
+    'noExpediente',
+    'oficialId',
+    'tipoJuicioId',
+    'tipoGarantiaId',
+    'sucursalId',
+  ].map((key) => feature.fields.find((f) => f.key === key)!);
+  readonly moneyFields = [
+    ...defendants.fields.filter((f) =>
+      [
+        'montoDemanda',
+        'capital',
+        'gastosAdministrativos',
+        'mora',
+        'saldoSistema',
+        'gastosCobranza',
+        'costasProcesales',
+        'edictos',
+      ].includes(f.key),
+    ),
+    { key: 'totalCobrar', label: 'Total a cobrar' },
+  ];
+  private readonly currency = new Intl.NumberFormat('es-GT', {
+    style: 'currency',
+    currency: 'GTQ',
+    minimumFractionDigits: 2,
+  });
+  money(value: number | null | undefined) {
+    return value == null ? 'Desconocido' : this.currency.format(value);
+  }
+  amount(person: DemandadoDto, key: string) {
+    return this.money(person[key as keyof DemandadoDto] as number | null);
+  }
+  date(value: string | null) {
+    if (!value) return 'Sin dato';
+    const [date, time] = value.split('T');
+    const [year, month, day] = date.split('-');
+    return day + '/' + month + '/' + year + (time ? ' · ' + time : '');
+  }
+  caseValue(caso: CasoDto, key: string): string {
+    const value = caso[key as keyof CasoDto];
+    if (value == null || value === '') return 'Sin dato';
+    if (typeof value === 'boolean') return value ? 'Sí' : 'No';
+    if (key.startsWith('fecha') || key === 'actualizadoEn') return this.date(String(value));
+    const catalogs = this.state().data?.catalogos.data;
+    if (catalogs && key in catalogs)
+      return (
+        catalogs[key as keyof typeof catalogs].find((c) => c.id === value)?.nombre ?? 'ID ' + value
+      );
+    return key.endsWith('Id') ? 'ID ' + value : String(value);
+  }
+  scopeLabel(id: number | null) {
+    return id === null ? 'General del expediente' : 'Individual · demandado ID ' + id;
+  }
+  count(id: number) {
+    const s = this.state().data?.actuaciones;
+    return s?.data
+      ? s.data.filter((a) => a.demandadoId === id).length + ' actuaciones individuales'
+      : 'Conteo no disponible';
   }
 }

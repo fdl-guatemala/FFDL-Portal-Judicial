@@ -1,0 +1,124 @@
+:host {
+  display: block;
+  margin: 1.25rem 0;
+}
+.actuation-editor {
+  background: #fff;
+  border: 1px solid #e0e6ef;
+  border-radius: 12px;
+  padding: 1.5rem;
+  color: #00234b;
+}
+h2 {
+  margin-top: 0;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 1rem 0;
+  min-width: 0;
+}
+legend {
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+label {
+  display: block;
+  margin: 0.75rem 0 0.4rem;
+  font-weight: 600;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  border: 1px solid #64748b;
+  border-radius: 6px;
+  font: inherit;
+  color: #00234b;
+  background: white;
+}
+textarea,
+.description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+button {
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border: 1px solid #00234b;
+  border-radius: 7px;
+  color: #00234b;
+  background: white;
+  font: inherit;
+  cursor: pointer;
+}
+button[type='submit'] {
+  color: white;
+  background: #00234b;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.editor-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.scope-warning,
+.server-snapshot {
+  padding: 1rem;
+  border-left: 4px solid #ffde6a;
+  background: #fff5d7;
+}
+.field-error {
+  color: #9b1c1c;
+  font-size: 0.875rem;
+}
+:focus-visible {
+  outline: 3px solid #285e9a;
+  outline-offset: 3px;
+}
+:host ::ng-deep .field label {
+  display: block;
+  margin: 0.75rem 0 0.4rem;
+  font-weight: 600;
+}
+:host ::ng-deep .field input,
+:host ::ng-deep .field textarea {
+  box-sizing: border-box;
+  padding: 0.75rem;
+  border: 1px solid #64748b;
+  border-radius: 6px;
+  font: inherit;
+  color: #00234b;
+  background: white;
+}
+:host ::ng-deep .field small {
+  color: #9b1c1c;
+  font-size: 0.875rem;
+}
+:host ::ng-deep .field :focus-visible {
+  outline: 3px solid #285e9a;
+  outline-offset: 3px;
+}
+:host ::ng-deep dialog {
+  border: 1px solid #e0e6ef;
+  border-radius: 11px;
+  padding: 24px;
+}
+:host ::ng-deep dialog p {
+  background: white;
+  color: #172b47;
+  position: relative;
+}
+@media (max-width: 600px) {
+  .actuation-editor {
+    padding: 1rem;
+  }
+  .editor-actions {
+    flex-direction: column;
+  }
+}

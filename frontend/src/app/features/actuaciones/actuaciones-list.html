@@ -1,0 +1,194 @@
+﻿<app-page-header
+  [figma]="true"
+  breadcrumb="Portal judicial / Actuaciones"
+  title="Actuaciones judiciales"
+  description="Historial por caso y por demandado, con trazabilidad del usuario responsable."
+/>
+@if (state().loading) {
+  <section class="feedback" aria-label="Cargando actuaciones"><app-loading /></section>
+} @else if (state().error) {
+  <section class="feedback" aria-label="Error de consulta">
+    <app-message [text]="state().error" [error]="true" />
+    <button type="button" (click)="retry.next()">Reintentar consulta</button>
+  </section>
+} @else if (state().data; as data) {
+  <section class="filter-card" aria-label="Filtros de actuaciones">
+    <div class="primary-filters">
+      <app-search-bar
+        [figma]="true"
+        label="Buscar actuación"
+        placeholder="Caso, demandado o descripción…"
+        [query]="filters().q"
+        (queryChange)="setFilter('q', $event)"
+      />
+      <label
+        >Alcance<select [value]="filters().alcance" (change)="setFilter('alcance', value($event))">
+          <option value="">Todos los alcances</option>
+          <option value="general">General</option>
+          <option value="individual">Individual</option>
+        </select></label
+      >
+      <label
+        >Desde<input
+          type="date"
+          [value]="filters().desde"
+          (change)="setFilter('desde', value($event))"
+      /></label>
+      <label
+        >Hasta<input
+          type="date"
+          [value]="filters().hasta"
+          (change)="setFilter('hasta', value($event))"
+      /></label>
+      <button type="button" (click)="clearFilters()">Limpiar filtros</button>
+    </div>
+    <div class="secondary-filters">
+      <label
+        >Expediente<select [value]="filters().casoId" (change)="setFilter('casoId', value($event))">
+          <option value="">Todos los autorizados</option>
+          @for (c of data.casos; track c.id) {
+            <option [value]="c.id">
+              Sucursal {{ c.sucursalId }} · {{ c.correlativo
+              }}{{ c.noExpediente ? ' · ' + c.noExpediente : '' }}
+            </option>
+          }
+        </select></label
+      >
+      <label
+        >Demandado<select
+          [value]="filters().demandadoId"
+          (change)="setFilter('demandadoId', value($event))"
+        >
+          <option value="">Todos</option>
+          @for (d of people(); track d.id) {
+            <option [value]="d.id">{{ d.nombre }} · ID {{ d.id }}</option>
+          }
+        </select></label
+      >
+      <label
+        >Orden<select [value]="filters().orden" (change)="setFilter('orden', value($event))">
+          <option value="fecha-desc">Más recientes primero</option>
+          <option value="fecha-asc">Más antiguas primero</option>
+        </select></label
+      >
+    </div>
+  </section>
+  @if (filterError()) {
+    <section class="feedback"><app-message [text]="filterError()" [error]="true" /></section>
+  } @else {
+    <section class="history" aria-labelledby="history-title">
+      <div class="history-heading">
+        <h2 id="history-title">Historial registrado</h2>
+        <p role="status">{{ filtered().length }} actuaciones encontradas</p>
+      </div>
+      <div
+        class="table-wrap"
+        tabindex="0"
+        role="region"
+        aria-label="Actuaciones autorizadas; desplazar para ver todas las columnas"
+      >
+        <table>
+          <caption>
+            Actuaciones ordenadas por fecha y número de registro.
+          </caption>
+          <colgroup>
+            <col class="date-column" />
+            <col class="scope-column" />
+            <col class="case-column" />
+            <col class="person-column" />
+            <col class="description-column" />
+            <col class="author-column" />
+            <col class="action-column" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Alcance</th>
+              <th scope="col">Caso</th>
+              <th scope="col">Demandado</th>
+              <th scope="col">Descripción</th>
+              <th scope="col">Registrado por</th>
+              <th scope="col">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.actuacion.id) {
+              <tr>
+                <td>
+                  <time [attr.datetime]="row.actuacion.fecha">{{
+                    displayDate(row.actuacion.fecha)
+                  }}</time>
+                </td>
+                <td>
+                  <span class="scope-badge" [class.individual]="row.demandado !== null">{{
+                    row.demandado ? 'Individual' : 'General'
+                  }}</span>
+                </td>
+                <td>
+                  <a
+                    [routerLink]="['/casos/registrados', row.caso.id]"
+                    [attr.aria-label]="
+                      'Expediente ' + row.caso.correlativo + ', sucursal ' + row.caso.sucursalId
+                    "
+                    >{{ row.caso.correlativo }}</a
+                  >
+                  <span class="secondary"
+                    >Sucursal {{ row.caso.sucursalId
+                    }}{{ row.caso.noExpediente ? ' · ' + row.caso.noExpediente : '' }}</span
+                  >
+                </td>
+                <td>
+                  @if (row.demandado; as d) {
+                    {{ d.nombre }}<span class="secondary">ID {{ d.id }}</span>
+                  } @else {
+                    Todo el expediente
+                  }
+                </td>
+                <td class="description">{{ row.actuacion.descripcion }}</td>
+                <td>
+                  {{
+                    row.actuacion.usuarioId === null
+                      ? 'No disponible'
+                      : 'Usuario ID ' + row.actuacion.usuarioId
+                  }}
+                </td>
+                <td>
+                  <a
+                    [routerLink]="['/actuaciones', row.actuacion.id]"
+                    [queryParams]="returnParams()"
+                    [attr.aria-label]="'Ver actuación ' + row.actuacion.id"
+                    >Detalle</a
+                  >
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="empty-state">
+                  {{
+                    data.filas.length
+                      ? 'No hay actuaciones para los filtros seleccionados.'
+                      : 'No hay actuaciones registradas dentro de su alcance autorizado.'
+                  }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination
+        #pager
+        [integrated]="true"
+        recordLabel="actuaciones"
+        [total]="filtered().length"
+        [size]="size()"
+        [page]="page()"
+        (sizeChange)="setPagination(1, $event)"
+        (pageChange)="setPagination($event, pager.size())"
+      />
+      <p class="scope-note">
+        Las actuaciones generales afectan a todo el expediente; las individuales, al demandado
+        indicado.
+      </p>
+    </section>
+  }
+}

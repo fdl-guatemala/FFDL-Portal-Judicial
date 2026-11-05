@@ -1,0 +1,143 @@
+:host {
+  display: block;
+  color: #00234b;
+}
+.read-card {
+  background: #fff;
+  border: 1px solid #dce4ee;
+  border-radius: 10px;
+  margin: 20px 0;
+  padding: 20px;
+}
+.actuation-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #435974;
+  font-size: 13px;
+}
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  background: #f5f7fb;
+  color: #00234b;
+  border: 1px solid #a6b7cc;
+  border-radius: 6px;
+}
+button {
+  min-height: 42px;
+  border: 1px solid #8b9eb6;
+  border-radius: 6px;
+  background: #fff;
+  color: #00234b;
+}
+.results {
+  padding: 0;
+  overflow: hidden;
+}
+.result-count {
+  margin: 0;
+  padding: 18px 20px;
+  font-weight: 600;
+}
+.table-wrap {
+  border: 0;
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 760px;
+}
+caption {
+  text-align: left;
+  padding: 0 20px 14px;
+  color: #435974;
+  font-size: 13px;
+}
+th,
+td {
+  text-align: left;
+  padding: 16px;
+  border-top: 1px solid #e1e8f1;
+  vertical-align: top;
+}
+th {
+  background: #edf2f8;
+  color: #00234b;
+  font-size: 13px;
+}
+td {
+  font-size: 14px;
+}
+.description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 400px;
+  min-width: 230px;
+}
+.secondary {
+  display: block;
+  color: #435974;
+  margin-top: 5px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.scope-badge {
+  display: inline-block;
+  background: #ffde6a;
+  color: #00234b;
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.scope-badge.individual {
+  background: #e7eef9;
+}
+.detail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
+  padding: 20px 0;
+  border-block: 1px solid #e1e8f1;
+}
+dt {
+  font-size: 13px;
+  color: #435974;
+}
+dd {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+.full-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+@media (max-width: 600px) {
+  .read-card {
+    padding: 16px;
+  }
+  .results {
+    padding: 0;
+  }
+  .actuation-filters {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,54 @@
+import { Entity, Profile } from '../models/prototype';
+
+const operational = ['Asistente', 'Asesor legal', 'Gerente de sucursal', 'Jefe de operaciones'];
+export const catalogues = [
+  'roles',
+  'sucursales',
+  'estados',
+  'oficiales',
+  'tipos-juicio',
+  'tipos-garantia',
+];
+const records = ['casos', 'demandados', 'grupos', 'actuaciones', 'documentos'];
+
+export function globalScope(user: Profile): boolean {
+  return ['Admin', 'Gerencia general', 'Auditoria'].includes(user.rol);
+}
+
+export function readRecords(user: Profile): boolean {
+  return globalScope(user) || (operational.includes(user.rol) && user.sucursalId !== null);
+}
+
+export function writeEntity(
+  user: Profile,
+  entity: Entity | 'auditoria',
+  creating = false,
+): boolean {
+  if (entity === 'auditoria') return false;
+  if (user.rol === 'Admin') return true;
+  return (
+    records.includes(entity) &&
+    operational.includes(user.rol) &&
+    user.sucursalId !== null &&
+    !(entity === 'grupos' && creating)
+  );
+}
+
+// Only existing local routes; no outlets, encoded separators or matrix parameters.
+export function permittedDestination(value: string | null, user: Profile): boolean {
+  if (!value || /[\\\u0000-\u0020]/.test(value)) return false;
+  const path = value.split(/[?#]/, 1)[0];
+  if (/^\/casos\/registrados\/[1-9]\d*\/editar$/.test(path)) return writeEntity(user, 'casos');
+  if (/^\/casos\/registrados\/[1-9]\d*\/demandados\/[1-9]\d*\/editar$/.test(path))
+    return writeEntity(user, 'demandados');
+  if (/^\/casos\/registrados\/[1-9]\d*$/.test(path)) return readRecords(user);
+  const match = /^\/([a-z-]+)(?:\/(nuevo|[1-9]\d*)(?:\/(editar))?)?$/.exec(path);
+  if (!match || (match[2] === 'nuevo' && match[3])) return false;
+  const [, entity, id, edit] = match;
+  if (entity === 'acceso-denegado') return !id;
+  if (['dashboard', 'panel-control'].includes(entity)) return !id && readRecords(user);
+  if (![...records, ...catalogues, 'usuarios', 'auditoria'].includes(entity)) return false;
+  if (['usuarios', 'auditoria'].includes(entity) && user.rol !== 'Admin') return false;
+  if (records.includes(entity) && !readRecords(user)) return false;
+  return id === 'nuevo' || edit ? writeEntity(user, entity as Entity, id === 'nuevo') : true;
+}

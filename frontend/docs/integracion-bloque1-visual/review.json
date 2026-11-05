@@ -1,0 +1,1779 @@
+{
+  "simulatedTransport": true,
+  "reports": [
+    {
+      "name": "panel-1440",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/panel-control",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard",
+          "/casos/nuevo"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "panel-768",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/panel-control",
+        "overflow": false,
+        "viewport": [
+          768,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard",
+          "/casos/nuevo"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "panel-390",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/panel-control",
+        "overflow": false,
+        "viewport": [
+          390,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 145,
+              "height": 47,
+              "top": 7,
+              "right": 165,
+              "bottom": 54,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard",
+          "/casos/nuevo"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "actuaciones-nuevo",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/actuaciones/nuevo?casoId=999&demandadoId=999",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard",
+          "/casos/nuevo"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "actuaciones-editar",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/actuaciones/999/editar",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard",
+          "/casos/nuevo"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "documento",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/documentos/999",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard",
+          "/casos/nuevo"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "demandados-nuevo",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/demandados/nuevo",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard",
+          "/casos/nuevo"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "usuarios",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/usuarios",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard",
+          "/casos/nuevo"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "auditoria",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/auditoria/999",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard",
+          "/casos/nuevo"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "menu-resumen-real",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/casos",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "ficha-real",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/casos/registrados/80",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "demandado-cronologia-real",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/demandados/90?casoId=80",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Usuarios · en integración",
+            "href": "/usuarios"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          },
+          {
+            "label": "Auditoría · en integración",
+            "href": "/auditoria"
+          }
+        ],
+        "pendingLinks": [],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "panel-asistente",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/panel-control",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard",
+          "/casos/nuevo"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "usuarios-destino-seguro",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/dashboard",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          }
+        ],
+        "pendingLinks": [],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "panel-lectura-global",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/panel-control",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard"
+        ],
+        "hasMetrics": false
+      }
+    },
+    {
+      "name": "foco-teclado",
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      },
+      "geometry": {
+        "url": "/panel-control",
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            }
+          }
+        ],
+        "duplicateIds": [],
+        "sidebar": [
+          {
+            "label": "Panel de control",
+            "href": "/panel-control"
+          },
+          {
+            "label": "Resumen",
+            "href": "/dashboard"
+          },
+          {
+            "label": "Casos",
+            "href": "/casos"
+          },
+          {
+            "label": "Grupos · en integración",
+            "href": "/grupos"
+          },
+          {
+            "label": "Demandados por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Actuaciones por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Documentos por expediente",
+            "href": "/casos"
+          },
+          {
+            "label": "Roles · en integración",
+            "href": "/roles"
+          },
+          {
+            "label": "Sucursales · en integración",
+            "href": "/sucursales"
+          },
+          {
+            "label": "Estados · en integración",
+            "href": "/estados"
+          },
+          {
+            "label": "Oficiales · en integración",
+            "href": "/oficiales"
+          },
+          {
+            "label": "Tipos de juicio · en integración",
+            "href": "/tipos-juicio"
+          },
+          {
+            "label": "Tipos de garantía · en integración",
+            "href": "/tipos-garantia"
+          }
+        ],
+        "pendingLinks": [
+          "/casos",
+          "/dashboard"
+        ],
+        "hasMetrics": false
+      }
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones"
+    },
+    {
+      "method": "GET",
+      "path": "/api/documentos"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados/90"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos/80"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/actuaciones"
+    },
+    {
+      "method": "GET",
+      "path": "/api/documentos"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales/1"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales/1"
+    },
+    {
+      "method": "GET",
+      "path": "/api/casos"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sucursales/1"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estados"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposGarantia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tiposJuicio"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oficiales"
+    },
+    {
+      "method": "GET",
+      "path": "/api/demandados"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    }
+  ],
+  "focus": {
+    "href": "/dashboard",
+    "outline": "solid",
+    "width": "3px"
+  },
+  "domainWrites": []
+}

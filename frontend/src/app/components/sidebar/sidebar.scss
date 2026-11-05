@@ -1,0 +1,54 @@
+:host {
+  background: #fff;
+  border-right: 1px solid #dfe6ef;
+}
+nav {
+  border: 0;
+  padding: 20px 12px;
+}
+.nav-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #526581;
+  margin: 4px 11px 20px;
+}
+nav a {
+  color: #172b47;
+  text-decoration: none;
+  font-size: 14px;
+  padding: 11px 16px;
+  margin-bottom: 6px;
+  border-left: 4px solid transparent;
+  border-radius: 7px;
+}
+nav a.active {
+  background: #fff5d7;
+  color: #00234b;
+  border-left-color: #ffde6a;
+  font-weight: 700;
+}
+.administration {
+  border-top: 1px solid #dfe6ef;
+  margin-top: 28px;
+  padding-top: 24px;
+}
+.navigation-hint {
+  color: #526581;
+  font-size: 12px;
+  margin: -8px 11px 12px;
+}
+.administration a {
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  nav {
+    padding: 16px 12px;
+  }
+  .administration {
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+  .nav-label {
+    margin-bottom: 8px;
+  }
+}

@@ -44,6 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Cada carrera utiliza conexiones independientes en el PostgreSQL temporal. */
@@ -56,7 +57,15 @@ class VersionesModulosTests {
     @Autowired PlatformTransactionManager manager;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
-    @Autowired JwtEncoder encoder;
+    @Autowired com.ffdl.webjudicial.auth.service.SesionService sesiones;
+    @Autowired com.ffdl.webjudicial.auth.security.SesionCookies sessionCookies;
+    @Autowired org.springframework.transaction.PlatformTransactionManager sessionManager;
+    private final java.util.Map<String,org.springframework.mock.web.MockHttpSession> httpSessions=new java.util.HashMap<>();
+    private org.springframework.mock.web.MockHttpSession session(String value) { return httpSessions.get(value); }
+    private String registrar(Usuario usuario) {
+        var session=com.ffdl.webjudicial.support.SesionFixtures.crear(sesiones,usuario);
+        httpSessions.put(session.getId(),session); return session.getId();
+    }
     @MockitoSpyBean AuditoriaService auditoria;
     @PersistenceContext EntityManager em;
     private TransactionTemplate tx;
@@ -246,8 +255,7 @@ class VersionesModulosTests {
     }
 
     private String token() {
-        var claims = JwtClaimsSet.builder().issuer("webjudicial").subject("" + admin).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(3600)).build();
-        return "Bearer " + encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+        return tx.execute(status -> registrar(em.find(Usuario.class, admin)));
     }
 
     private String body(String modulo, Long version) throws Exception {
@@ -266,12 +274,12 @@ class VersionesModulosTests {
     @ValueSource(strings = {"actuaciones", "documentos", "usuarios"})
     void contratoHttpVersionYRespuestas(String modulo) throws Exception {
         String path = "/api/" + modulo + "/" + id(modulo), token = token();
-        mvc.perform(get(path).header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
+        mvc.perform(get(path).session(session(token)).with(csrf().asHeader())).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
         for (Long invalida : new Long[]{null, -1L}) {
-            mvc.perform(put(path).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(body(modulo, invalida))).andExpect(status().isBadRequest());
+            mvc.perform(put(path).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON).content(body(modulo, invalida))).andExpect(status().isBadRequest());
         }
-        mvc.perform(put(path).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(body(modulo, 0L))).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
-        mvc.perform(put(path).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(body(modulo, 0L))).andExpect(status().isConflict());
+        mvc.perform(put(path).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON).content(body(modulo, 0L))).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        mvc.perform(put(path).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON).content(body(modulo, 0L))).andExpect(status().isConflict());
         assertThat(eventos(modulo)).isEqualTo(1);
     }
 
@@ -281,7 +289,7 @@ class VersionesModulosTests {
         for (Long enviada : new Long[]{null, 900L}) {
             var nodo = (tools.jackson.databind.node.ObjectNode) JSON.readTree(body(modulo, enviada));
             if (modulo.equals("usuarios")) nodo.put("correo", UUID.randomUUID() + "@example.test");
-            String respuesta = mvc.perform(post("/api/" + modulo).header("Authorization", token()).contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(nodo)))
+            String respuesta = mvc.perform(post("/api/" + modulo).session(session(token())).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(nodo)))
                     .andExpect(status().isCreated()).andExpect(jsonPath("$.version").value(0)).andReturn().getResponse().getContentAsString();
             if (modulo.equals("usuarios")) {
                 int creado = JSON.readTree(respuesta).get("id").asInt();
@@ -294,15 +302,15 @@ class VersionesModulosTests {
     void deleteUsuarioExigeVersionConservaAutoeliminacionYDetectaCambios() throws Exception {
         String path = "/api/usuarios/" + usuario, token = token();
         for (String invalida : new String[]{"", "-1", "abc", "9223372036854775808"}) {
-            mvc.perform(delete(path).header("Authorization", token).param("version", invalida)).andExpect(status().isBadRequest());
+            mvc.perform(delete(path).session(session(token)).with(csrf().asHeader()).param("version", invalida)).andExpect(status().isBadRequest());
         }
-        mvc.perform(delete(path).header("Authorization", token)).andExpect(status().isBadRequest());
-        mvc.perform(delete("/api/usuarios/" + admin).header("Authorization", token)).andExpect(status().isForbidden());
+        mvc.perform(delete(path).session(session(token)).with(csrf().asHeader())).andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/usuarios/" + admin).session(session(token)).with(csrf().asHeader())).andExpect(status().isForbidden());
         autenticar(); editar("usuarios", 0L, "Modificado");
-        mvc.perform(delete(path).header("Authorization", token).param("version", "0")).andExpect(status().isConflict());
+        mvc.perform(delete(path).session(session(token)).with(csrf().asHeader()).param("version", "0")).andExpect(status().isConflict());
         assertThat(version("usuarios")).isEqualTo(1L);
-        mvc.perform(delete(path).header("Authorization", token).param("version", "1")).andExpect(status().isNoContent());
+        mvc.perform(delete(path).session(session(token)).with(csrf().asHeader()).param("version", "1")).andExpect(status().isNoContent());
         assertThat(eventos("usuarios")).isEqualTo(2);
-        mvc.perform(delete(path).header("Authorization", token).param("version", "1")).andExpect(status().isNotFound());
+        mvc.perform(delete(path).session(session(token)).with(csrf().asHeader()).param("version", "1")).andExpect(status().isNotFound());
     }
 }

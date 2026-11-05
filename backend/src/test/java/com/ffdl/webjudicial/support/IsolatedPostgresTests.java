@@ -24,6 +24,7 @@ class IsolatedPostgresTests {
                 .withProperty("spring.datasource.jndi-name", "false")
                 .withProperty("app.security.bootstrap.enabled", "false")
                 .withProperty("app.dev.seed.enabled", "false")
+                .withProperty("app.security.session.local-http", "false")
                 .withProperty("spring.flyway.enabled", "false")
                 .withProperty("spring.sql.init.mode", "never")
                 .withProperty("spring.jpa.hibernate.ddl-auto", "validate");
@@ -39,7 +40,7 @@ class IsolatedPostgresTests {
             "spring.datasource.hikari.jdbc-url,jdbc:postgresql://localhost:5433/webjudicial",
             "spring.datasource.username,external", "spring.datasource.password,external",
             "spring.datasource.jndi-name,jdbc/external", "app.security.bootstrap.enabled,true",
-            "app.dev.seed.enabled,true", "spring.flyway.enabled,true",
+            "app.dev.seed.enabled,true", "app.security.session.local-http,true", "spring.flyway.enabled,true",
             "spring.sql.init.mode,always", "spring.jpa.hibernate.ddl-auto,create"})
     void bloqueaCambiosQueRompenElAislamiento(String property, String value) {
         var environment = validEnvironment().withProperty(property, value);

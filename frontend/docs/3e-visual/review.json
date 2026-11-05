@@ -1,0 +1,752 @@
+{
+  "reports": [
+    {
+      "name": "caso-1440",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "foco-teclado",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "demandado-1440",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "demandado-general",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 36
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "demandado-finanzas",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 36
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "demandado-documentos",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 36
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "demandado-actuaciones",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "demandado-recarga",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "demandado-768",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          768,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "caso-768",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          768,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "demandado-390",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          390,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 145,
+              "height": 47,
+              "top": 7,
+              "right": 165,
+              "bottom": 54,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "caso-390",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          390,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 145,
+              "height": 47,
+              "top": 7,
+              "right": 165,
+              "bottom": 54,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "caso-general",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 36
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "caso-actuaciones",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "caso-documentos",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 36
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    },
+    {
+      "name": "error-actuaciones",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 40
+      },
+      "geometry": {
+        "overflow": false,
+        "viewport": [
+          1440,
+          1000
+        ],
+        "font": "Inter, Arial, sans-serif",
+        "images": [
+          {
+            "loaded": true,
+            "src": "/brand/ffdl-logo-header.png",
+            "rect": {
+              "x": 20,
+              "y": 7,
+              "width": 182,
+              "height": 58,
+              "top": 7,
+              "right": 202,
+              "bottom": 65,
+              "left": 20
+            },
+            "fit": "contain"
+          }
+        ],
+        "tableScroll": 0,
+        "headings": [],
+        "filterTops": [],
+        "dataFont": null,
+        "headerFont": null,
+        "notice": false,
+        "duplicateIds": []
+      }
+    }
+  ],
+  "requests": [
+    "/api/auth/login",
+    "/api/auth/me",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/demandados",
+    "/api/actuaciones",
+    "/api/documentos",
+    "/api/demandados/90",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/actuaciones",
+    "/api/documentos",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/demandados",
+    "/api/actuaciones",
+    "/api/documentos",
+    "/api/demandados/90",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/actuaciones",
+    "/api/documentos",
+    "/api/auth/login",
+    "/api/auth/me",
+    "/api/demandados/90",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/actuaciones",
+    "/api/documentos",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/demandados",
+    "/api/actuaciones",
+    "/api/documentos",
+    "/api/demandados/90",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/actuaciones",
+    "/api/documentos",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/demandados",
+    "/api/actuaciones",
+    "/api/documentos",
+    "/api/demandados/90",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/actuaciones",
+    "/api/documentos",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/demandados",
+    "/api/actuaciones",
+    "/api/documentos",
+    "/api/demandados/90",
+    "/api/casos/80",
+    "/api/sucursales",
+    "/api/estados",
+    "/api/tiposGarantia",
+    "/api/tiposJuicio",
+    "/api/oficiales",
+    "/api/actuaciones",
+    "/api/documentos"
+  ],
+  "posts": 0,
+  "errors": [],
+  "simulated": true
+}

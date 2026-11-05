@@ -10,6 +10,20 @@ export class MockStore {
   readonly notice = signal('');
   readonly cases = computed(() => this.list('casos'));
   list(key: Entity): Row[] {
+    if (!this.session.authenticated()) return [];
+    if (
+      ![
+        'usuarios',
+        'roles',
+        'sucursales',
+        'estados',
+        'oficiales',
+        'tipos-juicio',
+        'tipos-garantia',
+      ].includes(key) &&
+      !this.session.reader()
+    )
+      return [];
     const rows = this.data()[key];
     if (
       [
@@ -42,9 +56,7 @@ export class MockStore {
       : `#${id}`;
   }
   canWrite(key: Entity, creating = false) {
-    return ['casos', 'demandados', 'actuaciones', 'documentos', 'grupos'].includes(key)
-      ? this.session.editor() && !(key === 'grupos' && creating && !this.session.admin())
-      : this.session.admin();
+    return this.session.canWrite(key, creating);
   }
   save(key: Entity, value: Omit<Row, 'id'>, id?: number): Row {
     if (!this.canWrite(key, !id))

@@ -16,24 +16,41 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import com.ffdl.webjudicial.auth.security.SecurityErrors;
-import com.ffdl.webjudicial.auth.security.UsuarioJwtConverter;
+import com.ffdl.webjudicial.auth.security.SesionCookies;
+import com.ffdl.webjudicial.auth.security.SesionFilter;
+import com.ffdl.webjudicial.auth.service.SesionService;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.*;
+import jakarta.servlet.http.HttpServletRequest;
 
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, UsuarioJwtConverter converter,
-                                            SecurityErrors errors) throws Exception {
+    CookieCsrfTokenRepository csrfRepository(SesionCookies cookies) { return cookies.csrfRepository(); }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SesionService sesiones, SesionCookies cookies,
+                                            CookieCsrfTokenRepository csrfRepository, SecurityErrors errors,
+                                            org.springframework.security.web.context.HttpSessionSecurityContextRepository contexts) throws Exception {
+        var handler = new CsrfTokenRequestAttributeHandler() {
+            @Override public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken token) {
+                return request.getHeader(token.getHeaderName());
+            }
+        };
         return http
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).csrfTokenRequestHandler(handler))
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .securityContext(context -> context.securityContextRepository(contexts))
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/auditoria", "/api/auditoria/**").hasRole("Admin")
                         .requestMatchers("/api/auditoria", "/api/auditoria/**").denyAll()
@@ -50,9 +67,7 @@ public class SecurityConfig {
                         .anyRequest().denyAll()
                 )
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(errors).accessDeniedHandler(errors))
-                .oauth2ResourceServer(resource -> resource
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(converter))
-                        .authenticationEntryPoint(errors).accessDeniedHandler(errors))
+                .addFilterBefore(new SesionFilter(sesiones, cookies, errors), UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 

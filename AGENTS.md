@@ -226,9 +226,9 @@ Toda migración debe explicar:
 
 ## 9. Frontend
 
-El frontend actual utiliza datos simulados.
-
-No asumir que ya está conectado a Spring Boot.
+El frontend combina módulos integrados con Spring Boot
+y módulos pendientes. Verificar cada funcionalidad;
+no asumir que una pantalla ya está conectada.
 
 Conservar:
 - Componentes reutilizables.
@@ -243,7 +243,31 @@ Identidad visual:
 - Amarillo: #FFDE6A
 - Blanco: #FFFFFF
 
-El diseño de Figma sirve como referencia visual.
+La fuente visual oficial y obligatoria del frontend es:
+https://www.figma.com/design/elduU9d8AJ2YnjV0eVsBrA/FFDL-%7C-Portal-Judicial-%E2%80%94-Propuesta-de-interfaz?node-id=0-1&p=f
+
+Antes de crear o modificar visualmente una pantalla,
+consultar su marco correspondiente en ese archivo,
+incluyendo estructura, tipografía Inter, colores,
+componentes y espaciado. Las capturas de conversaciones
+son evidencia complementaria; no sustituyen el marco.
+
+Adaptar la referencia a Angular y reutilizar los
+componentes y recursos existentes. No trasladar el
+posicionamiento absoluto del prototipo sin adaptarlo.
+
+Figma gobierna la presentación. Los contratos HTTP,
+reglas de negocio, permisos, autenticación, auditoría y
+protecciones de concurrencia del sistema gobiernan el
+funcionamiento y deben conservarse.
+
+No copiar datos ficticios, identidades de demostración
+ni funciones pendientes del prototipo. Conservar las
+funcionalidades reales que no aparecen en Figma mediante
+una adaptación coherente y documentar las diferencias.
+
+Verificar diseño adaptable, accesibilidad WCAG AA y
+estados de carga, error y ausencia de datos.
 
 No asumir que una funcionalidad diseñada en Figma
 ya está implementada.

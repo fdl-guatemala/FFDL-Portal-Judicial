@@ -1,64 +1,150 @@
-<app-page-header
-  title="Resumen de expedientes judiciales"
-  description="FFDL · Portal Judicial · Prototipo con datos simulados"
->
-  @if (store.canWrite('casos', true)) {
-    <a routerLink="/casos/nuevo">Crear caso</a>
+﻿<header class="summary-header">
+  <div>
+    <nav class="breadcrumb" aria-label="Ruta de navegación">
+      Portal judicial <span aria-hidden="true">/</span> Resumen
+    </nav>
+    <h1 tabindex="-1">Resumen de expedientes</h1>
+    <p>Consulta centralizada de los procesos judiciales por sucursal.</p>
+  </div>
+  @if (session.canWrite('casos', true)) {
+    <a class="primary" routerLink="/casos/nuevo">+ Nuevo expediente</a>
   }
-</app-page-header>
-<div class="filters">
-  <app-search-bar [(query)]="query" />
-  <label
-    >Sucursal<select (change)="branch.set(value($event))">
-      <option value="">Todas las autorizadas</option>
-      @for (b of store.list('sucursales'); track b.id) {
-        @if (store.session.global() || b.id === store.session.profile().sucursalId) {
-          <option [value]="b.id">{{ b['nombre'] }}</option>
+</header>
+<section class="filter-card" aria-labelledby="filters-title">
+  <h2 id="filters-title">Buscar expedientes</h2>
+  <div class="main-filters">
+    <label class="search-control"
+      ><span class="sr-only"
+        >Buscar por correlativo, demandado, asistencia financiera o expediente</span
+      ><input
+        type="search"
+        [value]="query()"
+        (input)="query.set(value($event))"
+        placeholder="Correlativo, demandado o expediente…"
+    /></label>
+    <label
+      ><span class="sr-only">Sucursal</span
+      ><select
+        [value]="branch()"
+        (change)="branch.set(value($event))"
+        [disabled]="!session.global()"
+      >
+        <option value="">
+          {{ session.global() ? 'Todas las sucursales' : session.branchLabel() }}
+        </option>
+        @for (b of branches(); track b.id) {
+          <option [value]="b.id">{{ b.nombre }}</option>
         }
+      </select></label
+    >
+    <label
+      ><span class="sr-only">Estado</span
+      ><select [value]="stateFilter()" (change)="stateFilter.set(value($event))">
+        <option value="">Todos los estados</option>
+        @for (s of state().data?.catalogos?.estadoId ?? []; track s.id) {
+          <option [value]="s.id">{{ s.nombre }}</option>
+        }
+      </select></label
+    >
+    <button
+      class="more-toggle"
+      type="button"
+      [attr.aria-expanded]="moreFilters() || invalidDates()"
+      aria-controls="advanced-filters"
+      (click)="moreFilters.set(!moreFilters())"
+    >
+      Más filtros
+      @if (advancedFilterCount()) {
+        <span class="filter-count">{{ advancedFilterCount() }}</span>
       }
-    </select></label
-  >
-  <label
-    >Estado<select (change)="state.set(value($event))">
-      <option value="">Todos</option>
-      @for (s of store.list('estados'); track s.id) {
-        <option [value]="s.id">{{ s['nombre'] }}</option>
-      }
-    </select></label
-  >
-  <label
-    >Tipo de juicio<select (change)="trial.set(value($event))">
-      <option value="">Todos</option>
-      @for (s of store.list('tipos-juicio'); track s.id) {
-        <option [value]="s.id">{{ s['nombre'] }}</option>
-      }
-    </select></label
-  >
-  <label>Traslado desde<input type="date" (input)="from.set(value($event))" /></label
-  ><label>Hasta<input type="date" (input)="to.set(value($event))" /></label>
-  <label
-    >Ordenar por<select [value]="order()" (change)="order.set(value($event))">
-      @for (f of allFields; track f.key) {
-        <option [value]="f.key">{{ f.label }}</option>
-      }
-    </select></label
-  ><button type="button" (click)="descending.set(!descending())">
-    {{ descending() ? 'Descendente' : 'Ascendente' }}
-  </button>
+    </button>
+  </div>
+  <div id="advanced-filters" class="advanced-fields" [hidden]="!moreFilters() && !invalidDates()">
+    <label
+      >Tipo de juicio<select [value]="trial()" (change)="trial.set(value($event))">
+        <option value="">Todos</option>
+        @for (s of state().data?.catalogos?.tipoJuicioId ?? []; track s.id) {
+          <option [value]="s.id">{{ s.nombre }}</option>
+        }
+      </select></label
+    >
+    <label
+      >Traslado desde<input
+        type="date"
+        [value]="from()"
+        (input)="from.set(value($event))"
+        [attr.aria-invalid]="invalidDates()"
+    /></label>
+    <label
+      >Hasta<input
+        type="date"
+        [value]="to()"
+        (input)="to.set(value($event))"
+        [attr.aria-invalid]="invalidDates()"
+    /></label>
+    <label
+      >Ordenar por<select [value]="order()" (change)="order.set(value($event))">
+        @for (f of orderFields; track f.key) {
+          <option [value]="f.key" [selected]="f.key === order()">{{ f.label }}</option>
+        }
+      </select></label
+    >
+    <label
+      >Sentido<select
+        [value]="descending() ? 'desc' : 'asc'"
+        (change)="descending.set(value($event) === 'desc')"
+      >
+        <option value="asc">Ascendente</option>
+        <option value="desc">Descendente</option>
+      </select></label
+    >
+    <button class="clear" type="button" (click)="clearFilters()">Limpiar filtros</button>
+  </div>
+  @if (invalidDates()) {
+    <app-message text="La fecha inicial no puede ser posterior a la fecha final." [error]="true" />
+  }
+</section>
+<div class="results-toolbar">
+  <h2>Expedientes registrados</h2>
+  <div class="result-tools">
+    <span class="result-count" role="status">{{
+      state().loading ? 'Cargando…' : filtered().length + ' resultados'
+    }}</span>
+    <app-column-selector
+      [fields]="allFields"
+      [(selected)]="selected"
+      [staged]="true"
+      [compact]="true"
+      [defaults]="defaults"
+    />
+  </div>
 </div>
-<p>
-  Busque por correlativo, expediente, asistencia financiera o demandado. El correlativo se
-  identifica junto con su sucursal.
-</p>
-<app-column-selector [fields]="allFields" [(selected)]="selected" />
-<app-data-table
-  caption="Expedientes autorizados, una fila por caso"
-  entity="casos"
-  [fields]="fields()"
-  [rows]="rows()"
-/>
-<app-pagination [total]="filtered().length" [(size)]="size" [(page)]="page" />
-<p>
-  Total a cobrar pendiente de validar con el Excel original. Los importes individuales se consultan
-  en cada demandado.
-</p>
+@if (state().loading) {
+  <app-loading />
+} @else if (state().error) {
+  <app-message [text]="state().error" [error]="true" /><button
+    class="clear"
+    type="button"
+    (click)="retry.next()"
+  >
+    Volver a consultar
+  </button>
+} @else if (state().data) {
+  @if (!source().length) {
+    <p class="empty" role="status">No hay expedientes autorizados registrados.</p>
+  } @else if (!filtered().length) {
+    <p class="empty" role="status">No hay resultados para los filtros seleccionados.</p>
+    <button class="clear" type="button" (click)="clearFilters()">Limpiar filtros</button>
+  } @else {
+    <div class="listing-table">
+      <app-expedientes-table [fields]="fields()" [rows]="rows()" />
+      <app-pagination
+        [total]="filtered().length"
+        [(size)]="size"
+        [(page)]="page"
+        [integrated]="true"
+        [sizes]="[5, 10, 25, 50]"
+      />
+    </div>
+  }
+}

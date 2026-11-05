@@ -4,6 +4,7 @@ import { Navbar } from './components/navbar/navbar';
 import { Sidebar } from './components/sidebar/sidebar';
 import { NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Session } from './core/services/session';
 
 @Component({
   imports: [RouterOutlet, Navbar, Sidebar],
@@ -12,12 +13,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   templateUrl: './app.html',
 })
 export class App {
+  readonly session = inject(Session);
   constructor() {
     inject(Router)
       .events.pipe(takeUntilDestroyed())
       .subscribe((event) => {
-        if (event instanceof NavigationEnd)
+        if (event instanceof NavigationEnd) {
           setTimeout(() => document.querySelector<HTMLElement>('main h1')?.focus());
+        }
       });
   }
 }

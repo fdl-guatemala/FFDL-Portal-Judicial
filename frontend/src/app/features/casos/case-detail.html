@@ -1,73 +1,356 @@
-<app-page-header title="Detalle de expediente">
-  <a routerLink="/casos">Volver a casos</a>
-  @if (row() && store.canWrite('casos')) {
-    <a [routerLink]="['/casos', row()!.id, 'editar']">Editar caso</a>
-    <a [routerLink]="['/actuaciones/nuevo']" [queryParams]="{ casoId: row()!.id }"
-      >Registrar actuación</a
+﻿@if (state().loading) {
+  <app-loading />
+}
+@if (state().error) {
+  <h1 tabindex="-1">Consulta de expediente</h1>
+  <app-message [text]="state().error" [error]="true" />
+  <button type="button" (click)="retry.next('ficha')">Volver a consultar ficha</button>
+}
+@if (state().data; as d) {
+  <nav class="breadcrumb" aria-label="Ruta de navegación">
+    <a routerLink="/casos">Expedientes</a> /
+    @if (individual) {
+      <a [routerLink]="['/casos/registrados', d.caso.id]">Caso {{ d.caso.correlativo }}</a> /
+      {{ d.person?.nombre }}
+    } @else {
+      {{ d.caso.correlativo }}
+    }
+  </nav>
+  <header class="record-header">
+    <div>
+      <h1 tabindex="-1">
+        {{
+          individual
+            ? 'Ficha individual · ' + d.person?.nombre
+            : 'Expediente judicial · ' + d.caso.correlativo
+        }}
+      </h1>
+      <p>
+        {{ caseValue(d.caso, 'sucursalId') }} · Asistencia financiera
+        {{ d.caso.noAsistenciaFinanciera ?? 'Sin dato' }}
+      </p>
+    </div>
+    @if (session.canWrite(individual ? 'demandados' : 'casos')) {
+      <a
+        class="edit-link"
+        [routerLink]="
+          individual
+            ? ['/casos/registrados', d.caso.id, 'demandados', d.person!.id, 'editar']
+            : ['/casos/registrados', d.caso.id, 'editar']
+        "
+        >{{ individual ? 'Editar demandado' : 'Editar expediente' }}</a
+      >
+    }
+    @if (individual) {
+      <a class="back" [routerLink]="['/casos/registrados', d.caso.id]">Volver al caso</a>
+    } @else {
+      <a class="back" routerLink="/casos">Volver a expedientes</a>
+    }
+  </header>
+  @if (d.catalogos.error) {
+    <app-message [text]="d.catalogos.error" [error]="true" /><button
+      (click)="retry.next('catalogos')"
     >
+      Reintentar catálogos
+    </button>
   }
-</app-page-header>
-<app-message [text]="store.notice()" />
-@if (row(); as record) {
-  <app-record-details [row]="record" [fields]="summary" />
+  @if (d.person; as p) {
+    <section class="card financial-summary" aria-label="Resumen individual">
+      <dl class="grid">
+        <div>
+          <dt>Caso judicial</dt>
+          <dd>{{ d.caso.correlativo }}</dd>
+        </div>
+        <div>
+          <dt>Monto de demanda</dt>
+          <dd>{{ money(p.montoDemanda) }}</dd>
+        </div>
+        <div>
+          <dt>Saldo del sistema</dt>
+          <dd>{{ money(p.saldoSistema) }}</dd>
+        </div>
+        <div>
+          <dt>Costas procesales</dt>
+          <dd>{{ money(p.costasProcesales) }}</dd>
+        </div>
+      </dl>
+      <p class="footnote">
+        Importes individuales registrados, sin cálculos. «Desconocido» indica un importe no
+        informado.
+      </p>
+    </section>
+  } @else {
+    <section class="card" aria-labelledby="process-title">
+      <div class="card-heading">
+        <h2 id="process-title">Datos del proceso</h2>
+        <span class="badge">{{ caseValue(d.caso, 'estadoId') }}</span>
+      </div>
+      <dl class="grid">
+        @for (f of processFields; track f.key) {
+          <div>
+            <dt>{{ f.label }}</dt>
+            <dd>{{ caseValue(d.caso, f.key) }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+  }
   <app-tabs [tabs]="tabs()" [active]="active()" />
-  <section aria-labelledby="section-title">
-    <h2 id="section-title">{{ title() }}</h2>
-    @switch (active()) {
-      @case ('general') {
-        <app-record-details [row]="record" [fields]="general" />
+  @if (savedNotice()) {
+    <app-message
+      [text]="
+        d.actuaciones.error
+          ? 'Actuación guardada. No se pudo actualizar el historial; puede reintentar la consulta.'
+          : d.actuaciones.loading
+            ? savedNotice()
+            : 'Actuación guardada e historial actualizado.'
+      "
+    />
+  }
+  @if (editorContext(); as context) {
+    <app-actuacion-editor
+      [context]="context"
+      (saved)="actuationSaved()"
+      (closed)="closeActuation()"
+      (review)="retry.next('actuaciones')"
+    />
+  }
+  @if (active() === 'general') {
+    <section class="card" aria-labelledby="general-title">
+      <h2 id="general-title">{{ individual ? 'Información personal' : 'Información general' }}</h2>
+      <dl class="grid">
+        @if (d.person; as p) {
+          <div>
+            <dt>Nombre</dt>
+            <dd>{{ p.nombre }}</dd>
+          </div>
+          <div>
+            <dt>ID</dt>
+            <dd>{{ p.id }}</dd>
+          </div>
+          <div>
+            <dt>Origen de datos</dt>
+            <dd>{{ p.origenDatos ?? 'Sin dato' }}</dd>
+          </div>
+          <div>
+            <dt>Referencia de origen</dt>
+            <dd>{{ p.referenciaOrigen ?? 'Sin dato' }}</dd>
+          </div>
+          <div>
+            <dt>Versión</dt>
+            <dd>{{ p.version }}</dd>
+          </div>
+        }
+        @for (f of generalFields; track f.key) {
+          <div>
+            <dt>{{ f.label }}</dt>
+            <dd>{{ caseValue(d.caso, f.key) }}</dd>
+          </div>
+        }
+      </dl>
+      <h3>Grupo de crédito</h3>
+      @if (d.grupo.loading) {
+        <app-loading />
       }
-      @case ('demandados') {
-        <div class="actions">
+      @if (d.grupo.error) {
+        <app-message [text]="d.grupo.error" [error]="true" /><button (click)="retry.next('grupo')">
+          Reintentar grupo
+        </button>
+      }
+      @if (d.grupo.data; as g) {
+        <p>
+          {{ g.codigo }} · {{ g.nombre ?? 'Sin dato' }} · ID {{ g.id }} · Versión {{ g.version }}
+        </p>
+      } @else if (!d.grupo.loading && !d.grupo.error) {
+        <p>Sin grupo de crédito.</p>
+      }
+    </section>
+  }
+  @if (active() === 'finanzas' && d.person; as p) {
+    <section class="card" aria-labelledby="money-title">
+      <h2 id="money-title">Datos financieros individuales</h2>
+      <dl class="grid">
+        @for (f of moneyFields; track f.key) {
+          <div>
+            <dt>{{ f.label }}</dt>
+            <dd>{{ amount(p, f.key) }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+  }
+  @if (active() === 'demandados') {
+    <h2 class="section-title">Demandados vinculados</h2>
+    <p class="section-description">Cada demandado conserva su saldo y actuaciones particulares.</p>
+    @if (d.demandados.loading) {
+      <app-loading />
+    }
+    @if (d.demandados.error) {
+      <app-message [text]="d.demandados.error" [error]="true" /><button
+        (click)="retry.next('demandados')"
+      >
+        Reintentar demandados
+      </button>
+    }
+    @if (d.demandados.data; as people) {
+      @for (p of people; track p.id) {
+        <article class="person-card">
+          <span class="avatar" aria-hidden="true">D</span>
+          <div class="person-name">
+            <h3>{{ p.nombre }}</h3>
+            <p>Saldo individual {{ money(p.saldoSistema) }}</p>
+          </div>
+          <span class="badge neutral">{{ count(p.id) }}</span>
           <a
-            [routerLink]="['/demandados/nuevo']"
-            [queryParams]="{ casoId: record.id }"
-            [hidden]="!store.canWrite('demandados', true)"
-            >Registrar demandado</a
+            class="open"
+            [routerLink]="['/demandados', p.id]"
+            [queryParams]="{ casoId: d.caso.id }"
+            [attr.aria-label]="'Abrir ficha de ' + p.nombre"
+            >Abrir ficha →</a
           >
-        </div>
-        <app-data-table
-          caption="Demandados y datos financieros del expediente"
-          entity="demandados"
-          [fields]="financial"
-          [rows]="related('demandados', record.id)"
-        />
-      }
-      @case ('actuaciones') {
-        <div class="actions">
-          <a routerLink="/actuaciones" [queryParams]="{ casoId: record.id }"
-            >Buscar y filtrar actuaciones</a
-          >
-        </div>
-        <app-actuation-history [entries]="related('actuaciones', record.id)" />
-      }
-      @case ('documentos') {
-        <p>Metadatos de demostración. Los archivos no se almacenan.</p>
-        <div class="actions">
-          @if (store.canWrite('documentos', true)) {
-            <a routerLink="/documentos/nuevo" [queryParams]="{ casoId: record.id }"
-              >Registrar documento simulado</a
-            >
-          }
-        </div>
-        <app-data-table
-          caption="Documentos del expediente y sus demandados"
-          entity="documentos"
-          [fields]="documentFields"
-          [rows]="related('documentos', record.id)"
-        />
-      }
-      @case ('auditoria') {
-        <p>Modificaciones simuladas del registro del caso.</p>
-        <app-data-table
-          caption="Auditoría del caso"
-          entity="auditoria"
-          [fields]="auditFields"
-          [rows]="auditRows()"
-        />
+        </article>
+      } @empty {
+        <p role="status">No hay demandados vinculados.</p>
       }
     }
-  </section>
-} @else {
-  <app-message text="Expediente no encontrado o fuera de su sucursal." [error]="true" />
+  }
+  @if (active() === 'actuaciones' || active() === 'documentos') {
+    @if (active() === 'actuaciones') {
+      <h2 class="section-title">Cronología de actuaciones</h2>
+      @if (session.canWrite('actuaciones')) {
+        <button
+          class="edit-link actuation-action"
+          type="button"
+          (click)="openActuation()"
+          [disabled]="!!editorContext()"
+        >
+          Registrar actuación
+        </button>
+      }
+      <p class="section-description">
+        {{
+          individual
+            ? 'Incluye actuaciones generales del expediente e individuales de este demandado.'
+            : 'Incluye actuaciones generales e individuales, diferenciadas por su alcance.'
+        }}
+      </p>
+    } @else {
+      <h2 class="section-title">Documentos</h2>
+    }
+    <div [class.history-layout]="active() === 'actuaciones'">
+      @if (active() === 'actuaciones') {
+        <section aria-label="Historial de actuaciones">
+          @if (d.actuaciones.loading) {
+            <app-loading />
+          }
+          @if (d.actuaciones.error) {
+            <app-message [text]="d.actuaciones.error" [error]="true" /><button
+              (click)="retry.next('actuaciones')"
+            >
+              Reintentar actuaciones
+            </button>
+          }
+          @if (d.actuaciones.data; as history) {
+            <ol class="chronology">
+              @for (a of history; track a.id) {
+                <li>
+                  <span class="timeline-dot" aria-hidden="true"></span>
+                  <article class="event">
+                    <div class="event-meta">
+                      <time [attr.datetime]="a.fecha">{{ date(a.fecha) }}</time
+                      ><span class="badge" [class.individual]="a.demandadoId !== null">{{
+                        scopeLabel(a.demandadoId)
+                      }}</span>
+                    </div>
+                    <h3>{{ a.descripcion }}</h3>
+                    <p>
+                      Autor ID {{ a.usuarioId ?? 'Sin dato' }} · Actuación {{ a.id }} · Versión
+                      {{ a.version }}
+                    </p>
+                    @if (session.canWrite('actuaciones')) {
+                      <button
+                        type="button"
+                        class="edit-link actuation-action"
+                        (click)="openActuation(a.id)"
+                        [disabled]="!!editorContext()"
+                        [attr.aria-label]="'Editar actuación ' + a.id"
+                      >
+                        Editar
+                      </button>
+                    }
+                  </article>
+                </li>
+              } @empty {
+                <li class="empty-history"><p role="status">No hay actuaciones registradas.</p></li>
+              }
+            </ol>
+          }
+        </section>
+      }
+      <section class="card document-card" aria-labelledby="docs-title">
+        <h2 id="docs-title">
+          {{
+            active() === 'actuaciones'
+              ? 'Todos los documentos'
+              : individual
+                ? 'Documentos del expediente y del demandado'
+                : 'Documentos del expediente'
+          }}
+        </h2>
+        <p class="footnote">Metadatos de solo lectura. Descarga no disponible.</p>
+        @if (d.documentos.loading) {
+          <app-loading />
+        }
+        @if (d.documentos.error) {
+          <app-message [text]="d.documentos.error" [error]="true" /><button
+            (click)="retry.next('documentos')"
+          >
+            Reintentar documentos
+          </button>
+        }
+        @if (d.documentos.data; as docs) {
+          <ul class="documents">
+            @for (doc of docs; track doc.id) {
+              <li>
+                <h3>{{ doc.nombre }}</h3>
+                <span class="badge" [class.individual]="doc.demandadoId !== null">{{
+                  scopeLabel(doc.demandadoId)
+                }}</span>
+                @if (active() === 'documentos') {
+                  <dl>
+                    <div>
+                      <dt>Tipo</dt>
+                      <dd>{{ doc.tipo }}</dd>
+                    </div>
+                    <div>
+                      <dt>Tamaño</dt>
+                      <dd>
+                        {{ doc.tamanoBytes === null ? 'Sin dato' : doc.tamanoBytes + ' bytes' }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Subido</dt>
+                      <dd>{{ date(doc.subidoEn) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Autor</dt>
+                      <dd>ID {{ doc.subidoPor ?? 'Sin dato' }}</dd>
+                    </div>
+                    <div>
+                      <dt>ID / versión</dt>
+                      <dd>{{ doc.id }} / {{ doc.version }}</dd>
+                    </div>
+                  </dl>
+                } @else {
+                  <p class="footnote">{{ date(doc.subidoEn) }} · {{ doc.tipo }}</p>
+                }
+              </li>
+            } @empty {
+              <li><p role="status">No hay documentos registrados.</p></li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  }
 }

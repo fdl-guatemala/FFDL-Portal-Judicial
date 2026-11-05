@@ -1,3 +1,24 @@
+## Referencia visual obligatoria de FFDL
+
+Aplicar la fuente visual oficial y las salvaguardas de la sección 9 de `../AGENTS.md`:
+https://www.figma.com/design/elduU9d8AJ2YnjV0eVsBrA/FFDL-%7C-Portal-Judicial-%E2%80%94-Propuesta-de-interfaz?node-id=0-1&p=f
+
+Antes de cualquier cambio visual:
+
+1. Identificar y consultar el marco correspondiente directamente en Figma, con su contexto y render; no trabajar únicamente desde capturas de conversaciones.
+2. Inspeccionar componentes, estilos, tipografía y recursos existentes para reutilizarlos con Angular y SCSS. Conservar `#00234B`, `#FFDE6A` y `#FFFFFF`, y la tipografía del diseño.
+3. Mantener conexiones reales, filtros, permisos, autenticación y concurrencia. No importar datos ficticios ni activar funciones pendientes del prototipo.
+4. Documentar las adaptaciones necesarias para funcionalidades reales ausentes en Figma y para diferencias entre el prototipo y los contratos del backend.
+5. Comparar el resultado con el marco en navegador, incluyendo escritorio, tableta, móvil, teclado, contraste y estados de carga, error y vacío. Si no hay referencia móvil, documentar la adaptación derivada.
+
+Marcos comprobados para iniciar cada revisión (consultar nuevamente al modificar la pantalla):
+
+| Ruta | Marco oficial |
+| --- | --- |
+| `/actuaciones` | `24:212` · «08 · Registro de actuaciones» |
+
+Las demás pantallas deben utilizar sus respectivos marcos, identificados antes de implementarlas. No extender automáticamente una revisión a otros módulos.
+
 You are an expert in TypeScript, Angular, and scalable web application development. You write functional, maintainable, performant, and accessible code following Angular and TypeScript best practices.
 
 ## TypeScript Best Practices

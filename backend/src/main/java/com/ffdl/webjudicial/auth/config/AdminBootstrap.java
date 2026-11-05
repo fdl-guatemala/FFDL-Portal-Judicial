@@ -43,7 +43,7 @@ public class AdminBootstrap implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (nombre.isBlank() || nombre.length() > 100
-                || !validator.validate(new LoginRequest(correo, contrasena)).isEmpty()) {
+                || !validator.validate(new LoginRequest(correo, contrasena, false)).isEmpty()) {
             throw new IllegalStateException("Configura BOOTSTRAP_ADMIN_NOMBRE, BOOTSTRAP_ADMIN_CORREO y BOOTSTRAP_ADMIN_PASSWORD validos");
         }
         Contrasenas.validar(contrasena);

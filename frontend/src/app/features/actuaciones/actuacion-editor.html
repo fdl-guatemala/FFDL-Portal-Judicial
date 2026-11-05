@@ -1,0 +1,89 @@
+@if (available()) {
+  <section class="actuation-editor" aria-labelledby="actuation-editor-title">
+    <h2 id="actuation-editor-title" tabindex="-1">
+      {{ context().actuacionId ? 'Editar actuación' : 'Registrar actuación' }}
+    </h2>
+    <p>Expediente {{ context().caso.correlativo }} · ID {{ context().caso.id }}</p>
+    @if (original(); as a) {
+      <p>
+        Alcance:
+        {{
+          a.demandadoId === null
+            ? 'General del expediente'
+            : 'Individual · demandado ID ' + a.demandadoId
+        }}
+        · Versión {{ a.version }}
+      </p>
+      @if (a.demandadoId === null && context().person) {
+        <p class="scope-warning" role="note">
+          Esta actuación es general. El cambio afectará al historial general y a todas las fichas
+          donde aparezca.
+        </p>
+      }
+    } @else if (context().person; as p) {
+      <p>Actuación individual para {{ p.nombre }} · ID {{ p.id }}. La asociación se conserva.</p>
+    }
+    @if (loading() || checking()) {
+      <app-loading />
+    }
+    @if (error()) {
+      <app-message [text]="error()" [error]="true" />
+    }
+    <form [formGroup]="form" (ngSubmit)="requestSave()" novalidate>
+      <fieldset [disabled]="blocked()">
+        <legend>Datos de la actuación</legend>
+        @if (!context().actuacionId && !context().person) {
+          <label for="actuation-scope">Alcance</label>
+          <select id="actuation-scope" formControlName="demandadoId">
+            <option [ngValue]="null">General del expediente</option>
+            @for (p of context().people ?? []; track p.id) {
+              @if (p.casoId === context().caso.id) {
+                <option [ngValue]="p.id">Individual · {{ p.nombre }} · ID {{ p.id }}</option>
+              }
+            }
+          </select>
+          @if (context().people === null) {
+            <p>No se pudieron obtener los demandados. Solo está disponible el alcance general.</p>
+          }
+        }
+        <app-form-field idPrefix="actuation-" [field]="dateField" [control]="form.controls.fecha" />
+        <app-form-field
+          idPrefix="actuation-"
+          [field]="descriptionField"
+          [control]="form.controls.descripcion"
+        />
+        <button type="submit">{{ submitting() ? 'Guardando…' : 'Guardar actuación' }}</button>
+      </fieldset>
+    </form>
+    <div class="editor-actions">
+      <button type="button" (click)="cancel()" [disabled]="submitting()">Cancelar</button>
+      @if (conflict() || uncertain()) {
+        <button type="button" (click)="review.emit()">Revisar historial</button>
+        @if (original()) {
+          <button type="button" (click)="consultCurrent()" [disabled]="checking()">
+            Consultar datos actuales
+          </button>
+        }
+      }
+    </div>
+    @if (current(); as a) {
+      <section class="server-snapshot" aria-labelledby="actuation-current-title">
+        <h3 id="actuation-current-title">Datos actuales del servidor</h3>
+        <p>Versión {{ a.version }} · Fecha {{ a.fecha }}</p>
+        <p class="description">{{ a.descripcion }}</p>
+        <p>El borrador anterior se conserva hasta que decida descartarlo.</p>
+        <button type="button" (click)="useCurrent()">
+          Descartar borrador y cargar estos datos
+        </button>
+      </section>
+    }
+  </section>
+}
+<app-confirm-dialog
+  #confirm
+  titleId="actuation-confirm-title"
+  [title]="dialogTitle()"
+  [message]="dialogMessage()"
+  (confirmed)="answer(true)"
+  (closed)="answer(false)"
+/>

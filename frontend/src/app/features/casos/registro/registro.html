@@ -1,0 +1,194 @@
+<p class="breadcrumb">Portal judicial / Casos / Nuevo</p>
+<app-page-header
+  title="Registrar expediente judicial"
+  description="Registro completo del expediente y sus demandados."
+>
+  @if (!result()) {
+    <button
+      type="button"
+      class="primary"
+      (click)="requestReview()"
+      [disabled]="loading() || !!catalogError() || submitting() || uncertain()"
+    >
+      Revisar expediente
+    </button>
+  }
+</app-page-header>
+<app-message [text]="error()" [error]="true" />
+@if (result(); as response) {
+  <app-message
+    text="Expediente creado correctamente. Los importes mostrados fueron calculados por el servidor."
+  />
+  <a class="primary action-link" [routerLink]="['/casos/registrados', response.caso.id]"
+    >Consultar expediente creado</a
+  >
+  <app-registro-resultado [data]="response" />
+} @else {
+  @if (loading()) {
+    <app-loading />
+  }
+  @if (catalogError()) {
+    <app-message [text]="catalogError()" [error]="true" />
+    <button type="button" (click)="loadCatalogues()" [disabled]="loading()">
+      Volver a cargar catálogos
+    </button>
+  }
+  @if (allowed()) {
+    <form
+      [formGroup]="form"
+      (ngSubmit)="requestReview()"
+      [attr.aria-busy]="submitting()"
+      novalidate
+    >
+      <fieldset [disabled]="submitting() || !!review()">
+        <legend class="visually-hidden">Datos para registrar el expediente</legend>
+        <div class="case-layout">
+          <section class="card" aria-labelledby="case-heading">
+            <h2 id="case-heading">Identificación y seguimiento del caso</h2>
+            <div class="form-grid">
+              @for (field of generalFields; track field.key) {
+                <app-form-field
+                  [field]="field"
+                  [control]="control(field)"
+                  [options]="options()[field.key] || []"
+                  idPrefix="registro-"
+                />
+              }
+            </div>
+          </section>
+          <aside>
+            <section class="card" aria-labelledby="flags-heading">
+              <h2 id="flags-heading">Situación procesal</h2>
+              @for (field of flags; track field.key) {
+                <label class="flag" [for]="'flag-' + field.key"
+                  ><input
+                    type="checkbox"
+                    [id]="'flag-' + field.key"
+                    [formControl]="control(field)"
+                  />{{ field.label }}</label
+                >
+              }
+            </section>
+            <section class="card notes" aria-labelledby="notes-heading">
+              <h2 id="notes-heading">Notas de validación</h2>
+              <p>
+                El correlativo es único por sucursal. La fecha de traslado jurídico es obligatoria.
+              </p>
+              <p>
+                {{
+                  session.admin()
+                    ? 'Seleccione la sucursal del expediente.'
+                    : 'La sucursal se asigna a partir de su usuario y no puede cambiarse.'
+                }}
+              </p>
+              <p>Los importes se conservan por demandado. Los cálculos se obtienen al guardar.</p>
+            </section>
+          </aside>
+        </div>
+        <section class="card" aria-labelledby="group-heading">
+          <h2 id="group-heading">Crédito grupal</h2>
+          <label class="flag"
+            ><input
+              type="checkbox"
+              [checked]="groupMode()"
+              [disabled]="!groupAllowed()"
+              (change)="groupChanged($event)"
+            />Este expediente pertenece a un grupo de crédito</label
+          >
+          @if (!groupAllowed()) {
+            <p>
+              Su rol permite registrar expedientes individuales; no permite crear grupos nuevos.
+            </p>
+          }
+          @if (groupMode()) {
+            <p>
+              Se creará un grupo nuevo. No se pueden vincular grupos existentes en este registro.
+            </p>
+            <div class="form-grid">
+              <app-form-field
+                [field]="{ key: 'codigo', label: 'Código del grupo', required: true, max: 30 }"
+                [control]="grupo.controls.codigo"
+                idPrefix="grupo-"
+              />
+              <app-form-field
+                [field]="{ key: 'nombre', label: 'Nombre del grupo', required: true, max: 150 }"
+                [control]="grupo.controls.nombre"
+                idPrefix="grupo-"
+              />
+            </div>
+          }
+        </section>
+        <section aria-labelledby="defendants-heading">
+          <h2 id="defendants-heading">Demandados y datos financieros</h2>
+          <p>
+            Complete las cinco bases financieras. Ingrese 0 cuando corresponda; no deje un importe
+            desconocido como cero. Máximo 10 dígitos enteros y 2 decimales, con punto decimal.
+          </p>
+          @for (defendant of demandados.controls; track defendant; let index = $index) {
+            <section class="card" [attr.aria-labelledby]="'defendant-' + index">
+              <div class="section-heading">
+                <h3 [id]="'defendant-' + index">Demandado {{ index + 1 }}</h3>
+                @if (groupMode() && demandados.length > 1) {
+                  <button type="button" (click)="removeDefendant(index)">
+                    Eliminar demandado {{ index + 1 }}
+                  </button>
+                }
+              </div>
+              <app-demandado-registro [form]="defendant" [prefix]="'demandado-' + index + '-'" />
+            </section>
+          }
+          @if (groupMode()) {
+            <button type="button" (click)="addDefendant()">Agregar demandado</button>
+          }
+        </section>
+      </fieldset>
+      @if (review(); as snapshot) {
+        <section class="card review" aria-labelledby="review-heading">
+          <h2 id="review-heading" tabindex="-1">Revisar y confirmar</h2>
+          <p>
+            Sucursal {{ snapshot.caso.sucursalId }} · Correlativo {{ snapshot.caso.correlativo }} ·
+            {{ snapshot.grupo ? 'Grupal: ' + snapshot.grupo.codigo : 'Individual' }} ·
+            {{ snapshot.demandados.length }} demandado(s).
+          </p>
+          <p>
+            Los datos completos se muestran arriba, bloqueados para revisión. Al confirmar se
+            registrará todo en una sola operación.
+          </p>
+          <button type="button" (click)="review.set(null)" [disabled]="submitting()">
+            Volver a editar
+          </button>
+          <button type="button" class="primary" (click)="save()" [disabled]="submitting()">
+            {{ submitting() ? 'Guardando…' : 'Confirmar y guardar expediente' }}
+          </button>
+        </section>
+      } @else {
+        <div class="actions footer-actions">
+          <a routerLink="/casos">Cancelar</a
+          ><button
+            type="submit"
+            class="primary"
+            [disabled]="loading() || !!catalogError() || submitting() || uncertain()"
+          >
+            Revisar expediente
+          </button>
+        </div>
+      }
+      @if (submitting()) {
+        <p role="status">Registrando expediente completo…</p>
+      }
+      @if (uncertain()) {
+        <button type="button" (click)="uncertain.set(false)">
+          Ya verifiqué que no se creó; habilitar revisión
+        </button>
+      }
+    </form>
+  }
+}
+<app-confirm-dialog
+  #discardDialog
+  title="Confirmar descarte de información"
+  titleId="registro-discard-title"
+  [message]="discardMessage()"
+  (confirmed)="acceptDiscard()"
+  (closed)="cancelDiscard()"
+/>
