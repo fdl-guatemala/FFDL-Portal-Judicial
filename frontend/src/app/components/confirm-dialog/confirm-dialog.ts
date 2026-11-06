@@ -1,16 +1,33 @@
 import { Component, ElementRef, input, output, viewChild } from '@angular/core';
 @Component({
   selector: 'app-confirm-dialog',
+  host: { '[class.styled]': 'styled()' },
+  styleUrl: './confirm-dialog.scss',
   template: `<dialog #dialog [attr.aria-labelledby]="titleId()" (cancel)="closed.emit()">
     <h2 [id]="titleId()">{{ title() }}</h2>
     <p>{{ message() }}</p>
     <div class="actions">
-      <button type="button" (click)="dialog.close(); closed.emit()">Cancelar</button
-      ><button type="button" (click)="dialog.close(); confirmed.emit()">Confirmar</button>
+      <button
+        [class.action-button]="styled()"
+        type="button"
+        (click)="dialog.close(); closed.emit()"
+      >
+        Cancelar</button
+      ><button
+        [class.action-button]="styled()"
+        [class.primary]="styled() && !warning()"
+        [class.warning]="styled() && warning()"
+        type="button"
+        (click)="dialog.close(); confirmed.emit()"
+      >
+        Confirmar
+      </button>
     </div>
   </dialog>`,
 })
 export class ConfirmDialog {
+  readonly styled = input(false);
+  readonly warning = input(false);
   readonly title = input('Confirmar operación simulada');
   readonly titleId = input('confirm-title');
   readonly message = input('Los cambios se guardarán solo en memoria.');

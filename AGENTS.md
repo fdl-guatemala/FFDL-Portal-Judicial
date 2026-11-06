@@ -105,14 +105,16 @@ Respetar también frontend/AGENTS.md.
 
 Decisión funcional:
 - Admin: administración global.
-- Asistente: consultar, crear y modificar grupos
+- Asistente y Asesor legal: consultar, crear y modificar grupos
   de su propia sucursal.
-- Asistente: no puede eliminar ni trasladar grupos.
+- Ningún rol puede eliminar físicamente grupos.
+- Asistente y Asesor legal no pueden trasladarlos ni cambiar
+  su vinculación mediante operaciones reservadas a Admin.
 
-La creación por asistentes está pendiente de implementación.
-
-Antes de implementarla, definir cómo se asignará
-la sucursal a un grupo nuevo.
+La creación por Asistente y Asesor legal se realiza mediante
+el registro completo o la vinculación de un grupo nuevo a un
+caso de su sucursal, en la misma transacción. La sucursal se
+deduce del caso. La creación independiente sigue reservada a Admin.
 
 No realizar cambios de esquema sin autorización.
 
@@ -145,9 +147,17 @@ Roles existentes:
 
 Reglas:
 - Admin tiene alcance global.
-- Gerencia general y Auditoria tienen lectura global.
-- Los usuarios operativos deben respetar su sucursal.
-- No permitir acceso a datos de otras sucursales.
+- Asistente y Asesor legal tienen permisos equivalentes de
+  creación, consulta y modificación en su propia sucursal,
+  salvo operaciones especiales reservadas a Admin.
+- Gerente de sucursal solo tiene lectura de su sucursal.
+- Gerencia general, Auditoria y Jefe de operaciones tienen
+  lectura global, sin permisos de escritura.
+- Usuarios y escritura de roles/catálogos siguen reservados a Admin.
+  La lectura del módulo de auditoría sigue reservada a Admin.
+- Ningún rol puede eliminar físicamente casos, demandados,
+  actuaciones, documentos o grupos. La baja lógica está pendiente.
+- No permitir acceso fuera del alcance efectivo de cada rol.
 - La autorización real debe ejecutarse en Spring Boot.
 - Las restricciones visuales de Angular no sustituyen
   las verificaciones del backend.
@@ -159,6 +169,14 @@ servicios donde corresponda.
 
 No confiar en identificadores de usuario o sucursal
 proporcionados por el cliente.
+
+La vista previa conserva la sesión del Admin original y siempre
+es de solo lectura, incluso si selecciona Admin. El rol y la
+sucursal efectivos proceden del contexto temporal del servidor.
+Permitir fichas individuales autorizadas, conservar el contexto
+al recargar y descartar datos/respuestas al cambiar de contexto,
+también entre pestañas. Volver a Admin restaura el acceso original.
+Conservar CSRF, revisión de contexto, caducidad y bloqueos existentes.
 
 ## 6. Integridad y concurrencia
 

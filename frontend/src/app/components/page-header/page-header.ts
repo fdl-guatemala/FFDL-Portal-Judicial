@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 @Component({
   selector: 'app-page-header',
-  host: { '[class.figma]': 'figma()' },
+  host: { '[class.figma]': 'figma()', '[class.actions-aside]': 'actionsAside()' },
   styles: `
     :host(.figma) {
       display: block;
@@ -32,7 +32,23 @@ import { Component, input } from '@angular/core';
     :host(.figma) .actions:empty {
       display: none;
     }
+    :host(.actions-aside) .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    :host(.actions-aside) .actions {
+      margin: 32px 0 0;
+    }
     @media (max-width: 700px) {
+      :host(.actions-aside) .page-header {
+        flex-direction: column;
+        gap: 16px;
+      }
+      :host(.actions-aside) .actions {
+        margin: 0;
+      }
       :host(.figma) h1 {
         font-size: 25px;
         line-height: 34px;
@@ -57,4 +73,5 @@ export class PageHeader {
   readonly description = input('');
   readonly breadcrumb = input('');
   readonly figma = input(false);
+  readonly actionsAside = input(false);
 }

@@ -28,7 +28,7 @@ export interface Consulta<T> {
   data: T | null;
   error: string;
 }
-class ConsultaError extends Error {}
+export class ConsultaError extends Error {}
 export function pendiente<T>(scope: unknown): Consulta<T> {
   return { scope, loading: true, data: null, error: '' };
 }

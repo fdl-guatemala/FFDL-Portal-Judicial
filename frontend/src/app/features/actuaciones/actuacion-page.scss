@@ -1,0 +1,117 @@
+@use '../../components/action-buttons' as buttons;
+@include buttons.actions;
+
+:host {
+  display: block;
+  color: #00234b;
+}
+.page-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 803fr) minmax(240px, 315fr);
+  gap: 20px;
+  align-items: start;
+}
+.page-main {
+  min-width: 0;
+}
+.selection-card,
+.help-card,
+.feedback {
+  padding: 20px;
+  border: 1px solid #dfe6ef;
+  border-radius: 11px;
+  background: #fff;
+}
+h2 {
+  margin: 0 0 24px;
+  font-size: 16px;
+  line-height: 24px;
+}
+h3 {
+  font-size: 14px;
+}
+p {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.help-card p {
+  color: #172b47;
+  line-height: 1.65;
+}
+@media (min-width: 1100px) {
+  .help-card {
+    min-height: 328px;
+  }
+}
+.help-card hr {
+  margin: 26px 0;
+  border: 0;
+  border-top: 1px solid #dfe6ef;
+}
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  color: #526581;
+  font-size: 12px;
+}
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #7b8da5;
+  border-radius: 7px;
+  background: #fff;
+  color: #172b47;
+  font-size: 13px;
+}
+.case-reference {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #dfe6ef;
+  border-radius: 7px;
+  min-height: 44px;
+}
+.description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.saved {
+  border-left: 4px solid #ffde6a;
+}
+.feedback {
+  margin-bottom: 20px;
+}
+.back-link {
+  display: inline-block;
+  margin-top: 20px;
+  font-size: 13px;
+  min-height: 44px;
+  padding: 10px 16px;
+}
+button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 7px;
+  border: 1px solid #00234b;
+  background: #fff;
+  color: #00234b;
+}
+:focus-visible {
+  outline: 3px solid #285e9a;
+  outline-offset: 3px;
+}
+@media (max-width: 1050px) {
+  .page-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .help-card {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 600px) {
+  .selection-card,
+  .help-card,
+  .feedback {
+    padding: 16px;
+  }
+}

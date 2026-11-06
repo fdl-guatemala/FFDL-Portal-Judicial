@@ -14,7 +14,7 @@ import {
 import { ReactiveFormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { ActuacionActualizacion, ActuacionLectura } from '../../core/models/actuaciones-api';
-import { CasoDto, DemandadoDto } from '../../core/models/expediente-api';
+import { CasoReferencia, DemandadoReferencia } from './actuaciones-consulta';
 import { ActuacionesApi } from '../../core/services/actuaciones-api';
 import { Session } from '../../core/services/session';
 import { ApiError } from '../../core/http/api-error';
@@ -26,10 +26,11 @@ import { Field } from '../../core/models/prototype';
 import { actuacionForm, validDate, validId, validVersion } from './actuacion-form';
 
 export interface ActuacionContexto {
-  caso: CasoDto;
-  person: DemandadoDto | null;
-  people: DemandadoDto[] | null;
+  caso: CasoReferencia;
+  person: DemandadoReferencia | null;
+  people: DemandadoReferencia[] | null;
   actuacionId?: number;
+  originalActuacion?: ActuacionLectura;
 }
 
 @Component({
@@ -37,10 +38,12 @@ export interface ActuacionContexto {
   imports: [ReactiveFormsModule, ConfirmDialog, Loading, Message, FormField],
   templateUrl: './actuacion-editor.html',
   styleUrl: './actuacion-editor.scss',
-  host: { '(window:beforeunload)': 'beforeUnload($event)' },
+  host: { '(window:beforeunload)': 'beforeUnload($event)', '[class.page]': 'page()' },
 })
 export class ActuacionEditor {
   readonly context = input.required<ActuacionContexto>();
+  readonly page = input(false);
+  readonly individualMode = signal(false);
   readonly saved = output<ActuacionLectura>();
   readonly closed = output();
   readonly review = output();
@@ -54,6 +57,11 @@ export class ActuacionEditor {
     label: 'Descripción',
     type: 'textarea',
     required: true,
+  };
+  readonly pageDateField: Field = { ...this.dateField, label: 'Fecha de actuación' };
+  readonly pageDescriptionField: Field = {
+    ...this.descriptionField,
+    label: 'Descripción de la actuación',
   };
   readonly loading = signal(false);
   readonly submitting = signal(false);
@@ -122,6 +130,7 @@ export class ActuacionEditor {
       this.checking.set(false);
       this.loading.set(false);
       this.initialValues = '';
+      this.individualMode.set(false);
       this.initialized.set(s);
       // Read scope directly: never let a new identity inherit the previous draft.
       const c = s.context;
@@ -134,7 +143,10 @@ export class ActuacionEditor {
         return;
       this.form.controls.demandadoId.setValue(c.person?.id ?? null);
       this.initialValues = this.values();
-      if (c.actuacionId !== undefined) this.loadOriginal(c.actuacionId, s);
+      if (c.actuacionId !== undefined) {
+        if (c.originalActuacion) this.acceptOriginal(c.originalActuacion, c.actuacionId);
+        else this.loadOriginal(c.actuacionId, s);
+      }
     });
     this.destroy.onDestroy(() => {
       this.read?.unsubscribe();
@@ -150,7 +162,12 @@ export class ActuacionEditor {
     return JSON.stringify(this.form.getRawValue());
   }
   hasChanges() {
-    return this.available() && !!this.initialValues && this.values() !== this.initialValues;
+    return (
+      this.available() &&
+      !!this.initialValues &&
+      (this.values() !== this.initialValues ||
+        (!this.context().actuacionId && this.individualMode()))
+    );
   }
   private matches(a: ActuacionLectura, id?: number) {
     const c = this.context();
@@ -178,12 +195,7 @@ export class ActuacionEditor {
       next: (a) => {
         if (scope !== this.scope()) return;
         this.loading.set(false);
-        if (!this.matches(a, id)) {
-          this.error.set('La actuación no corresponde a esta ficha o su respuesta no es válida.');
-          return;
-        }
-        this.original.set(a);
-        this.populate(a);
+        this.acceptOriginal(a, id);
       },
       error: (e: unknown) => {
         if (scope === this.scope()) {
@@ -192,6 +204,20 @@ export class ActuacionEditor {
         }
       },
     });
+  }
+  private acceptOriginal(a: ActuacionLectura, id: number) {
+    if (!this.matches(a, id)) {
+      this.error.set('La actuación no corresponde a esta ficha o su respuesta no es válida.');
+      return;
+    }
+    this.original.set(a);
+    this.populate(a);
+  }
+  setIndividual(individual: boolean) {
+    if (this.blocked() || this.context().actuacionId || this.context().person) return;
+    this.individualMode.set(individual);
+    this.form.controls.demandadoId.setValue(null);
+    this.form.markAsDirty();
   }
   private populate(a: ActuacionLectura) {
     this.form.setValue({ fecha: a.fecha, descripcion: a.descripcion, demandadoId: a.demandadoId });
@@ -204,7 +230,15 @@ export class ActuacionEditor {
     const c = this.context(),
       a = this.original(),
       value = this.form.getRawValue();
-    const demandadoId = a ? a.demandadoId : c.person ? c.person.id : value.demandadoId;
+    const demandadoId = a
+      ? a.demandadoId
+      : c.person
+        ? c.person.id
+        : this.page() && !this.individualMode()
+          ? null
+          : value.demandadoId;
+    if (!a && this.page() && this.individualMode() && demandadoId === null)
+      throw new Error('Seleccione un demandado del expediente.');
     if (
       demandadoId !== null &&
       (!validId(demandadoId) ||

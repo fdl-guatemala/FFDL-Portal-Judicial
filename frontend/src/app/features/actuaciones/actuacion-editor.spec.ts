@@ -170,7 +170,7 @@ describe('Gestión real de actuaciones 3G', () => {
     it('refleja permiso de escritura de ' + rol, async () => {
       const { e } = setup({}, rol, caso.sucursalId);
       fill(e);
-      const allowed = !['Gerencia general', 'Auditoria', 'Desconocido'].includes(rol);
+      const allowed = ['Admin', 'Asistente', 'Asesor legal'].includes(rol);
       expect(e.available()).toBe(allowed);
       if (!allowed) {
         await e.requestSave();

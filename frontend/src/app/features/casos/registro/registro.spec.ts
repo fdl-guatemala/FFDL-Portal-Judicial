@@ -227,23 +227,22 @@ describe('Registro completo de expedientes', () => {
     form.removeDefendant(0);
     expect(form.demandados.length).toBe(1);
   });
-  for (const role of [2, 3, 6, 7]) {
+  for (const role of [2, 3]) {
     it(`bloquea la sucursal al operativo de fixture ${role} y no confía en el control manipulado`, () => {
       const session = TestBed.inject(TestSession);
       session.select(role);
       const { form } = setup();
+      form.setGroup(true);
+      expect(form.groupMode()).toBe(true);
+      form.setGroup(false);
       fillRegistration(form);
       form.caso.controls.sucursalId.setValue(999);
       expect(form.caso.controls.sucursalId.disabled).toBe(true);
       form.requestReview();
       expect(form.review()?.caso.sucursalId).toBe(session.profile().sucursalId);
-      if (session.profile().rol !== 'Asistente') {
-        form.setGroup(true);
-        expect(form.groupMode()).toBe(false);
-      }
     });
   }
-  for (const role of [4, 5]) {
+  for (const role of [4, 5, 6, 7]) {
     it(`no registra con rol de lectura de fixture ${role}`, () => {
       TestBed.inject(TestSession).select(role);
       const { form } = setup();

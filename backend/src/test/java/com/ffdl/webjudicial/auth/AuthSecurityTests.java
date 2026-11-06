@@ -81,7 +81,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         ActuacionController.class, DocumentoController.class, AuditoriaController.class,
         EstadoController.class, OficialController.class, TipoJuicioController.class, TipoGarantiaController.class},
         properties = {"app.security.jwt.ttl=PT1H", "app.security.bootstrap.enabled=false"})
-@Import({SecurityConfig.class, SesionConfig.class, SecurityErrors.class, SesionCookies.class, SesionService.class,
+@Import({com.ffdl.webjudicial.auth.service.VistaPreviaService.class, com.ffdl.webjudicial.auth.config.VistaPreviaConfig.class,
+        SecurityConfig.class, SesionConfig.class, SecurityErrors.class, SesionCookies.class, SesionService.class,
         UsuarioSecurityService.class, AuthService.class, AuthExceptionHandler.class, UsuarioService.class,
         com.ffdl.webjudicial.auth.security.AccesoExpedientes.class})
 class AuthSecurityTests {
@@ -155,6 +156,16 @@ class AuthSecurityTests {
                 .andExpect(jsonPath("usuario.rol").value("Admin"))
                 .andExpect(jsonPath("contrasenaHash").doesNotExist())
                 .andExpect(jsonPath("contrasena").doesNotExist());
+    }
+
+    @Test
+    void vistaPreviaNoSePublicaPorDefectoAunqueSeaAdmin() throws Exception {
+        String token = login(admin.getCorreo(), PASSWORD);
+        mvc.perform(get("/api/auth/me").session(session(token)))
+                .andExpect(jsonPath("vistaPrevia.disponible").value(false));
+        mvc.perform(get("/api/auth/preview/roles").session(session(token))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/auth/preview/switch").session(session(token)).with(csrf().asHeader())
+                .contentType("application/json").content("{\"rolId\":1}")).andExpect(status().isNotFound());
     }
 
     @ParameterizedTest

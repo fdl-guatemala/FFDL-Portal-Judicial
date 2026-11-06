@@ -1,3 +1,6 @@
+@use '../../components/action-buttons' as buttons;
+@include buttons.actions;
+
 :host {
   display: block;
   color: #00234b;
@@ -93,15 +96,16 @@ td {
 }
 .scope-badge {
   display: inline-block;
-  background: #ffde6a;
-  color: #00234b;
+  background: #fff5d7;
+  color: #835300;
   padding: 4px 10px;
-  border-radius: 5px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 650;
 }
 .scope-badge.individual {
-  background: #e7eef9;
+  background: #e2f5ed;
+  color: #14634c;
 }
 .detail-heading {
   display: flex;

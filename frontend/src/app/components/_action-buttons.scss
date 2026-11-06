@@ -1,0 +1,37 @@
+// Opt-in styles, scoped to each consuming component.
+@mixin actions($warning: false) {
+  .action-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 10px 16px;
+    border: 1px solid #bdcfe0;
+    border-radius: 7px;
+    background: #fff;
+    color: #00234b;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    &:hover {
+      background: #edf3fa;
+      border-color: #526581;
+    }
+    &.primary {
+      background: #00234b;
+      border-color: #00234b;
+      color: #fff;
+    }
+    @if $warning {
+      &.warning {
+        background: #fff5d7;
+        color: #784e00;
+        border-color: #a9761c;
+      }
+    }
+    &:disabled {
+      opacity: 0.65;
+    }
+  }
+}

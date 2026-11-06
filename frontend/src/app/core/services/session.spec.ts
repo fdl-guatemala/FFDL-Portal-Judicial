@@ -121,7 +121,7 @@ describe('Sesion HttpOnly y recuperacion', () => {
       .subscribe({ error: () => undefined });
     const old = http.expectOne('/api/casos');
     login();
-    old.flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(old.cancelled).toBe(true);
     expect(session.valid()).toBe(true);
   });
   it('logout cancela recuperacion y no permite restaurar identidad tardia', () => {
@@ -201,6 +201,18 @@ describe('Sesion HttpOnly y recuperacion', () => {
     expect(session.logoutPending()).toBe(false);
     expect(sessionStorage.getItem('ffdl-logout-pending')).toBeNull();
   });
+  it('Jefe de operaciones conserva alcance global aunque tenga una sucursal asignada', () => {
+    session.restore().subscribe();
+    http.expectOne('/api/auth/me').flush({
+      ...response(), usuario: { ...testUser, rol: 'Jefe de operaciones', sucursalId: 7 },
+    });
+    http.expectOne('/api/sucursales/7').flush({ id: 7, nombre: 'Asignada' });
+    expect(session.global()).toBe(true);
+    expect(session.branchLabel()).toBe('Alcance global');
+    expect(session.reader()).toBe(true);
+    expect(session.canWrite('casos')).toBe(false);
+    expect(session.canVisit('/demandados/90?casoId=80')).toBe(true);
+  });
   it('cambio de identidad en otra pestana exige nueva confirmacion y descarta recuperacion anterior', () => {
     session.restore().subscribe();
     const old = http.expectOne('/api/auth/me');
@@ -225,7 +237,7 @@ describe('Permisos derivados del contrato backend', () => {
     it(`respeta lectura, escritura y administración para ${rol}`, () => {
       const user = { ...testUser, rol, sucursalId: 2 };
       expect(readRecords(user)).toBe(true);
-      expect(writeEntity(user, 'casos')).toBe(!['Gerencia general', 'Auditoria'].includes(rol));
+      expect(writeEntity(user, 'casos')).toBe(['Admin', 'Asistente', 'Asesor legal'].includes(rol));
       expect(permittedDestination('/usuarios', user)).toBe(rol === 'Admin');
       expect(permittedDestination('/auditoria', user)).toBe(rol === 'Admin');
       expect(permittedDestination('/roles', user)).toBe(true);

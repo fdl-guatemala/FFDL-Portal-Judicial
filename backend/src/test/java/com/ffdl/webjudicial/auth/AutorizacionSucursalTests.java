@@ -92,6 +92,7 @@ class AutorizacionSucursalTests {
     @Autowired DemandadoService demandadoService;
     @Autowired ActuacionService actuacionService;
     @Autowired DocumentoService documentoService;
+    @Autowired com.ffdl.webjudicial.casos.service.RegistroExpedienteService registroService;
     @Autowired com.ffdl.webjudicial.auditoria.repository.AuditoriaRepository auditoria;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     com.ffdl.webjudicial.auditoria.service.AuditoriaService auditoriaService;
@@ -113,7 +114,7 @@ class AutorizacionSucursalTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Asistente", "Asesor legal", "Gerente de sucursal", "Jefe de operaciones"})
+    @ValueSource(strings = {"Asistente", "Asesor legal"})
     void editoresSoloListanConsultanYModificanSuSucursal(String rol) throws Exception {
         Usuario editor = usuario(rol, sucursalA);
         String token = token(editor);
@@ -136,7 +137,7 @@ class AutorizacionSucursalTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Asistente", "Asesor legal", "Gerente de sucursal", "Jefe de operaciones"})
+    @ValueSource(strings = {"Asistente", "Asesor legal"})
     void creacionUsaSucursalYAutorAutenticados(String rol) throws Exception {
         Usuario editor = usuario(rol, sucursalA);
         String token = token(editor);
@@ -167,7 +168,7 @@ class AutorizacionSucursalTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Gerencia general", "Auditoria"})
+    @ValueSource(strings = {"Gerencia general", "Auditoria", "Jefe de operaciones"})
     void lectoresGlobalesVenAmbasSucursalesSinEscribirNiVerHuerfanos(String rol) throws Exception {
         String token = token(usuario(rol, null));
         for (String modulo : modulos()) {
@@ -213,13 +214,117 @@ class AutorizacionSucursalTests {
         assertThat(documentos.existsById(a.documento().getId())).isTrue();
     }
 
-    @Test
-    void tampocoSePuedeEliminarDesdeServicios() {
+    @ParameterizedTest
+    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal", "Gerente de sucursal", "Jefe de operaciones", "Gerencia general", "Auditoria"})
+    void tampocoSePuedeEliminarDesdeServicios(String rol) {
+        autenticarDirecto(usuario(rol, sucursalA));
+        try {
         assertThatThrownBy(() -> casoService.eliminar(a.caso().getId())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> grupoService.eliminar(a.grupo().getId())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> demandadoService.eliminar(a.demandado().getId())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> actuacionService.eliminar(a.actuacion().getId())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> documentoService.eliminar(a.documento().getId())).isInstanceOf(AccessDeniedException.class);
+        } finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
+    }
+
+    private void autenticarDirecto(Usuario actor) {
+        var auth = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
+                actor.getId().toString(), null, List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_Admin")));
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Gerente de sucursal", "Jefe de operaciones", "Gerencia general", "Auditoria"})
+    void lectoresNoEscribenPorHttpNiInvocandoServicios(String rol) throws Exception {
+        var lector = usuario(rol, sucursalA);
+        var sesion = session(token(lector));
+        for (String modulo : modulos()) {
+            for (var solicitud : List.of(post("/api/" + modulo), put("/api/" + modulo + "/" + a.id(modulo)))) {
+                mvc.perform(solicitud.session(sesion).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(modulo, a))).andExpect(status().isForbidden());
+            }
+        }
+        autenticarDirecto(lector);
+        try {
+            assertThat(casoService.obtener(a.caso().getId()).id()).isEqualTo(a.caso().getId());
+            assertThat(demandadoService.obtener(a.demandado().getId()).id()).isEqualTo(a.demandado().getId());
+            exigirDenegacionEscrituras();
+        } finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal", "Gerente de sucursal", "Jefe de operaciones", "Gerencia general", "Auditoria"})
+    void vistaPreviaNoEscribeExpedientesDesdeServiciosConTransaccionExistente(String rol) {
+        autenticarDirecto(admin);
+        var auth = (org.springframework.security.authentication.UsernamePasswordAuthenticationToken)
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        auth.setDetails(new com.ffdl.webjudicial.auth.dto.VistaPreviaDto(true, true,
+                roles.findByNombre(rol).orElseThrow().getId(), rol,
+                List.of("Asistente", "Asesor legal", "Gerente de sucursal").contains(rol) ? sucursalA.getId() : null, "test"));
+        try { exigirDenegacionEscrituras(); }
+        finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
+    }
+
+    private void exigirDenegacionEscrituras() {
+            assertThatThrownBy(() -> casoService.crear(null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> casoService.actualizar(a.caso().getId(), null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> casoService.crearConGrupoNuevo(null, null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> casoService.vincularGrupoNuevo(a.caso().getId(), null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> registroService.registrar(null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> registroService.vincular(a.caso().getId(), null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> demandadoService.crear(null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> demandadoService.actualizar(a.demandado().getId(), null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> grupoService.crear(null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> grupoService.actualizar(a.grupo().getId(), null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> actuacionService.crear(null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> actuacionService.actualizar(a.actuacion().getId(), null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> documentoService.crear(null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> documentoService.actualizar(a.documento().getId(), null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> auditoriaService.crear(null)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Asistente", "Asesor legal"})
+    void editoresNoEscribenOtraSucursalDesdeServicios(String rol) throws Exception {
+        autenticarDirecto(usuario(rol, sucursalA));
+        try {
+            assertThatThrownBy(() -> casoService.crear(JSON.readValue(casoBody(sucursalB.getId(), null, 99), com.ffdl.webjudicial.casos.dto.CasoDto.class)))
+                    .isInstanceOf(AccessDeniedException.class);
+            exigirNoEncontrado(() -> casoService.actualizar(b.caso().getId(), JSON.readValue(body("casos", b), com.ffdl.webjudicial.casos.dto.CasoDto.class)));
+            exigirNoEncontrado(() -> demandadoService.crear(JSON.readValue(body("demandados", b), com.ffdl.webjudicial.demandados.dto.DemandadoDto.class)));
+            exigirNoEncontrado(() -> demandadoService.actualizar(b.demandado().getId(), JSON.readValue(body("demandados", b), com.ffdl.webjudicial.demandados.dto.DemandadoDto.class)));
+            exigirNoEncontrado(() -> grupoService.actualizar(b.grupo().getId(), JSON.readValue(body("grupos", b), com.ffdl.webjudicial.grupos.dto.GrupoDto.class)));
+            exigirNoEncontrado(() -> actuacionService.crear(JSON.readValue(body("actuaciones", b), com.ffdl.webjudicial.actuaciones.dto.ActuacionDto.class)));
+            exigirNoEncontrado(() -> actuacionService.actualizar(b.actuacion().getId(), JSON.readValue(body("actuaciones", b), com.ffdl.webjudicial.actuaciones.dto.ActuacionDto.class)));
+            exigirNoEncontrado(() -> documentoService.crear(JSON.readValue(body("documentos", b), com.ffdl.webjudicial.documentos.dto.DocumentoDto.class)));
+            exigirNoEncontrado(() -> documentoService.actualizar(b.documento().getId(), JSON.readValue(body("documentos", b), com.ffdl.webjudicial.documentos.dto.DocumentoDto.class)));
+            exigirNoEncontrado(() -> registroService.vincular(b.caso().getId(), new com.ffdl.webjudicial.casos.dto.VincularGrupoDto(0L,
+                    new com.ffdl.webjudicial.casos.dto.GrupoNuevoDto(null, "NUEVO", "Nuevo"))));
+        } finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
+    }
+
+    private void exigirNoEncontrado(org.assertj.core.api.ThrowableAssert.ThrowingCallable operacion) {
+        assertThatThrownBy(operacion).isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal"})
+    void editoresCreanYModificanDesdeServiciosConSucursalValidada(String rol) throws Exception {
+        autenticarDirecto(usuario(rol, sucursalA));
+        try {
+            casoService.actualizar(a.caso().getId(), JSON.readValue(body("casos", a), com.ffdl.webjudicial.casos.dto.CasoDto.class));
+            demandadoService.actualizar(a.demandado().getId(), JSON.readValue(body("demandados", a), com.ffdl.webjudicial.demandados.dto.DemandadoDto.class));
+            grupoService.actualizar(a.grupo().getId(), JSON.readValue(body("grupos", a), com.ffdl.webjudicial.grupos.dto.GrupoDto.class));
+            actuacionService.actualizar(a.actuacion().getId(), JSON.readValue(body("actuaciones", a), com.ffdl.webjudicial.actuaciones.dto.ActuacionDto.class));
+            documentoService.actualizar(a.documento().getId(), JSON.readValue(body("documentos", a), com.ffdl.webjudicial.documentos.dto.DocumentoDto.class));
+            var entrada = registro(true, 2);
+            ((tools.jackson.databind.node.ObjectNode) entrada.get("caso")).put("sucursalId", sucursalA.getId());
+            var nuevo = registroService.registrar(JSON.treeToValue(entrada, com.ffdl.webjudicial.casos.dto.RegistroCompletoDto.class));
+            assertThat(nuevo.caso().sucursalId()).isEqualTo(sucursalA.getId());
+            assertThat(nuevo.grupo()).isNotNull();
+            assertThat(nuevo.demandados()).hasSize(2);
+        } finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
     }
 
     @Test
@@ -259,7 +364,7 @@ class AutorizacionSucursalTests {
 
     @Test
     void grupoAjenoOHuerfanoNoSePuedeVincularNiModificar() throws Exception {
-        String token = token(usuario("Gerente de sucursal", sucursalA));
+        String token = token(usuario("Asistente", sucursalA));
         for (Grupo grupo : List.of(b.grupo(), huerfano)) {
             mvc.perform(get("/api/grupos/" + grupo.getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isNotFound());
             mvc.perform(put("/api/grupos/" + grupo.getId()).session(session(token)).with(csrf().asHeader())
@@ -273,7 +378,7 @@ class AutorizacionSucursalTests {
 
     @Test
     void demandadoDebePertenecerAlCasoInclusoDentroDeLaMismaSucursal() throws Exception {
-        String token = token(usuario("Jefe de operaciones", sucursalA));
+        String token = token(usuario("Asesor legal", sucursalA));
         Caso otroCaso = casos.save(new Caso(sucursalA, 2, LocalDate.now()));
         for (String modulo : List.of("actuaciones", "documentos")) {
             var contenido = JSON.readTree(body(modulo, a));
@@ -326,7 +431,7 @@ class AutorizacionSucursalTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal", "Gerente de sucursal", "Jefe de operaciones"})
+    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal"})
     void casosAuditanCreacionYModificacionConActorJwtYTimestampDelServidor(String rol) throws Exception {
         Usuario actor = usuario(rol, sucursalA);
         var contenido = (tools.jackson.databind.node.ObjectNode) JSON.readTree(casoBody(sucursalA.getId(), null, 3));
@@ -369,7 +474,7 @@ class AutorizacionSucursalTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Gerencia general", "Auditoria"})
+    @ValueSource(strings = {"Gerencia general", "Auditoria", "Jefe de operaciones"})
     void lectoresGlobalesNoEscribenCasosNiAuditoria(String rol) throws Exception {
         String autorizacion = token(usuario(rol, null));
         long registros = auditoria.count();
@@ -423,7 +528,7 @@ class AutorizacionSucursalTests {
         mvc.perform(get("/api/actuaciones").param("casoId", a.caso().getId().toString())
                         .session(session(autorizacion)).with(csrf().asHeader()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(4)));
-        boolean global = List.of("Admin", "Gerencia general", "Auditoria").contains(rol);
+        boolean global = List.of("Admin", "Gerencia general", "Auditoria", "Jefe de operaciones").contains(rol);
         mvc.perform(get("/api/actuaciones").param("demandadoId", b.demandado().getId().toString())
                         .session(session(autorizacion)).with(csrf().asHeader())).andExpect(status().is(global ? 200 : 404));
     }
@@ -664,12 +769,12 @@ class AutorizacionSucursalTests {
     @ParameterizedTest
     @ValueSource(strings = {"Admin", "Asistente", "Asesor legal", "Gerente de sucursal", "Jefe de operaciones", "Gerencia general", "Auditoria"})
     void aislamientoEsSimetricoParaCasosYDemandadosDeCadaRol(String rol) throws Exception {
-        boolean global = List.of("Admin", "Gerencia general", "Auditoria").contains(rol);
+        boolean global = List.of("Admin", "Gerencia general", "Auditoria", "Jefe de operaciones").contains(rol);
         for (Sucursal sede : List.of(sucursalA, sucursalB)) {
             String autorizacion = token(usuario(rol, global ? null : sede));
             Datos propios = sede == sucursalA ? a : b;
             Datos ajenos = sede == sucursalA ? b : a;
-            for (String modulo : List.of("casos", "demandados")) {
+            for (String modulo : modulos()) {
                 mvc.perform(get("/api/" + modulo + "/" + propios.id(modulo)).session(session(autorizacion)).with(csrf().asHeader()))
                         .andExpect(status().isOk());
                 mvc.perform(get("/api/" + modulo + "/" + ajenos.id(modulo)).session(session(autorizacion)).with(csrf().asHeader()))
@@ -815,7 +920,7 @@ class AutorizacionSucursalTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal", "Gerente de sucursal", "Jefe de operaciones"})
+    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal"})
     void registroIndividualConservaPermisosDeCreacion(String rol) throws Exception {
         var entrada = registro(false, 1);
         if (rol.equals("Admin")) ((tools.jackson.databind.node.ObjectNode) entrada.get("caso")).put("sucursalId", sucursalB.getId());
@@ -829,7 +934,7 @@ class AutorizacionSucursalTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Admin", "Asistente"})
+    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal"})
     void registroGrupalAuditaResultadoFinalSinDuplicarEventos(String rol) throws Exception {
         var actor = usuario(rol, sucursalA);
         var entrada = registro(true, 2);
@@ -857,7 +962,7 @@ class AutorizacionSucursalTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Asesor legal", "Gerente de sucursal", "Jefe de operaciones", "Gerencia general", "Auditoria"})
+    @ValueSource(strings = {"Gerente de sucursal", "Jefe de operaciones", "Gerencia general", "Auditoria"})
     void otrosRolesNoCreanGruposMedianteRutasNuevas(String rol) throws Exception {
         mvc.perform(post("/api/casos/registro-completo").session(session(token(usuario(rol, sucursalA)))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(registro(true, 1))))
@@ -892,7 +997,7 @@ class AutorizacionSucursalTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Admin", "Asistente"})
+    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal"})
     void agregaGrupoNuevoACasoSinGrupoSinAdoptarNiReemplazar(String rol) throws Exception {
         var libre = casos.saveAndFlush(new Caso(sucursalA, 25, LocalDate.now()));
         var entrada = JSON.createObjectNode().put("versionCaso", libre.getVersion());
@@ -908,10 +1013,11 @@ class AutorizacionSucursalTests {
                 .satisfies(e -> assertThat(e.getAccion()).isEqualTo("VINCULAR_GRUPO"));
     }
 
-    @Test
-    void vinculacionRechazaCasoAjenoAdopcionYVersionObsoleta() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"Asistente", "Asesor legal"})
+    void vinculacionRechazaCasoAjenoAdopcionYVersionObsoleta(String rol) throws Exception {
         var libre = casos.saveAndFlush(new Caso(sucursalA, 25, LocalDate.now()));
-        String autorizacion = token(usuario("Asistente", sucursalA));
+        String autorizacion = token(usuario(rol, sucursalA));
         var entrada = JSON.createObjectNode().put("versionCaso", 0);
         entrada.set("grupo", JSON.createObjectNode().put("codigo", "N" + UUID.randomUUID().toString().substring(0, 20)).put("nombre", "Nuevo"));
         mvc.perform(post("/api/casos/" + b.caso().getId() + "/grupo").session(session(autorizacion)).with(csrf().asHeader())

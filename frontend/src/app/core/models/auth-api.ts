@@ -17,4 +17,19 @@ export interface LoginResponse {
   expiresAt: string;
   persistente: boolean;
   usuario: UsuarioAutenticadoDto;
+  vistaPrevia?: VistaPrevia;
+}
+
+export interface VistaPrevia {
+  disponible: boolean;
+  activa: boolean;
+  rolId: number | null;
+  rol: string | null;
+  sucursalId: number | null;
+  revision: string;
+}
+
+export interface RolVistaPrevia {
+  id: number;
+  nombre: string;
 }

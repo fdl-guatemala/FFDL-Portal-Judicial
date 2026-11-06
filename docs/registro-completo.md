@@ -77,12 +77,12 @@ con el mismo envoltorio: caso actualizado, grupo creado y `demandados: []`
 ## Permisos, integridad y auditoria
 
 - Admin puede registrar casos en cualquier sucursal, indicandola en caso.sucursalId.
-- Asistente usa su sucursal autenticada. Una sucursal distinta en el cuerpo se
+- Asistente y Asesor legal usan su sucursal autenticada. Una sucursal distinta en el cuerpo se
   rechaza; no se utiliza como autoridad. Puede crear grupos solo dentro de estas
   operaciones atomicas. POST /api/grupos sigue reservado a Admin.
-- Asesor legal, Gerente de sucursal y Jefe de operaciones conservan creacion
-  individual en su sucursal, pero no creacion de grupos. Gerencia general y
-  Auditoria no pueden registrar ni vincular.
+- Gerente de sucursal solo consulta su sucursal. Jefe de operaciones,
+  Gerencia general y Auditoria solo consultan globalmente. Ninguno puede
+  registrar ni vincular grupos. La vista previa nunca permite escrituras.
 - Se comprueban permisos en HTTP y servicios; el caso existente se bloquea y
   refresca antes de revalidar alcance, version y ausencia de grupo.
 - UNIQUE y claves foraneas permanecen vigentes. Las carreras de codigo o

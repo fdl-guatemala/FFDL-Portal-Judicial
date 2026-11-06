@@ -2,7 +2,7 @@ import { Observable, defer, firstValueFrom, from, switchMap } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import { API_BASE_URL, apiUrl } from '../http/api-config';
-import { LoginRequest, LoginResponse, UsuarioAutenticadoDto } from '../models/auth-api';
+import { LoginRequest, LoginResponse, RolVistaPrevia } from '../models/auth-api';
 
 @Service()
 export class AuthApi {
@@ -19,6 +19,22 @@ export class AuthApi {
 
   csrf() {
     return this.http.get<void>(apiUrl(this.base, 'auth/csrf'));
+  }
+  previewRoles() {
+    return this.http.get<RolVistaPrevia[]>(apiUrl(this.base, 'auth/preview/roles'));
+  }
+
+  preview(cambio: { rolId: number; sucursalId: number | null } | null) {
+    return this.exclusive(() =>
+      this.csrf().pipe(
+        switchMap(() =>
+          this.http.post<void>(
+            apiUrl(this.base, cambio ? 'auth/preview/switch' : 'auth/preview/exit'),
+            cambio ?? {},
+          ),
+        ),
+      ),
+    );
   }
   logout() {
     return this.exclusive(() =>

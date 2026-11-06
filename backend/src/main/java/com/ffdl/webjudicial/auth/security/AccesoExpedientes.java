@@ -11,14 +11,15 @@ import org.springframework.stereotype.Component;
 @Component
 public class AccesoExpedientes {
     private static final Set<String> EDITORES = Set.of(
-            "Asistente", "Asesor legal", "Gerente de sucursal", "Jefe de operaciones");
-    private static final Set<String> LECTORES_GLOBALES = Set.of("Gerencia general", "Auditoria");
+            "Asistente", "Asesor legal");
+    private static final Set<String> LECTORES_SUCURSAL = Set.of("Asistente", "Asesor legal", "Gerente de sucursal");
+    private static final Set<String> LECTORES_GLOBALES = Set.of("Gerencia general", "Auditoria", "Jefe de operaciones");
     private final UsuarioSecurityService usuarios;
 
     public AccesoExpedientes(UsuarioSecurityService usuarios) { this.usuarios = usuarios; }
 
     public static String[] rolesLectura() {
-        return Stream.concat(Stream.of("Admin"), Stream.concat(EDITORES.stream(), LECTORES_GLOBALES.stream()))
+        return Stream.concat(Stream.of("Admin"), Stream.concat(LECTORES_SUCURSAL.stream(), LECTORES_GLOBALES.stream()))
                 .toArray(String[]::new);
     }
 
@@ -35,9 +36,23 @@ public class AccesoExpedientes {
         return alcance;
     }
 
+    public Alcance escrituraAdministrativa() {
+        var alcance = escritura();
+        alcance.exigirAdmin();
+        return alcance;
+    }
+
+    public Alcance escrituraCatalogo() {
+        var alcance = escritura();
+        if (!alcance.admin() && !EDITORES.contains(usuarios.porId(alcance.usuarioId()).rol())) {
+            throw denegado();
+        }
+        return alcance;
+    }
+
     public Alcance creacionGrupo() {
         var alcance = escritura();
-        if (!alcance.admin() && !"Asistente".equals(usuarios.porId(alcance.usuarioId()).rol())) throw denegado();
+        if (!alcance.admin() && !EDITORES.contains(usuarios.porId(alcance.usuarioId()).rol())) throw denegado();
         return alcance;
     }
 
@@ -45,11 +60,13 @@ public class AccesoExpedientes {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) throw denegado();
-        var usuario = usuarios.porId(Integer.valueOf(authentication.getName()));
+        var vista = AutorizacionEfectiva.vistaPrevia();
+        if (escritura && vista != null) throw denegado();
+        var usuario = AutorizacionEfectiva.resolver(usuarios.porId(Integer.valueOf(authentication.getName())), vista);
         boolean admin = "Admin".equals(usuario.rol());
         boolean editor = EDITORES.contains(usuario.rol());
         boolean global = admin || LECTORES_GLOBALES.contains(usuario.rol());
-        if ((!global && !editor) || (escritura && !admin && !editor)
+        if ((!global && !LECTORES_SUCURSAL.contains(usuario.rol())) || (escritura && !admin && !editor)
                 || (!global && usuario.sucursalId() == null)) throw denegado();
         return new Alcance(usuario.id(), usuario.sucursalId(), global, admin);
     }

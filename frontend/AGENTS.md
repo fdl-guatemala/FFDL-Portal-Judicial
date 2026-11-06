@@ -16,8 +16,40 @@ Marcos comprobados para iniciar cada revisión (consultar nuevamente al modifica
 | Ruta | Marco oficial |
 | --- | --- |
 | `/actuaciones` | `24:212` · «08 · Registro de actuaciones» |
+| `/actuaciones/nuevo` | `26:242` · «16 · Registrar actuación» |
+| `/actuaciones/:id/editar` | Adaptación de `26:242`; conserva asociaciones y utiliza `ActuacionEditor` |
 
 Las demás pantallas deben utilizar sus respectivos marcos, identificados antes de implementarlas. No extender automáticamente una revisión a otros módulos.
+
+## Coherencia visual e interactividad
+
+«Resumen de expedientes» es la referencia técnica para futuras tablas y
+listados: revisar `src/app/features/casos/case-summary.*` y
+`src/app/features/casos/components/expedientes-table.ts` antes de implementar
+hover, filas clicables, botones, tablas y encabezados, filtros, espaciado,
+colores, foco y adaptación responsive. Reutilizar primero los componentes
+y estilos Angular compartidos; evitar variantes visuales innecesarias.
+Conservar el mismo hover, transición y respeto de movimiento reducido,
+las filas alternadas, la navegación accesible y las acciones independientes.
+Figma sigue gobernando el diseño propio de cada pantalla; esta referencia
+técnica asegura su coherencia con la aplicación existente. No modificar
+otras pantallas únicamente para aplicar un ajuste local.
+
+## Permisos efectivos
+
+Aplicar la matriz vigente de `../AGENTS.md`: Asistente y Asesor legal
+crean, consultan y modifican en su sucursal; Gerente de sucursal solo
+consulta en su sucursal; Gerencia general, Auditoria y Jefe de operaciones
+solo consultan globalmente. Conservar las operaciones exclusivas de Admin.
+La creación de grupos para los dos editores utiliza un caso de su sucursal;
+no habilitar creación independiente ni traslados. No habilitar eliminación
+física de casos, demandados, actuaciones, documentos o grupos.
+
+Los guards deben esperar `/api/auth/me` y usar el rol efectivo. La vista
+previa siempre es de solo lectura y permite `/demandados/:id` autorizado,
+incluidos acceso directo y recarga. Mantener revisión de contexto,
+cancelación de respuestas antiguas y sincronización entre pestañas.
+La seguridad efectiva también debe verificarse por HTTP y en servicios.
 
 You are an expert in TypeScript, Angular, and scalable web application development. You write functional, maintainable, performant, and accessible code following Angular and TypeScript best practices.
 

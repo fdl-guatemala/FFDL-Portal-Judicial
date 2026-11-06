@@ -64,7 +64,7 @@ export class Registro {
   readonly discardDialog = viewChild.required<ConfirmDialog>('discardDialog');
   readonly allowed = computed(() => this.session.editor());
   readonly groupAllowed = computed(
-    () => this.allowed() && ['Admin', 'Asistente'].includes(this.session.profile().rol),
+    () => this.allowed() && ['Admin', 'Asistente', 'Asesor legal'].includes(this.session.profile().rol),
   );
   readonly caso = caseForm();
   readonly grupo = new FormGroup({

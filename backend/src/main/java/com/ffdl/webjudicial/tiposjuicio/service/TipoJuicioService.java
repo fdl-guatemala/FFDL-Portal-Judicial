@@ -1,5 +1,8 @@
 package com.ffdl.webjudicial.tiposjuicio.service;
 
+import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
+import com.ffdl.webjudicial.auditoria.dto.AuditoriaDto;
+import com.ffdl.webjudicial.auditoria.service.AuditoriaService;
 import com.ffdl.webjudicial.tiposjuicio.dto.TipoJuicioDto;
 import com.ffdl.webjudicial.tiposjuicio.entity.TipoJuicio;
 import com.ffdl.webjudicial.tiposjuicio.repository.TipoJuicioRepository;
@@ -14,8 +17,15 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional(readOnly = true)
 public class TipoJuicioService {
     private final TipoJuicioRepository repository;
+    private final AccesoExpedientes acceso;
+    private final AuditoriaService auditoria;
 
-    public TipoJuicioService(TipoJuicioRepository repository) { this.repository = repository; }
+    public TipoJuicioService(TipoJuicioRepository repository, AccesoExpedientes acceso,
+                             AuditoriaService auditoria) {
+        this.repository = repository;
+        this.acceso = acceso;
+        this.auditoria = auditoria;
+    }
 
     public List<TipoJuicioDto> listar() {
         return repository.findAll(Sort.by("id")).stream().map(this::toDto).toList();
@@ -25,12 +35,17 @@ public class TipoJuicioService {
 
     @Transactional
     public TipoJuicioDto crear(TipoJuicioDto dto) {
+        var alcance = acceso.escrituraCatalogo();
         validarNombre(dto.nombre(), null);
-        return toDto(repository.save(new TipoJuicio(dto.nombre())));
+        var creado = repository.save(new TipoJuicio(dto.nombre()));
+        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CREAR", "tipos_juicio",
+                creado.getId(), null, java.util.Map.of("nombre", creado.getNombre()), null));
+        return toDto(creado);
     }
 
     @Transactional
     public TipoJuicioDto actualizar(Integer id, TipoJuicioDto dto) {
+        acceso.escrituraAdministrativa();
         TipoJuicio tipo = buscar(id);
         validarNombre(dto.nombre(), id);
         tipo.setNombre(dto.nombre());
@@ -38,7 +53,10 @@ public class TipoJuicioService {
     }
 
     @Transactional
-    public void eliminar(Integer id) { repository.delete(buscar(id)); }
+    public void eliminar(Integer id) {
+        acceso.escrituraAdministrativa();
+        repository.delete(buscar(id));
+    }
 
     private TipoJuicio buscar(Integer id) {
         return repository.findById(id).orElseThrow(() ->

@@ -7,6 +7,10 @@
     <app-sidebar />
   }
   <main id="contenido" tabindex="-1" [class.login-main]="!session.authenticated()">
-    <router-outlet />
+    @if (!session.contextChanging()) {
+      <router-outlet />
+    } @else {
+      <p role="status">Actualizando vista de permisos…</p>
+    }
   </main>
 </div>

@@ -1,66 +1,171 @@
 @if (available()) {
   <section class="actuation-editor" aria-labelledby="actuation-editor-title">
-    <h2 id="actuation-editor-title" tabindex="-1">
-      {{ context().actuacionId ? 'Editar actuación' : 'Registrar actuación' }}
-    </h2>
-    <p>Expediente {{ context().caso.correlativo }} · ID {{ context().caso.id }}</p>
-    @if (original(); as a) {
-      <p>
-        Alcance:
+    <div class="editor-card">
+      <h2 id="actuation-editor-title" tabindex="-1">
         {{
-          a.demandadoId === null
-            ? 'General del expediente'
-            : 'Individual · demandado ID ' + a.demandadoId
+          page()
+            ? 'Información de la gestión'
+            : context().actuacionId
+              ? 'Editar actuación'
+              : 'Registrar actuación'
         }}
-        · Versión {{ a.version }}
-      </p>
-      @if (a.demandadoId === null && context().person) {
-        <p class="scope-warning" role="note">
-          Esta actuación es general. El cambio afectará al historial general y a todas las fichas
-          donde aparezca.
-        </p>
+      </h2>
+      @if (!page()) {
+        <p>Expediente {{ context().caso.correlativo }} · ID {{ context().caso.id }}</p>
       }
-    } @else if (context().person; as p) {
-      <p>Actuación individual para {{ p.nombre }} · ID {{ p.id }}. La asociación se conserva.</p>
-    }
-    @if (loading() || checking()) {
-      <app-loading />
-    }
-    @if (error()) {
-      <app-message [text]="error()" [error]="true" />
-    }
-    <form [formGroup]="form" (ngSubmit)="requestSave()" novalidate>
-      <fieldset [disabled]="blocked()">
-        <legend>Datos de la actuación</legend>
-        @if (!context().actuacionId && !context().person) {
-          <label for="actuation-scope">Alcance</label>
-          <select id="actuation-scope" formControlName="demandadoId">
-            <option [ngValue]="null">General del expediente</option>
-            @for (p of context().people ?? []; track p.id) {
-              @if (p.casoId === context().caso.id) {
-                <option [ngValue]="p.id">Individual · {{ p.nombre }} · ID {{ p.id }}</option>
-              }
-            }
-          </select>
-          @if (context().people === null) {
-            <p>No se pudieron obtener los demandados. Solo está disponible el alcance general.</p>
-          }
+      @if (original(); as a) {
+        <p>
+          Alcance:
+          {{
+            a.demandadoId === null
+              ? 'General del expediente'
+              : 'Individual · demandado ID ' + a.demandadoId
+          }}
+          · Versión {{ a.version }}
+        </p>
+        @if (a.demandadoId === null && context().person) {
+          <p class="scope-warning" role="note">
+            Esta actuación es general. El cambio afectará al historial general y a todas las fichas
+            donde aparezca.
+          </p>
         }
-        <app-form-field idPrefix="actuation-" [field]="dateField" [control]="form.controls.fecha" />
-        <app-form-field
-          idPrefix="actuation-"
-          [field]="descriptionField"
-          [control]="form.controls.descripcion"
-        />
-        <button type="submit">{{ submitting() ? 'Guardando…' : 'Guardar actuación' }}</button>
-      </fieldset>
-    </form>
+      } @else if (context().person; as p) {
+        <p>Actuación individual para {{ p.nombre }} · ID {{ p.id }}. La asociación se conserva.</p>
+      }
+      @if (loading() || checking()) {
+        <app-loading />
+      }
+      @if (error()) {
+        <app-message [text]="error()" [error]="true" />
+      }
+      <form [formGroup]="form" (ngSubmit)="requestSave()" novalidate>
+        <fieldset [disabled]="blocked()">
+          <legend>Datos de la actuación</legend>
+          @if (page()) {
+            <div class="context-date">
+              <ng-content select="[expediente]" />
+              <app-form-field
+                idPrefix="actuation-"
+                [field]="pageDateField"
+                [control]="form.controls.fecha"
+              />
+            </div>
+          }
+          @if (!context().actuacionId && !context().person) {
+            @if (page()) {
+              <fieldset class="scope-options">
+                <legend>Alcance de la actuación</legend>
+                <label [class.chosen]="!individualMode()">
+                  <input
+                    type="radio"
+                    name="actuation-mode"
+                    [checked]="!individualMode()"
+                    (change)="setIndividual(false)"
+                  />
+                  General · Todo el expediente
+                </label>
+                <label [class.chosen]="individualMode()">
+                  <input
+                    type="radio"
+                    name="actuation-mode"
+                    [checked]="individualMode()"
+                    (change)="setIndividual(true)"
+                  />
+                  Individual · Un demandado
+                </label>
+              </fieldset>
+              @if (individualMode()) {
+                <label for="actuation-scope">Demandado *</label>
+                <select id="actuation-scope" formControlName="demandadoId" aria-required="true">
+                  <option [ngValue]="null">Seleccione un demandado</option>
+                  @for (p of context().people ?? []; track p.id) {
+                    @if (p.casoId === context().caso.id) {
+                      <option [ngValue]="p.id">{{ p.nombre }} · ID {{ p.id }}</option>
+                    }
+                  }
+                </select>
+                @if (!context().people?.length) {
+                  <p role="status">No hay demandados disponibles para el alcance individual.</p>
+                }
+              } @else {
+                <p class="scope-note">
+                  La actuación se incluirá en el historial general y en las fichas de los demandados
+                  del expediente.
+                </p>
+              }
+            } @else {
+              <label for="actuation-scope">Alcance</label>
+              <select id="actuation-scope" formControlName="demandadoId">
+                <option [ngValue]="null">General del expediente</option>
+                @for (p of context().people ?? []; track p.id) {
+                  @if (p.casoId === context().caso.id) {
+                    <option [ngValue]="p.id">Individual · {{ p.nombre }} · ID {{ p.id }}</option>
+                  }
+                }
+              </select>
+            }
+            @if (context().people === null) {
+              <p>No se pudieron obtener los demandados. Solo está disponible el alcance general.</p>
+            }
+          }
+          @if (!page()) {
+            <app-form-field
+              idPrefix="actuation-"
+              [field]="dateField"
+              [control]="form.controls.fecha"
+            />
+          }
+          <app-form-field
+            idPrefix="actuation-"
+            [field]="page() ? pageDescriptionField : descriptionField"
+            [control]="form.controls.descripcion"
+          />
+          @if (!page()) {
+            <button class="action-button primary" type="submit">
+              {{ submitting() ? 'Guardando…' : 'Guardar actuación' }}
+            </button>
+          }
+        </fieldset>
+      </form>
+      @if (page()) {
+        <p class="author-note">
+          {{
+            original()
+              ? 'Se conserva el autor y las asociaciones originales.'
+              : 'El autor se obtiene de la sesión autenticada; la sucursal corresponde al expediente.'
+          }}
+        </p>
+        <section class="documents-pending" aria-labelledby="actuation-documents-title">
+          <h3 id="actuation-documents-title">Documentos de esta actuación</h3>
+          <p>La asociación de documentos está pendiente. Este formulario no adjunta archivos.</p>
+        </section>
+      }
+    </div>
     <div class="editor-actions">
-      <button type="button" (click)="cancel()" [disabled]="submitting()">Cancelar</button>
+      <button class="action-button" type="button" (click)="cancel()" [disabled]="submitting()">
+        Cancelar
+      </button>
+      @if (page()) {
+        <button
+          class="action-button primary save-page"
+          type="button"
+          (click)="requestSave()"
+          [disabled]="blocked()"
+        >
+          {{ submitting() ? 'Guardando…' : 'Guardar actuación' }}
+        </button>
+      }
       @if (conflict() || uncertain()) {
-        <button type="button" (click)="review.emit()">Revisar historial</button>
+        <button class="action-button" type="button" (click)="review.emit()">
+          Revisar historial
+        </button>
         @if (original()) {
-          <button type="button" (click)="consultCurrent()" [disabled]="checking()">
+          <button
+            class="action-button"
+            type="button"
+            (click)="consultCurrent()"
+            [disabled]="checking()"
+          >
             Consultar datos actuales
           </button>
         }
@@ -72,7 +177,7 @@
         <p>Versión {{ a.version }} · Fecha {{ a.fecha }}</p>
         <p class="description">{{ a.descripcion }}</p>
         <p>El borrador anterior se conserva hasta que decida descartarlo.</p>
-        <button type="button" (click)="useCurrent()">
+        <button class="action-button warning" type="button" (click)="useCurrent()">
           Descartar borrador y cargar estos datos
         </button>
       </section>
@@ -80,6 +185,8 @@
   </section>
 }
 <app-confirm-dialog
+  [styled]="true"
+  [warning]="dialogTitle().toLocaleLowerCase().includes('descartar')"
   #confirm
   titleId="actuation-confirm-title"
   [title]="dialogTitle()"

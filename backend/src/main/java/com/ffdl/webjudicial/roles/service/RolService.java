@@ -1,5 +1,7 @@
 package com.ffdl.webjudicial.roles.service;
 
+import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
+
 import com.ffdl.webjudicial.roles.dto.RolDto;
 import com.ffdl.webjudicial.roles.entity.Rol;
 import com.ffdl.webjudicial.roles.repository.RolRepository;
@@ -14,8 +16,12 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional(readOnly = true)
 public class RolService {
     private final RolRepository repository;
+    private final AccesoExpedientes acceso;
 
-    public RolService(RolRepository repository) { this.repository = repository; }
+    public RolService(RolRepository repository, AccesoExpedientes acceso) {
+        this.repository = repository;
+        this.acceso = acceso;
+    }
 
     public List<RolDto> listar() {
         return repository.findAll(Sort.by("id")).stream().map(this::toDto).toList();
@@ -25,12 +31,14 @@ public class RolService {
 
     @Transactional
     public RolDto crear(RolDto dto) {
+        acceso.escrituraAdministrativa();
         validarNombre(dto.nombre(), null);
         return toDto(repository.save(new Rol(dto.nombre())));
     }
 
     @Transactional
     public RolDto actualizar(Integer id, RolDto dto) {
+        acceso.escrituraAdministrativa();
         // Comparte el bloqueo de UsuarioService; renombrar Admin eliminaria su alcance.
         var admin = repository.bloquearAdmin();
         if (admin.isPresent() && admin.get().getId().equals(id) && !"Admin".equals(dto.nombre())) {
@@ -43,7 +51,10 @@ public class RolService {
     }
 
     @Transactional
-    public void eliminar(Integer id) { repository.delete(buscar(id)); }
+    public void eliminar(Integer id) {
+        acceso.escrituraAdministrativa();
+        repository.delete(buscar(id));
+    }
 
     private Rol buscar(Integer id) {
         return repository.findById(id).orElseThrow(() ->

@@ -1,0 +1,20 @@
+@use '../action-buttons' as buttons;
+:host(.styled) {
+  @include buttons.actions($warning: true);
+  dialog {
+    padding: 24px;
+    border: 1px solid #dfe6ef;
+    border-radius: 11px;
+    color: #00234b;
+    background: #fff;
+  }
+  dialog::backdrop {
+    background: rgb(0 35 75 / 40%);
+  }
+  .actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 24px 0 0;
+  }
+}

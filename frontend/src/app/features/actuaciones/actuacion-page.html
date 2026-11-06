@@ -1,0 +1,169 @@
+<app-page-header
+  [figma]="true"
+  [breadcrumb]="editing ? 'Actuaciones / Editar' : 'Actuaciones / Nueva'"
+  [title]="editing ? 'Editar una actuación' : 'Registrar una actuación'"
+  [description]="
+    editing
+      ? 'Modifique la fecha y la descripción, conservando el expediente y el alcance originales.'
+      : 'Registre una actuación general o individual del expediente.'
+  "
+/>
+<div class="page-layout">
+  <div class="page-main">
+    @if (!scope().allowed) {
+      <app-message text="No tiene permiso de escritura en este contexto." [error]="true" />
+    } @else if (state().loading) {
+      <section class="feedback" aria-label="Cargando formulario"><app-loading /></section>
+    } @else if (state().error) {
+      <section class="feedback">
+        <app-message [text]="state().error" [error]="true" />
+        <button class="action-button" type="button" (click)="retry.next()">
+          Reintentar consulta
+        </button>
+      </section>
+    } @else if (saved(); as receipt) {
+      <section class="feedback saved" aria-labelledby="saved-title">
+        <h2 id="saved-title">Actuación guardada</h2>
+        <p role="status">El servidor confirmó el guardado de la actuación {{ receipt.id }}.</p>
+        @if (current()?.loading) {
+          <app-loading />
+        }
+        @if (current()?.error) {
+          <app-message [text]="current()!.error" [error]="true" />
+          <p>
+            El guardado está confirmado. Solo falta consultar los datos actuales; no vuelva a
+            enviarlo.
+          </p>
+          <button class="action-button" type="button" (click)="readSaved()">
+            Consultar datos actuales
+          </button>
+        }
+        @if (current()?.data; as a) {
+          <h3>Datos actuales consultados</h3>
+          <p>
+            Fecha: {{ a.fecha }} ·
+            {{ a.demandadoId === null ? 'General' : 'Individual · demandado ID ' + a.demandadoId }}
+          </p>
+          <p class="description">{{ a.descripcion }}</p>
+          <a
+            class="action-button"
+            [routerLink]="['/actuaciones', a.id]"
+            queryParamsHandling="preserve"
+            >Ver detalle de la actuación</a
+          >
+        }
+      </section>
+    } @else {
+      @if (context(); as c) {
+        <app-actuacion-editor
+          [context]="c"
+          [page]="true"
+          (saved)="onSaved($event)"
+          (closed)="close()"
+          (review)="reviewHistory()"
+        >
+          <div expediente>
+            @if (editing) {
+              <span class="field-label">Expediente judicial</span>
+              <p class="case-reference">
+                Sucursal {{ c.caso.sucursalId }} · {{ c.caso.correlativo }}
+                {{ c.caso.noExpediente ? '· ' + c.caso.noExpediente : '' }}
+              </p>
+            } @else {
+              <ng-container [ngTemplateOutlet]="selector" />
+            }
+          </div>
+        </app-actuacion-editor>
+      } @else if (!editing) {
+        <section class="selection-card" aria-labelledby="selection-title">
+          <h2 id="selection-title">Información de la gestión</h2>
+          @if (state().data?.casos?.length) {
+            <ng-container [ngTemplateOutlet]="selector" />
+          } @else {
+            <p role="status">No hay expedientes disponibles dentro de su alcance autorizado.</p>
+          }
+          @if (selected()?.loading) {
+            <app-loading />
+          }
+          @if (selected()?.error) {
+            <app-message [text]="selected()!.error" [error]="true" />
+            <button class="action-button" type="button" (click)="retryCase()">
+              Reintentar expediente
+            </button>
+          }
+          <p>Seleccione un expediente para cargar sus demandados y completar la actuación.</p>
+        </section>
+      }
+      @if (recent(); as result) {
+        <section class="feedback" aria-labelledby="history-review-title">
+          <h2 id="history-review-title">Historial actual del expediente</h2>
+          <p>
+            Su borrador se conserva. Una coincidencia no confirma una operación de resultado
+            incierto.
+          </p>
+          @if (result.loading) {
+            <app-loading />
+          }
+          @if (result.error) {
+            <app-message [text]="result.error" [error]="true" /><button
+              class="action-button"
+              type="button"
+              (click)="reviewHistory()"
+            >
+              Reintentar historial
+            </button>
+          }
+          @if (result.data; as rows) {
+            @for (a of rows; track a.id) {
+              <article>
+                <h3>Actuación {{ a.id }} · {{ a.fecha }}</h3>
+                <p>{{ a.demandadoId === null ? 'General' : 'Individual · ID ' + a.demandadoId }}</p>
+                <p class="description">{{ a.descripcion }}</p>
+              </article>
+            } @empty {
+              <p role="status">No hay actuaciones registradas en el expediente.</p>
+            }
+          }
+        </section>
+      }
+    }
+    <a class="action-button back-link" routerLink="/actuaciones" queryParamsHandling="preserve"
+      >Volver a actuaciones</a
+    >
+  </div>
+  <aside class="help-card" aria-labelledby="help-title">
+    <h2 id="help-title">Ayuda</h2>
+    <p>
+      <strong>General</strong> se aplica al expediente completo y aparece en las fichas de sus
+      demandados.
+    </p>
+    <hr />
+    <p><strong>Individual</strong> corresponde a un único demandado del expediente seleccionado.</p>
+    @if (editing) {
+      <hr />
+      <p>
+        La edición conserva expediente, demandado y autor. Solo se modifican fecha y descripción.
+      </p>
+    }
+  </aside>
+</div>
+<ng-template #selector>
+  <label for="actuation-case" class="field-label">Expediente judicial *</label>
+  <select
+    id="actuation-case"
+    [value]="selected()?.id ?? ''"
+    (change)="chooseCase($event)"
+    [disabled]="
+      selecting() || selected()?.loading || editor()?.submitting() || editor()?.checking()
+    "
+    aria-required="true"
+  >
+    <option value="" disabled>Seleccione un expediente</option>
+    @for (c of state().data?.casos ?? []; track c.id) {
+      <option [value]="c.id">
+        Caso {{ c.correlativo }} · Sucursal {{ c.sucursalId }}
+        {{ c.noExpediente ? '· ' + c.noExpediente : '' }}
+      </option>
+    }
+  </select>
+</ng-template>

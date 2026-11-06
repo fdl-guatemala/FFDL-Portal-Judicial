@@ -1,6 +1,7 @@
 import { Entity, Profile } from '../models/prototype';
 
-const operational = ['Asistente', 'Asesor legal', 'Gerente de sucursal', 'Jefe de operaciones'];
+const editors = ['Asistente', 'Asesor legal'];
+const branchReaders = [...editors, 'Gerente de sucursal'];
 export const catalogues = [
   'roles',
   'sucursales',
@@ -12,11 +13,11 @@ export const catalogues = [
 const records = ['casos', 'demandados', 'grupos', 'actuaciones', 'documentos'];
 
 export function globalScope(user: Profile): boolean {
-  return ['Admin', 'Gerencia general', 'Auditoria'].includes(user.rol);
+  return ['Admin', 'Gerencia general', 'Auditoria', 'Jefe de operaciones'].includes(user.rol);
 }
 
 export function readRecords(user: Profile): boolean {
-  return globalScope(user) || (operational.includes(user.rol) && user.sucursalId !== null);
+  return globalScope(user) || (branchReaders.includes(user.rol) && user.sucursalId !== null);
 }
 
 export function writeEntity(
@@ -26,9 +27,14 @@ export function writeEntity(
 ): boolean {
   if (entity === 'auditoria') return false;
   if (user.rol === 'Admin') return true;
+  if (
+    ['oficiales', 'tipos-juicio', 'tipos-garantia'].includes(entity) &&
+    editors.includes(user.rol)
+  )
+    return true;
   return (
     records.includes(entity) &&
-    operational.includes(user.rol) &&
+    editors.includes(user.rol) &&
     user.sucursalId !== null &&
     !(entity === 'grupos' && creating)
   );

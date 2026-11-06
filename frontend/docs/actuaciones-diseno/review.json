@@ -1,0 +1,1441 @@
+{
+  "simulatedTransport": true,
+  "reports": [
+    {
+      "name": "listado-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "listado-768",
+      "geometry": {
+        "width": 768,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "listado-390",
+      "geometry": {
+        "width": 390,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 145,
+          "height": 47
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "filtros-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "span[aria-hidden=\"true\"]"
+                ],
+                "summary": "Fix any of the following:\n  Element content contains only non-text characters",
+                "checks": [
+                  {
+                    "message": "Element content contains only non-text characters",
+                    "data": {
+                      "messageKey": "nonBmp"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "span[aria-hidden=\"true\"]"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "detalle-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "span[aria-hidden=\"true\"]"
+                ],
+                "summary": "Fix any of the following:\n  Element content contains only non-text characters",
+                "checks": [
+                  {
+                    "message": "Element content contains only non-text characters",
+                    "data": {
+                      "messageKey": "nonBmp"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "span[aria-hidden=\"true\"]"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "detalle-768",
+      "geometry": {
+        "width": 768,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "span[aria-hidden=\"true\"]"
+                ],
+                "summary": "Fix any of the following:\n  Element content contains only non-text characters",
+                "checks": [
+                  {
+                    "message": "Element content contains only non-text characters",
+                    "data": {
+                      "messageKey": "nonBmp"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "span[aria-hidden=\"true\"]"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "detalle-390",
+      "geometry": {
+        "width": 390,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 145,
+          "height": 47
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "span[aria-hidden=\"true\"]"
+                ],
+                "summary": "Fix any of the following:\n  Element content contains only non-text characters",
+                "checks": [
+                  {
+                    "message": "Element content contains only non-text characters",
+                    "data": {
+                      "messageKey": "nonBmp"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "span[aria-hidden=\"true\"]"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "crear-general-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "#field-actuation-descripcion"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it's partially obscured by another element",
+                "checks": [
+                  {
+                    "message": "Element's background color could not be determined because it's partially obscured by another element",
+                    "data": {
+                      "contrastRatio": 0,
+                      "fontSize": "9.8pt (13px)",
+                      "fontWeight": "normal",
+                      "messageKey": "elmPartiallyObscured",
+                      "expectedContrastRatio": "4.5:1"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "#field-actuation-descripcion"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "crear-general-768",
+      "geometry": {
+        "width": 768,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "#field-actuation-descripcion"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it's partially obscured by another element",
+                "checks": [
+                  {
+                    "message": "Element's background color could not be determined because it's partially obscured by another element",
+                    "data": {
+                      "contrastRatio": 0,
+                      "fontSize": "9.8pt (13px)",
+                      "fontWeight": "normal",
+                      "messageKey": "elmPartiallyObscured",
+                      "expectedContrastRatio": "4.5:1"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "#field-actuation-descripcion"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "crear-general-390",
+      "geometry": {
+        "width": 390,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 145,
+          "height": 47
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "#field-actuation-descripcion"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it's partially obscured by another element",
+                "checks": [
+                  {
+                    "message": "Element's background color could not be determined because it's partially obscured by another element",
+                    "data": {
+                      "contrastRatio": 0,
+                      "fontSize": "9.8pt (13px)",
+                      "fontWeight": "normal",
+                      "messageKey": "elmPartiallyObscured",
+                      "expectedContrastRatio": "4.5:1"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "#field-actuation-descripcion"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "crear-individual-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "#field-actuation-descripcion"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it's partially obscured by another element",
+                "checks": [
+                  {
+                    "message": "Element's background color could not be determined because it's partially obscured by another element",
+                    "data": {
+                      "contrastRatio": 0,
+                      "fontSize": "9.8pt (13px)",
+                      "fontWeight": "normal",
+                      "messageKey": "elmPartiallyObscured",
+                      "expectedContrastRatio": "4.5:1"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "#field-actuation-descripcion"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "confirmacion-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "p[_ngcontent-ng-c1680822042=\"\"]"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it partially overlaps other elements",
+                "checks": [
+                  {
+                    "message": "Element's background color could not be determined because it partially overlaps other elements",
+                    "data": {
+                      "contrastRatio": 0,
+                      "fontSize": "12.0pt (16px)",
+                      "fontWeight": "normal",
+                      "messageKey": "elmPartiallyObscuring",
+                      "expectedContrastRatio": "4.5:1"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "p[_ngcontent-ng-c1680822042=\"\"]"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "guardada-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "editar-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "#field-actuation-descripcion"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it's partially obscured by another element",
+                "checks": [
+                  {
+                    "message": "Element's background color could not be determined because it's partially obscured by another element",
+                    "data": {
+                      "contrastRatio": 0,
+                      "fontSize": "9.8pt (13px)",
+                      "fontWeight": "normal",
+                      "messageKey": "elmPartiallyObscured",
+                      "expectedContrastRatio": "4.5:1"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "#field-actuation-descripcion"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "editar-768",
+      "geometry": {
+        "width": 768,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "#field-actuation-descripcion"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it's partially obscured by another element",
+                "checks": [
+                  {
+                    "message": "Element's background color could not be determined because it's partially obscured by another element",
+                    "data": {
+                      "contrastRatio": 0,
+                      "fontSize": "9.8pt (13px)",
+                      "fontWeight": "normal",
+                      "messageKey": "elmPartiallyObscured",
+                      "expectedContrastRatio": "4.5:1"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "#field-actuation-descripcion"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "editar-390",
+      "geometry": {
+        "width": 390,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 145,
+          "height": 47
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              {
+                "target": [
+                  "#field-actuation-descripcion"
+                ],
+                "summary": "Fix any of the following:\n  Element's background color could not be determined because it's partially obscured by another element",
+                "checks": [
+                  {
+                    "message": "Element's background color could not be determined because it's partially obscured by another element",
+                    "data": {
+                      "contrastRatio": 0,
+                      "fontSize": "9.8pt (13px)",
+                      "fontWeight": "normal",
+                      "messageKey": "elmPartiallyObscured",
+                      "expectedContrastRatio": "4.5:1"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "contrastChecks": [
+        {
+          "target": [
+            "#field-actuation-descripcion"
+          ],
+          "color": "rgb(0, 35, 75)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 15.648138276199537
+        }
+      ]
+    },
+    {
+      "name": "conflicto-390",
+      "geometry": {
+        "width": 390,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 145,
+          "height": 47
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "incierto-390",
+      "geometry": {
+        "width": 390,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 145,
+          "height": 47
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "listado-empty-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "listado-error-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "listado-loading-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "empty-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "error-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    },
+    {
+      "name": "loading-1440",
+      "geometry": {
+        "width": 1440,
+        "overflow": false,
+        "duplicateIds": [],
+        "logo": {
+          "loaded": true,
+          "width": 182,
+          "height": 58
+        }
+      },
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      },
+      "contrastChecks": []
+    }
+  ],
+  "requests": [
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos/80",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sucursales",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/estados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/tiposGarantia",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/tiposJuicio",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/oficiales",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "?casoId=80",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "?casoId=80",
+      "method": "GET"
+    },
+    {
+      "path": "/api/documentos",
+      "query": "?casoId=80",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones/30",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos/80",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones/30",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos/80",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos/80",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sucursales",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/estados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/tiposGarantia",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/tiposJuicio",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/oficiales",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "?casoId=80",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "?casoId=80",
+      "method": "GET"
+    },
+    {
+      "path": "/api/documentos",
+      "query": "?casoId=80",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sucursales/1",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos/80",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "?casoId=80",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "POST"
+    },
+    {
+      "path": "/api/actuaciones/30",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos/80",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados/90",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones/30",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos/80",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados/90",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones/30",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos/80",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados/90",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones/30",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos/80",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados/90",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones/30",
+      "query": "",
+      "method": "PUT"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos/80",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "?casoId=80",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "POST"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/actuaciones",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/demandados",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/casos",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sucursales/1",
+      "query": "",
+      "method": "GET"
+    }
+  ],
+  "writes": [
+    {
+      "path": "/api/actuaciones",
+      "method": "POST",
+      "data": {
+        "casoId": 80,
+        "demandadoId": 90,
+        "fecha": "2026-11-05",
+        "descripcion": "Gestión de prueba visual en el expediente"
+      },
+      "mode": "ok"
+    },
+    {
+      "path": "/api/actuaciones/30",
+      "method": "PUT",
+      "data": {
+        "casoId": 80,
+        "demandadoId": 90,
+        "fecha": "2026-11-05",
+        "descripcion": "Edición de prueba visual",
+        "version": 0
+      },
+      "mode": "conflict"
+    },
+    {
+      "path": "/api/actuaciones",
+      "method": "POST",
+      "data": {
+        "casoId": 80,
+        "demandadoId": null,
+        "fecha": "2026-11-05",
+        "descripcion": "Gestión de prueba visual en el expediente"
+      },
+      "mode": "offline"
+    }
+  ],
+  "runtimeErrors": []
+}

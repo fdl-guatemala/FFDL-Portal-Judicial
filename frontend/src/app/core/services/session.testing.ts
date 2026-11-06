@@ -7,11 +7,15 @@ import { of } from 'rxjs';
 
 @Service()
 export class TestSession {
+  readonly contextChanging = signal(false);
+  readonly preview = signal(null);
+  readonly readOnly = signal(false);
   readonly connectionError = signal('');
   readonly logoutPending = signal(false);
   retryRecovery() {}
   retryLogout() {}
   readonly profile = signal(PROFILES[0]);
+  readonly user = computed(() => this.profile());
   readonly authenticated = signal(true);
   readonly admin = computed(() => this.authenticated() && this.profile().rol === 'Admin');
   readonly global = computed(() => this.authenticated() && globalScope(this.profile()));

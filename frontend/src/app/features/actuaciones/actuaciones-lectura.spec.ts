@@ -92,7 +92,8 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     expect(el.querySelector('a[href="/casos/registrados/80"]')?.textContent?.trim()).toBe('126');
     expect(el.textContent).toContain('Sucursal 1');
     expect(el.querySelector('a[href="/actuaciones/31"]')).toBeTruthy();
-    expect(el.querySelector('a[href="/actuaciones/nuevo"],a[href$="/editar"]')).toBeNull();
+    expect(el.querySelector('a[href="/actuaciones/nuevo"]')).toBeTruthy();
+    expect(el.querySelector('a[href="/actuaciones/31/editar"]')).toBeTruthy();
     http.expectNone((r) => /\/api\/(casos|demandados)\//.test(r.url));
   });
   it('presenta el historial según Figma sin modificar fechas ISO ni inventar autores', async () => {
@@ -104,11 +105,11 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     expect([...root.querySelectorAll('thead th')].map((th) => th.textContent?.trim())).toEqual([
       'Fecha',
       'Alcance',
-      'Caso',
+      'Expediente',
       'Demandado',
       'Descripción',
       'Registrado por',
-      'Acción',
+      'Acciones',
     ]);
     expect(root.querySelector('time')?.textContent?.trim()).toBe('05/11/2026');
     expect(root.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-05');
@@ -119,8 +120,47 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     expect(root.textContent).toContain('Todo el expediente');
     expect(root.querySelector('nav[aria-label="Paginación de actuaciones"]')).toBeTruthy();
     expect(root.querySelector('input[type="search"]')?.getAttribute('placeholder')).toBe(
-      'Caso, demandado o descripción…',
+      'Expediente, demandado o descripción…',
     );
+    http.expectNone(() => true);
+  });
+  it('despliega filtros sin consultar HTTP ni cambiar la URL', async () => {
+    const { harness } = await list('/actuaciones?casoId=80&orden=fecha-asc');
+    const root = harness.routeNativeElement!;
+    const panel = root.querySelector<HTMLElement>('#actuation-advanced-filters')!;
+    const toggle = root.querySelector<HTMLButtonElement>('.more-toggle')!;
+    expect(panel.hidden).toBe(true);
+    toggle.click();
+    harness.detectChanges();
+    expect(panel.hidden).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector<HTMLSelectElement>('.secondary-filters select')!.value).toBe('80');
+    toggle.click();
+    harness.detectChanges();
+    expect(panel.hidden).toBe(true);
+    expect(router.url).toBe('/actuaciones?casoId=80&orden=fecha-asc');
+    http.expectNone(() => true);
+  });
+  it('usa enlaces independientes para expediente, consulta y edición conservando el retorno', async () => {
+    const { harness } = await list('/actuaciones?q=memorial&size=25&page=1');
+    const row = harness.routeNativeElement!.querySelector('.actuation-row')!;
+    const links = [...row.querySelectorAll<HTMLAnchorElement>('a')];
+    expect(links.map((a) => a.pathname)).toEqual([
+      '/casos/registrados/80',
+      '/actuaciones/31',
+      '/actuaciones/31/editar',
+    ]);
+    expect(links[0].classList.contains('case-link')).toBe(true);
+    expect(links[1].search).toContain('q=memorial');
+    expect(links[2].search).toContain('size=25');
+    expect(row.querySelector('a a, a button, button a')).toBeNull();
+    for (const link of links) {
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      link.click();
+      expect(navigate).toHaveBeenCalledOnce();
+      expect(String(navigate.mock.calls[0][0])).toContain(link.pathname);
+      navigate.mockRestore();
+    }
     http.expectNone(() => true);
   });
   it('la búsqueda visual y limpiar filtros conservan el filtrado inmediato en URL', async () => {
@@ -324,7 +364,9 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     it('permite consulta al rol ' + rol + ' y respeta su alcance', async () => {
       const session = TestBed.inject(TestSession);
       session.profile.set({ ...session.profile(), rol, sucursalId: rol === 'Admin' ? null : 1 });
-      const global = ['Admin', 'Gerencia general', 'Auditoria'].includes(rol);
+      const global = ['Admin', 'Gerencia general', 'Auditoria', 'Jefe de operaciones'].includes(
+        rol,
+      );
       const harness = await RouterTestingHarness.create();
       const page = await harness.navigateByUrl('/actuaciones', ActuacionesList);
       const other = { ...actuacion(32, 91), casoId: 81 };
@@ -336,10 +378,10 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
       harness.detectChanges();
       expect(page.rows().length).toBe(global ? 2 : 1);
       expect(
-        harness.routeNativeElement?.querySelector(
+        !!harness.routeNativeElement?.querySelector(
           'a[href$="/editar"],a[href="/actuaciones/nuevo"]',
         ),
-      ).toBeNull();
+      ).toBe(['Admin', 'Asistente', 'Asesor legal'].includes(rol));
     });
   }
   it('operativo sin sucursal no realiza consultas', async () => {

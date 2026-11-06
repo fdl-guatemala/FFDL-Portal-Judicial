@@ -21,14 +21,9 @@ const modules = [
   'usuarios',
   'roles',
   'sucursales',
-  'oficiales',
-  'estados',
-  'tipos-juicio',
-  'tipos-garantia',
 ];
+const catalogues = ['estados', 'oficiales', 'tipos-juicio', 'tipos-garantia'];
 const pendingUrls = [
-  '/actuaciones/nuevo',
-  '/actuaciones/2147483647/editar',
   ...modules.flatMap((module) =>
     ['', '/nuevo', '/2147483647', '/2147483647/editar'].map((suffix) => '/' + module + suffix),
   ),
@@ -58,8 +53,11 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
     }),
   );
   afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
-    TestBed.resetTestingModule();
+    try {
+      TestBed.inject(HttpTestingController).verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
   for (const url of pendingUrls) {
@@ -78,6 +76,69 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
       TestBed.inject(HttpTestingController).expectNone(() => true);
     });
   }
+
+  for (const catalogue of catalogues) {
+    it(`consulta el listado real de ${catalogue} sin MockStore`, async () => {
+      const h = await RouterTestingHarness.create();
+      await h.navigateByUrl('/' + catalogue);
+      const http = TestBed.inject(HttpTestingController);
+      const request = http.expectOne('/api/' + (catalogue === 'tipos-juicio'
+        ? 'tiposJuicio'
+        : catalogue === 'tipos-garantia'
+          ? 'tiposGarantia'
+          : catalogue));
+      request.flush(catalogue === 'estados' ? [{ id: 1, nombre: 'Activo', esFinal: false }] : [{ id: 1, nombre: 'Registro' }]);
+      h.detectChanges();
+      expect(h.routeNativeElement?.querySelector('h1')).toBeTruthy();
+      expect(h.routeNativeElement?.querySelector('table')).toBeTruthy();
+      expect(h.routeNativeElement?.textContent).not.toContain('Funcionalidad en integración');
+    });
+
+    for (const suffix of ['/nuevo', '/1', '/1/editar']) {
+      it(`${suffix === '/nuevo' && catalogue !== 'estados' ? 'abre' : 'redirige'} ${catalogue}${suffix}`, async () => {
+        const h = await RouterTestingHarness.create();
+        await h.navigateByUrl('/' + catalogue + suffix);
+        if (suffix === '/nuevo' && catalogue !== 'estados') {
+          expect(TestBed.inject(Router).url).toBe('/' + catalogue + '/nuevo');
+          expect(h.routeNativeElement?.querySelector('form')).toBeTruthy();
+          return;
+        }
+        expect(TestBed.inject(Router).url).toBe('/' + catalogue);
+        const http = TestBed.inject(HttpTestingController);
+        http.expectOne('/api/' + (catalogue === 'tipos-juicio'
+          ? 'tiposJuicio'
+          : catalogue === 'tipos-garantia'
+            ? 'tiposGarantia'
+            : catalogue)).flush([]);
+        h.detectChanges();
+        expect(h.routeNativeElement?.querySelector('form')).toBeNull();
+      });
+    }
+  }
+
+  it('permite lectura de catálogos a los roles lectores y exige autenticación', async () => {
+    const h = await RouterTestingHarness.create();
+    const session = TestBed.inject(TestSession);
+    const http = TestBed.inject(HttpTestingController);
+    for (const rol of readers) {
+      session.profile.set({ ...session.profile(), rol, sucursalId: rol === 'Admin' ? null : 1 });
+      for (const catalogue of catalogues) {
+        await h.navigateByUrl('/' + catalogue);
+        expect(TestBed.inject(Router).url).toBe('/' + catalogue);
+        const endpoint =
+          catalogue === 'tipos-juicio'
+            ? 'tiposJuicio'
+            : catalogue === 'tipos-garantia'
+              ? 'tiposGarantia'
+              : catalogue;
+        http.expectOne('/api/' + endpoint).flush([]);
+      }
+    }
+    session.authenticated.set(false);
+    await h.navigateByUrl('/estados');
+    expect(TestBed.inject(Router).url).toContain('/login?');
+    http.expectNone('/api/estados');
+  }, 20000);
 
   const readers = [
     'Admin',
@@ -99,15 +160,8 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
           const module = url.split('/')[1];
           const writing = url.endsWith('/nuevo') || url.endsWith('/editar');
           const adminOnly = ['usuarios', 'auditoria'].includes(module);
-          const catalogue = [
-            'roles',
-            'sucursales',
-            'oficiales',
-            'estados',
-            'tipos-juicio',
-            'tipos-garantia',
-          ].includes(module);
-          const editor = !['Gerencia general', 'Auditoria'].includes(rol);
+          const catalogue = ['roles', 'sucursales', ...catalogues].includes(module);
+          const editor = ['Admin', 'Asistente', 'Asesor legal'].includes(rol);
           const allowed =
             rol === 'Admin' ||
             (!adminOnly &&
@@ -115,7 +169,12 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
                 (!catalogue && editor && !(module === 'grupos' && url.endsWith('/nuevo')))));
           await h.navigateByUrl(url);
           expect(TestBed.inject(Router).url, url).toBe(allowed ? url : '/acceso-denegado');
-          if (allowed) {
+          if (allowed && catalogues.includes(module)) {
+            const endpoint = module === 'tipos-juicio' ? 'tiposJuicio' : module === 'tipos-garantia' ? 'tiposGarantia' : module;
+            TestBed.inject(HttpTestingController).expectOne('/api/' + endpoint).flush([]);
+            h.detectChanges();
+            expect(h.routeNativeElement?.querySelector('table, input')).toBeTruthy();
+          } else if (allowed) {
             expect(h.routeNativeElement?.textContent).toContain('Funcionalidad en integración');
             expect(!!h.routeNativeElement?.querySelector('a[href="/casos/nuevo"]')).toBe(editor);
           }
@@ -148,8 +207,8 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
   });
   it('actualiza el título entre destinos pendientes sin mostrar datos ni IDs de URL', async () => {
     const h = await RouterTestingHarness.create();
-    await h.navigateByUrl('/actuaciones/1/editar');
-    expect(h.routeNativeElement?.querySelector('h1')?.textContent).toBe('Actuaciones');
+    await h.navigateByUrl('/grupos/1/editar');
+    expect(h.routeNativeElement?.querySelector('h1')?.textContent).toBe('Grupos');
     await h.navigateByUrl('/documentos/2');
     expect(h.routeNativeElement?.querySelector('h1')?.textContent).toBe('Documentos');
     expect(h.routeNativeElement?.querySelectorAll('a[href*="/2"]')).toHaveLength(0);
@@ -214,10 +273,6 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
       '/usuarios',
       '/roles',
       '/sucursales',
-      '/estados',
-      '/oficiales',
-      '/tipos-juicio',
-      '/tipos-garantia',
       '/auditoria',
     ];
     for (const target of targets) {
@@ -252,7 +307,7 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
   });
   it('conserva la consulta HTTP real al salir del aviso hacia expedientes', async () => {
     const h = await RouterTestingHarness.create();
-    await h.navigateByUrl('/actuaciones/1/editar');
+    await h.navigateByUrl('/grupos/1/editar');
     await h.navigateByUrl('/casos', CaseSummary);
     const http = TestBed.inject(HttpTestingController);
     http.expectOne('/api/casos').flush([registrationFixture.caso]);

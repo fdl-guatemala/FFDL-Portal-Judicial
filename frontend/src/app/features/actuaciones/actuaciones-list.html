@@ -1,15 +1,22 @@
 ﻿<app-page-header
   [figma]="true"
+  [actionsAside]="true"
   breadcrumb="Portal judicial / Actuaciones"
   title="Actuaciones judiciales"
   description="Historial por caso y por demandado, con trazabilidad del usuario responsable."
-/>
+>
+  @if (session.canWrite('actuaciones', true)) {
+    <a class="action-button primary" routerLink="/actuaciones/nuevo" [queryParams]="returnParams()"
+      >+ Registrar actuación</a
+    >
+  }
+</app-page-header>
 @if (state().loading) {
   <section class="feedback" aria-label="Cargando actuaciones"><app-loading /></section>
 } @else if (state().error) {
   <section class="feedback" aria-label="Error de consulta">
     <app-message [text]="state().error" [error]="true" />
-    <button type="button" (click)="retry.next()">Reintentar consulta</button>
+    <button class="action-button" type="button" (click)="retry.next()">Reintentar consulta</button>
   </section>
 } @else if (state().data; as data) {
   <section class="filter-card" aria-label="Filtros de actuaciones">
@@ -17,7 +24,7 @@
       <app-search-bar
         [figma]="true"
         label="Buscar actuación"
-        placeholder="Caso, demandado o descripción…"
+        placeholder="Expediente, demandado o descripción…"
         [query]="filters().q"
         (queryChange)="setFilter('q', $event)"
       />
@@ -40,14 +47,30 @@
           [value]="filters().hasta"
           (change)="setFilter('hasta', value($event))"
       /></label>
-      <button type="button" (click)="clearFilters()">Limpiar filtros</button>
+      <button
+        class="action-button more-toggle"
+        type="button"
+        [attr.aria-expanded]="moreFilters() || !!filterError()"
+        aria-controls="actuation-advanced-filters"
+        (click)="moreFilters.set(!moreFilters())"
+      >
+        Más filtros
+        @if (advancedFilterCount()) {
+          <span>({{ advancedFilterCount() }})</span>
+        }
+        <span aria-hidden="true">{{ moreFilters() || filterError() ? '−' : '+' }}</span>
+      </button>
     </div>
-    <div class="secondary-filters">
+    <div
+      id="actuation-advanced-filters"
+      class="secondary-filters"
+      [hidden]="!moreFilters() && !filterError()"
+    >
       <label
         >Expediente<select [value]="filters().casoId" (change)="setFilter('casoId', value($event))">
           <option value="">Todos los autorizados</option>
           @for (c of data.casos; track c.id) {
-            <option [value]="c.id">
+            <option [value]="c.id" [selected]="filters().casoId === '' + c.id">
               Sucursal {{ c.sucursalId }} · {{ c.correlativo
               }}{{ c.noExpediente ? ' · ' + c.noExpediente : '' }}
             </option>
@@ -61,7 +84,9 @@
         >
           <option value="">Todos</option>
           @for (d of people(); track d.id) {
-            <option [value]="d.id">{{ d.nombre }} · ID {{ d.id }}</option>
+            <option [value]="d.id" [selected]="filters().demandadoId === '' + d.id">
+              {{ d.nombre }} · ID {{ d.id }}
+            </option>
           }
         </select></label
       >
@@ -71,6 +96,9 @@
           <option value="fecha-asc">Más antiguas primero</option>
         </select></label
       >
+    </div>
+    <div class="filter-actions">
+      <button class="action-button" type="button" (click)="clearFilters()">Limpiar filtros</button>
     </div>
   </section>
   @if (filterError()) {
@@ -89,7 +117,8 @@
       >
         <table>
           <caption>
-            Actuaciones ordenadas por fecha y número de registro.
+            Actuaciones ordenadas por fecha y número de registro. Use el enlace del expediente para
+            abrirlo o las acciones para consultar y editar la actuación.
           </caption>
           <colgroup>
             <col class="date-column" />
@@ -104,16 +133,16 @@
             <tr>
               <th scope="col">Fecha</th>
               <th scope="col">Alcance</th>
-              <th scope="col">Caso</th>
+              <th scope="col">Expediente</th>
               <th scope="col">Demandado</th>
               <th scope="col">Descripción</th>
               <th scope="col">Registrado por</th>
-              <th scope="col">Acción</th>
+              <th scope="col">Acciones</th>
             </tr>
           </thead>
           <tbody>
             @for (row of rows(); track row.actuacion.id) {
-              <tr>
+              <tr class="actuation-row">
                 <td>
                   <time [attr.datetime]="row.actuacion.fecha">{{
                     displayDate(row.actuacion.fecha)
@@ -126,6 +155,7 @@
                 </td>
                 <td>
                   <a
+                    class="case-link"
                     [routerLink]="['/casos/registrados', row.caso.id]"
                     [attr.aria-label]="
                       'Expediente ' + row.caso.correlativo + ', sucursal ' + row.caso.sucursalId
@@ -152,13 +182,23 @@
                       : 'Usuario ID ' + row.actuacion.usuarioId
                   }}
                 </td>
-                <td>
+                <td class="row-actions">
                   <a
+                    class="action-button"
                     [routerLink]="['/actuaciones', row.actuacion.id]"
                     [queryParams]="returnParams()"
                     [attr.aria-label]="'Ver actuación ' + row.actuacion.id"
-                    >Detalle</a
+                    >Ver actuación</a
                   >
+                  @if (session.canWrite('actuaciones')) {
+                    <a
+                      class="action-button"
+                      [routerLink]="['/actuaciones', row.actuacion.id, 'editar']"
+                      [queryParams]="returnParams()"
+                      [attr.aria-label]="'Editar actuación ' + row.actuacion.id"
+                      >Editar</a
+                    >
+                  }
                 </td>
               </tr>
             } @empty {

@@ -13,6 +13,8 @@ import { sessionInterceptor } from '../http/session-interceptor';
 import { Session } from '../services/session';
 import { CasosConsultaApi } from '../services/casos-consulta-api';
 import { adminGuard, authGuard, permissionGuard } from './access';
+import { RegistroCatalogos } from '../services/registro-catalogos';
+import { catalogueFixture, registrationFixture } from '../../features/casos/registro/registro.testing';
 
 describe('Recarga de rutas con recuperación de sesión pendiente', () => {
   let http: HttpTestingController;
@@ -43,6 +45,7 @@ describe('Recarga de rutas con recuperación de sesión pendiente', () => {
           withInterceptors([apiErrorInterceptor, credentialsInterceptor, sessionInterceptor]),
         ),
         provideHttpClientTesting(),
+        { provide: RegistroCatalogos, useValue: { load: () => of(catalogueFixture) } },
         {
           provide: CasosConsultaApi,
           useValue: {
@@ -102,6 +105,42 @@ describe('Recarga de rutas con recuperación de sesión pendiente', () => {
       expect(session.profile()).toEqual(identity(rol));
       http.expectNone('/api/auth/me');
     });
+  }
+
+  for (const preview of [false, true]) {
+    for (const rol of ['Admin', 'Asistente', 'Asesor legal', 'Gerente de sucursal', 'Gerencia general', 'Auditoria', 'Jefe de operaciones']) {
+      it(`abre ficha por URL tras me retrasado: ${rol}, vista previa=${preview}`, async () => {
+        const global = ['Admin', 'Gerencia general', 'Auditoria', 'Jefe de operaciones'].includes(rol);
+        const harness = await RouterTestingHarness.create();
+        const url = '/demandados/90?casoId=80#general';
+        const navigation = harness.navigateByUrl(url);
+        await vi.waitFor(() => expect(session.recovering()).toBe(true));
+        http.expectNone('/api/demandados/90');
+        http.expectOne('/api/auth/me').flush({
+          ...response(),
+          usuario: preview ? identity() : { ...identity(rol), sucursalId: global ? null : 1 },
+          vistaPrevia: preview ? { disponible: true, activa: true, rolId: 2, rol, sucursalId: global ? null : 1, revision: 'r1' } : undefined,
+        });
+        if (!global) http.expectOne('/api/sucursales/1').flush(catalogueFixture.sucursalId[0]);
+        await navigation;
+        const person = http.expectOne('/api/demandados/90');
+        expect(person.request.headers.get('X-FFDL-Context')).toBe(preview ? 'r1' : null);
+        person.flush(registrationFixture.demandados[0]);
+        http.expectOne('/api/casos/80').flush(registrationFixture.caso);
+        http.expectOne('/api/actuaciones?casoId=80&demandadoId=90').flush([]);
+        http.expectOne('/api/documentos?casoId=80').flush([]);
+        harness.detectChanges();
+        expect(router.url).toBe(url);
+        expect(harness.routeNativeElement?.textContent).toContain('Persona real');
+        expect(session.canWrite('demandados')).toBe(!preview && ['Admin', 'Asistente', 'Asesor legal'].includes(rol));
+        if (preview) {
+          expect(session.user()?.rol).toBe('Admin');
+          expect(session.canVisit('/demandados/90/editar')).toBe(false);
+          expect(session.canVisit('/demandados/nuevo')).toBe(false);
+          expect(session.canVisit('/demandados')).toBe(false);
+        }
+      });
+    }
   }
 
   it('todos los guards esperan y comparten la recuperación incluso usados independientemente', () => {

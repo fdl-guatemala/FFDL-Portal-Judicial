@@ -27,6 +27,18 @@ condiciones de habilitación y validaciones. No necesitan un usuario autenticado
 ni se añade una excepción que permita eludir UsuarioService. Se conservan sus
 pruebas y su ejecución desactivada en los contextos de integración habituales.
 
+Actualización de permisos aprobada (2026-11-06): solo Admin, Asistente y
+Asesor legal son editores de expedientes; los dos últimos operan en su
+sucursal. Gerente de sucursal solo consulta su sucursal. Gerencia general,
+Auditoria y Jefe de operaciones solo consultan globalmente.
+
+Las escrituras de roles, sucursales, estados, oficiales y tipos de juicio y
+garantía exigen `escrituraAdministrativa()` también en sus servicios, al igual
+que el ingreso a operaciones de escritura de usuarios. Se consulta el rol
+actual persistido y se rechaza toda vista previa, incluido Admin y aun cuando
+el servicio participe en una transacción abierta previamente. La autorización
+HTTP y las restricciones especiales existentes se conservan.
+
 Esta protección corresponde a los servicios: no establece inmutabilidad frente
 a SQL externo o escrituras directas mediante repositorios/EntityManager.
 No cambia esquema, permisos de base de datos, eventos auditados ni reglas

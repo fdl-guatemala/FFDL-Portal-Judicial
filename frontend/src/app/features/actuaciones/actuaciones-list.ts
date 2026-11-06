@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Subject, combineLatest, of, startWith, switchMap } from 'rxjs';
@@ -28,12 +28,17 @@ const normalizar = (value: string) =>
 })
 export class ActuacionesList {
   private readonly api = inject(ActuacionesConsulta);
-  private readonly session = inject(Session);
+  readonly session = inject(Session);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   readonly retry = new Subject<void>();
+  readonly moreFilters = signal(false);
+  readonly advancedFilterCount = computed(() => {
+    const f = this.filters();
+    return Number(!!f.casoId) + Number(!!f.demandadoId) + Number(f.orden !== 'fecha-desc');
+  });
   private readonly scope = computed(() => ({
     user: this.session.profile(),
     allowed: this.session.reader(),

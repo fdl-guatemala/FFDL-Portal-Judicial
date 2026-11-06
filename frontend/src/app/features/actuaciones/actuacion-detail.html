@@ -1,14 +1,27 @@
 <app-page-header
+  [figma]="true"
+  [actionsAside]="true"
+  breadcrumb="Actuaciones / Detalle"
   title="Detalle de actuación"
   description="Información registrada en el expediente judicial."
 >
-  <a routerLink="/actuaciones" queryParamsHandling="preserve">Volver a actuaciones</a>
+  <a class="action-button" routerLink="/actuaciones" queryParamsHandling="preserve"
+    ><span aria-hidden="true">←</span> Volver a actuaciones</a
+  >
+  @if (state().data && session.canWrite('actuaciones')) {
+    <a
+      class="action-button primary"
+      [routerLink]="['/actuaciones', state().data!.actuacion.id, 'editar']"
+      queryParamsHandling="preserve"
+      >Editar actuación</a
+    >
+  }
 </app-page-header>
 @if (state().loading) {
   <app-loading />
 } @else if (state().error) {
   <app-message [text]="state().error" [error]="true" />
-  <button type="button" (click)="retry.next()">Reintentar consulta</button>
+  <button class="action-button" type="button" (click)="retry.next()">Reintentar consulta</button>
 } @else if (state().data; as row) {
   <article class="read-card detail" aria-labelledby="actuation-title">
     <div class="detail-heading">
@@ -62,7 +75,10 @@
     </dl>
     <h3>Descripción</h3>
     <p class="full-description">{{ row.actuacion.descripcion }}</p>
-    <a [routerLink]="['/casos/registrados', row.caso.id]" [queryParams]="{ tab: 'actuaciones' }"
+    <a
+      class="action-button"
+      [routerLink]="['/casos/registrados', row.caso.id]"
+      [queryParams]="{ tab: 'actuaciones' }"
       >Consultar historial del expediente</a
     >
   </article>

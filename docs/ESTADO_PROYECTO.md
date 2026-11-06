@@ -101,15 +101,16 @@ Evidencia: `SRC/config/SecurityConfig.java`, `SRC/auth/config/JwtConfig.java`, `
 | 1 Admin | Global; administra usuarios/catálogos; crea grupos independientes; traslada casos y reasigna demandados bajo condiciones; lee auditoría |
 | 2 Asistente | Lee/crea/edita expedientes de su sucursal; sin traslado ni reasignación de demandados |
 | 3 Asesor legal | Mismo alcance operativo por sucursal |
-| 4 Gerente de sucursal | Mismo alcance operativo por sucursal |
+| 4 Gerente de sucursal | Lectura de expedientes de su sucursal; sin escrituras |
 | 5 Gerencia general | Lectura global de expedientes; sin escrituras |
 | 6 Auditoria | Lectura global de expedientes; **no** acceso al endpoint de auditoría, reservado a Admin |
-| 7 Jefe de operaciones | Mismo alcance operativo por sucursal |
+| 7 Jefe de operaciones | Lectura global de expedientes; sin escrituras |
 
 - Ningún rol puede eliminar casos, grupos, demandados, actuaciones o documentos: se niega en HTTP y Service.
 - Todos los autenticados leen catálogos; solo Admin los modifica/elimina. Usuarios: CRUD HTTP exclusivo de Admin, incluida eliminación física sujeta a FK.
-- Grupos huérfanos: visibles solo para Admin. Operativos editan grupos ya vinculados a su sucursal, pero no crean grupos ni cambian su vinculación en casos.
-- Usuario operativo sin sucursal no puede operar expedientes; recursos ajenos se resuelven como 404. La sucursal efectiva se deriva del usuario actual; un parámetro enviado no amplía acceso.
+- Grupos huérfanos: visibles solo para Admin. Asistente y Asesor legal editan grupos vinculados a su sucursal y crean grupos mediante un caso de esa sucursal; la creación independiente y las operaciones especiales de vinculación siguen reservadas a Admin.
+- Asistente, Asesor legal y Gerente de sucursal sin sucursal no pueden consultar expedientes; recursos ajenos se resuelven como 404. Los lectores globales no requieren sucursal. Un parámetro enviado no amplía acceso.
+- La vista previa del Admin es siempre de lectura y permite fichas individuales dentro del alcance efectivo; conserva el contexto al recargar y descarta respuestas antiguas al cambiar de contexto.
 - `UsuarioService` obliga a suministrar contraseña también en PUT; cambiar nombre/rol requiere volver a enviarla y se genera otro hash. No hay endpoint de cambio de contraseña separado ni auditoría general de administración de usuarios.
 - Pendientes: HTTPS/proxy, política CORS para frontend, limitación de intentos, MFA si se requiere, rotación de claves y política de sesión tras cambio de contraseña. Cambiar contraseña por sí solo no invalida un JWT existente.
 - La autorización general de usuarios/catálogos/auditoría reside en HTTP; no hay una capa general de seguridad por método para proteger futuras llamadas internas a sus servicios.

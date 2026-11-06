@@ -1,5 +1,7 @@
 package com.ffdl.webjudicial.sucursales.service;
 
+import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
+
 import com.ffdl.webjudicial.sucursales.dto.SucursalDto;
 import com.ffdl.webjudicial.sucursales.entity.Sucursal;
 import com.ffdl.webjudicial.sucursales.repository.SucursalRepository;
@@ -15,9 +17,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class SucursalService {
 
     private final SucursalRepository repository;
+    private final AccesoExpedientes acceso;
 
-    public SucursalService(SucursalRepository repository) {
+    public SucursalService(SucursalRepository repository, AccesoExpedientes acceso) {
         this.repository = repository;
+        this.acceso = acceso;
     }
 
     public List<SucursalDto> listar() {
@@ -30,6 +34,7 @@ public class SucursalService {
 
     @Transactional
     public SucursalDto crear(SucursalDto dto) {
+        acceso.escrituraAdministrativa();
         if (repository.existsByCodigo(dto.codigo())) {
             throw codigoDuplicado();
         }
@@ -38,6 +43,7 @@ public class SucursalService {
 
     @Transactional
     public SucursalDto actualizar(Integer id, SucursalDto dto) {
+        acceso.escrituraAdministrativa();
         Sucursal sucursal = buscar(id);
         if (repository.existsByCodigoAndIdNot(dto.codigo(), id)) {
             throw codigoDuplicado();
@@ -49,6 +55,7 @@ public class SucursalService {
 
     @Transactional
     public void eliminar(Integer id) {
+        acceso.escrituraAdministrativa();
         repository.delete(buscar(id));
     }
 

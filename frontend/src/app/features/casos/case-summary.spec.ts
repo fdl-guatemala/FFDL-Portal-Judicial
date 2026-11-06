@@ -256,7 +256,7 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     http.expectNone('/api/grupos/20');
     http.expectNone('/api/demandados?casoId=80');
   });
-  it.each(['Admin', 'Gerencia general', 'Auditoria'])('conserva lectura global para %s', (rol) => {
+  it.each(['Admin', 'Gerencia general', 'Auditoria', 'Jefe de operaciones'])('conserva lectura global para %s', (rol) => {
     TestBed.inject(TestSession).profile.set({ id: 10, nombre: 'Prueba', rol, sucursalId: null });
     const f = mount();
     flush();
@@ -264,7 +264,7 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     expect(f.componentInstance.source().length).toBe(2);
     expect(!!f.nativeElement.querySelector('a[href="/casos/nuevo"]')).toBe(rol === 'Admin');
   });
-  it.each(['Asistente', 'Asesor legal', 'Gerente de sucursal', 'Jefe de operaciones'])(
+  it.each(['Asistente', 'Asesor legal', 'Gerente de sucursal'])(
     'limita presentación y catálogo de %s a su sucursal',
     (rol) => {
       TestBed.inject(TestSession).profile.set({ id: 10, nombre: 'Prueba', rol, sucursalId: 1 });
@@ -283,7 +283,6 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     'Asistente',
     'Asesor legal',
     'Gerente de sucursal',
-    'Jefe de operaciones',
     'Desconocido',
   ])('sin sucursal no interpreta %s como global', (rol) => {
     TestBed.inject(TestSession).profile.set({ id: 10, nombre: 'Prueba', rol, sucursalId: null });

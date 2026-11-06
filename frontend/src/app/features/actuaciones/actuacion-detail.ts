@@ -17,7 +17,7 @@ import { validId } from './actuacion-form';
 export class ActuacionDetail {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ActuacionesConsulta);
-  private readonly session = inject(Session);
+  readonly session = inject(Session);
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });

@@ -128,6 +128,7 @@ public class UsuarioService {
     }
 
     private void bloquearAdministracion() {
+        acceso.escrituraAdministrativa();
         // Siempre antes de leer actor/destino: evita autorizar con estado anterior a la espera.
         // El bloqueo se libera con el commit/rollback, incluida la auditoria.
         rolRepository.bloquearAdmin().orElseThrow(() ->

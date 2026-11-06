@@ -123,7 +123,7 @@ class ProteccionServiciosTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal", "Gerente de sucursal", "Jefe de operaciones"})
+    @ValueSource(strings = {"Admin", "Asistente", "Asesor legal"})
     void editorRegistraEventoPropioPeroNoSuplantaActor(String rol) {
         Usuario actor = rol.equals("Admin") ? admin : usuario(rol);
         autenticar(actor);
@@ -137,7 +137,7 @@ class ProteccionServiciosTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Gerencia general", "Auditoria", "Sin autenticar"})
+    @ValueSource(strings = {"Gerente de sucursal", "Jefe de operaciones", "Gerencia general", "Auditoria", "Sin autenticar"})
     void lectoresYAnonimosNoCreanEventosInternos(String rol) {
         autenticarRol(rol);
         long cantidad = eventos.count();

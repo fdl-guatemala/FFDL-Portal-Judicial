@@ -170,6 +170,7 @@ class UltimoAdminTests {
 
     @Test
     void renombrarAdminNoPuedeEliminarSuAlcance() {
+        autenticar(a);
         assertThatThrownBy(() -> catalogoRoles.actualizar(adminRol, new RolDto(null, marca)))
                 .isInstanceOf(ResponseStatusException.class);
         assertThat(usuarios.countByRolNombreAndActivoTrue("Admin")).isEqualTo(1);

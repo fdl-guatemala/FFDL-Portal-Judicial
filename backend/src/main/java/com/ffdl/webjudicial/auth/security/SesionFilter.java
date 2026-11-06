@@ -2,6 +2,7 @@ package com.ffdl.webjudicial.auth.security;
 
 import com.ffdl.webjudicial.auth.dto.SesionResponse;
 import com.ffdl.webjudicial.auth.service.SesionService;
+import com.ffdl.webjudicial.auth.service.VistaPreviaService;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
@@ -18,27 +19,59 @@ public class SesionFilter extends OncePerRequestFilter {
     private final SesionService sesiones;
     private final SesionCookies cookies;
     private final SecurityErrors errors;
-    public SesionFilter(SesionService sesiones, SesionCookies cookies, SecurityErrors errors) {
-        this.sesiones = sesiones; this.cookies = cookies; this.errors = errors;
+    private final VistaPreviaService vistaPrevia;
+    public SesionFilter(SesionService sesiones, SesionCookies cookies, SecurityErrors errors, VistaPreviaService vistaPrevia) {
+        this.sesiones = sesiones; this.cookies = cookies; this.errors = errors; this.vistaPrevia = vistaPrevia;
     }
     @Override protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return path.equals("/api/auth/login") || path.equals("/api/auth/logout") || path.equals("/api/auth/csrf");
+        return path.equals("/api/auth/csrf");
     }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        var session = request.getSession(false);
+        // Una transicion espera a las peticiones anteriores de esta sesion, incluso escrituras.
+        // El contexto no puede cambiar mientras una consulta se esta autorizando/ejecutando.
+        if (vistaPrevia.habilitada() && session != null) {
+            synchronized (session) { procesar(request, response, chain); }
+        } else procesar(request, response, chain);
+    }
+    private void procesar(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
         try {
             cookies.leer(request); // Rechaza cookies ambiguas.
             var httpSession = request.getSession(false);
-            if (httpSession != null) {
-                SesionResponse sesion = sesiones.validar(httpSession);
+            if (path.equals("/api/auth/logout")) {
+                vistaPrevia.logout(httpSession);
+            } else if (path.equals("/api/auth/login")) {
+                if (httpSession != null && vistaPrevia.estado(httpSession).activa()) throw AccesoExpedientes.denegado();
+            } else if (httpSession != null) {
+                SesionResponse sesion = vistaPrevia.describir(sesiones.validar(httpSession), request);
+                var vista = sesion.vistaPrevia();
+                if (!path.equals("/api/auth/me")) vistaPrevia.exigirRevision(request, vista);
+                if (vista.activa() && !request.getMethod().equals("GET")
+                        && !(request.getMethod().equals("POST") && (path.equals("/api/auth/preview/switch") || path.equals("/api/auth/preview/exit"))))
+                    throw AccesoExpedientes.denegado();
+                var efectiva = AutorizacionEfectiva.resolver(sesion.usuario(), vista);
                 var authentication = UsernamePasswordAuthenticationToken.authenticated(sesion.usuario().id().toString(), null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + sesion.usuario().rol())));
+                        List.of(new SimpleGrantedAuthority("ROLE_" + efectiva.rol())));
+                authentication.setDetails(vista);
                 var context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(authentication);
                 SecurityContextHolder.setContext(context);
                 request.setAttribute(SESION, sesion);
+                response.setHeader(VistaPreviaService.REVISION, vista.revision());
+                if (vista.activa()) response.setHeader("Cache-Control", "no-store");
             }
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            errors.handle(request, response, e); return;
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            response.setStatus(e.getStatusCode().value());
+            response.setHeader("Cache-Control", "no-store");
+            response.setContentType("application/json");
+            response.getWriter().write("{\"status\":" + e.getStatusCode().value() + ",\"error\":\"Contexto cambiado; recupere la sesion\",\"code\":\"PREVIEW_CONTEXT_CHANGED\"}");
+            return;
         } catch (AuthenticationException e) {
             var session = request.getSession(false);
             if (session != null) sesiones.invalidar(session);

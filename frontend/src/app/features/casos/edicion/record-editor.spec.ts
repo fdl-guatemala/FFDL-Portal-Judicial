@@ -351,8 +351,6 @@ describe('Edición real 3F (HTTP simulado)', () => {
     'Admin',
     'Asistente',
     'Asesor legal',
-    'Gerente de sucursal',
-    'Jefe de operaciones',
   ]) {
     it('habilita ' + role + ' con alcance autorizado', () => {
       const { form } = setup(true, role, role === 'Admin' ? null : 1);
@@ -360,7 +358,7 @@ describe('Edición real 3F (HTTP simulado)', () => {
       expect(form.record()?.person?.id).toBe(90);
     });
   }
-  for (const role of ['Gerencia general', 'Auditoria', 'Desconocido', 'Asistente']) {
+  for (const role of ['Gerente de sucursal', 'Jefe de operaciones', 'Gerencia general', 'Auditoria', 'Desconocido', 'Asistente']) {
     it('deniega escritura a ' + role + ' sin alcance de edición', () => {
       const { form } = setup(true, role, null);
       expect(form.record()).toBeNull();

@@ -1,3 +1,6 @@
+@use '../../components/action-buttons' as buttons;
+@include buttons.actions($warning: true);
+
 :host {
   display: block;
   margin: 1.25rem 0;
@@ -44,24 +47,6 @@ textarea,
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-button {
-  min-height: 44px;
-  padding: 0.6rem 1rem;
-  border: 1px solid #00234b;
-  border-radius: 7px;
-  color: #00234b;
-  background: white;
-  font: inherit;
-  cursor: pointer;
-}
-button[type='submit'] {
-  color: white;
-  background: #00234b;
-}
-button:disabled {
-  opacity: 0.65;
-  cursor: default;
-}
 .editor-actions {
   display: flex;
   gap: 0.75rem;
@@ -104,21 +89,150 @@ button:disabled {
   outline: 3px solid #285e9a;
   outline-offset: 3px;
 }
-:host ::ng-deep dialog {
-  border: 1px solid #e0e6ef;
-  border-radius: 11px;
-  padding: 24px;
-}
-:host ::ng-deep dialog p {
-  background: white;
-  color: #172b47;
-  position: relative;
-}
 @media (max-width: 600px) {
   .actuation-editor {
     padding: 1rem;
   }
   .editor-actions {
     flex-direction: column;
+  }
+}
+
+:host(.page) {
+  margin: 0;
+}
+:host(.page) .actuation-editor {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+:host(.page) .editor-card {
+  padding: 20px;
+  border: 1px solid #dfe6ef;
+  border-radius: 11px;
+  background: #fff;
+}
+:host(.page) h2 {
+  margin: 0 0 24px;
+  font-size: 16px;
+  line-height: 24px;
+}
+:host(.page) form > fieldset > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+:host(.page) .context-date {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+:host(.page) .scope-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 26px 0 0;
+}
+:host(.page) .scope-options legend {
+  font-size: 12px;
+  color: #526581;
+  margin-bottom: 12px;
+}
+:host(.page) .scope-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #bdcfe0;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 0;
+  min-height: 49px;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+}
+:host(.page) .scope-options input {
+  width: 16px;
+  height: 16px;
+  accent-color: #00234b;
+  padding: 0;
+}
+:host(.page) .scope-options .chosen {
+  background: #fff5d7;
+  border-color: #ffde6a;
+  font-weight: 700;
+}
+:host(.page) .scope-note {
+  font-size: 12px;
+  color: #00234b;
+  margin: 8px 0 20px;
+}
+:host(.page) .author-note {
+  font-size: 12px;
+  color: #526581;
+  margin: 12px 0;
+}
+:host(.page) .documents-pending h3 {
+  font-size: 13px;
+  margin: 20px 0 8px;
+}
+:host(.page) .documents-pending p {
+  margin: 0;
+  padding: 12px;
+  font-size: 12px;
+  color: #435974;
+  background: #fafcff;
+  border: 1px solid #bdcfe0;
+  border-radius: 6px;
+}
+:host(.page) .editor-actions {
+  justify-content: flex-end;
+  margin-top: 28px;
+}
+:host(.page) ::ng-deep .field {
+  margin-bottom: 0;
+}
+:host(.page) .save-page {
+  color: #fff;
+  background: #00234b;
+  min-width: 240px;
+}
+:host(.page) ::ng-deep .field label {
+  color: #526581;
+  font-size: 12px;
+  font-weight: 400;
+  margin: 0 0 6px;
+}
+:host(.page) ::ng-deep .field input,
+:host(.page) ::ng-deep .field textarea {
+  font-size: 13px;
+  border-color: #7b8da5;
+  border-radius: 7px;
+  min-height: 44px;
+  width: 100%;
+}
+:host(.page) ::ng-deep .field textarea {
+  min-height: 135px;
+  margin-top: 0;
+}
+:host(.page) form > fieldset > app-form-field {
+  display: block;
+  margin-top: 20px;
+}
+@media (max-width: 600px) {
+  :host(.page) .editor-card {
+    padding: 16px;
+  }
+  :host(.page) .context-date,
+  :host(.page) .scope-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  :host(.page) .save-page {
+    width: 100%;
+    min-width: 0;
   }
 }

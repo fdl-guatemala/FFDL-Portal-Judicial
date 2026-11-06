@@ -7,6 +7,7 @@ import {
   defaultIfEmpty,
   defer,
   finalize,
+  from,
   of,
   shareReplay,
   switchMap,
@@ -14,7 +15,12 @@ import {
   tap,
   throwError,
 } from 'rxjs';
-import { LoginRequest, LoginResponse, UsuarioAutenticadoDto } from '../models/auth-api';
+import {
+  LoginRequest,
+  LoginResponse,
+  UsuarioAutenticadoDto,
+  VistaPrevia,
+} from '../models/auth-api';
 import { Entity, Profile } from '../models/prototype';
 import { AuthApi } from './auth-api';
 import { ApiError } from '../http/api-error';
@@ -43,20 +49,31 @@ export class Session {
   readonly logoutPending = signal(false);
   readonly recovering = signal(false);
   readonly user = this.identity.asReadonly();
+  readonly preview = signal<VistaPrevia | null>(null);
+  readonly contextChanging = signal(false);
+  readonly contextChanges = this.cancel.asObservable();
+  readonly readOnly = computed(() => this.preview()?.activa === true);
   // Compatibility view for mock modules; anonymous has no privileges.
-  readonly profile = computed<Profile>(() => this.user() ?? anonymous);
+  readonly profile = computed<Profile>(() => {
+    const user = this.user() ?? anonymous,
+      preview = this.preview();
+    return preview?.activa
+      ? { ...user, rol: preview.rol ?? '', sucursalId: preview.sucursalId }
+      : user;
+  });
   readonly authenticated = computed(() => !!this.user() && Date.now() < this.deadline());
   readonly admin = computed(() => this.authenticated() && this.profile().rol === 'Admin');
   readonly global = computed(() => this.authenticated() && globalScope(this.profile()));
   readonly reader = computed(() => this.authenticated() && readRecords(this.profile()));
-  readonly editor = computed(() => this.authenticated() && writeEntity(this.profile(), 'casos'));
+  readonly editor = computed(
+    () => !this.readOnly() && this.authenticated() && writeEntity(this.profile(), 'casos'),
+  );
   readonly branchLabel = computed(() => {
-    const id = this.user()?.sucursalId;
+    const id = this.profile().sucursalId;
+    if (this.global()) return 'Alcance global';
     return id != null
       ? (this.branchName() ?? `Sucursal ${id}`)
-      : this.global()
-        ? 'Alcance global'
-        : 'Sin sucursal asignada';
+      : 'Sin sucursal asignada';
   });
 
   constructor() {
@@ -82,6 +99,7 @@ export class Session {
           this.initialized = false;
           this.restore().subscribe({ error: () => undefined });
         }
+        if (event.data === 'preview-changed') this.refreshContext();
       };
     inject(DestroyRef).onDestroy(() => {
       this.channel?.close();
@@ -169,10 +187,12 @@ export class Session {
     this.initialized = true;
     this.connectionError.set('');
     this.deadline.set(until);
+    this.preview.set(response.vistaPrevia ?? null);
+    this.branchName.set(null);
     this.identity.set(response.usuario);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.logout('expired'), Math.min(until - Date.now(), 2147483647));
-    const id = response.usuario.sucursalId;
+    const id = this.profile().sucursalId;
     const generation = this.generation;
     if (id !== null)
       this.branches
@@ -187,11 +207,71 @@ export class Session {
   }
 
   canWrite(entity: Entity, creating = false): boolean {
-    return this.authenticated() && writeEntity(this.profile(), entity, creating);
+    return (
+      !this.readOnly() && this.authenticated() && writeEntity(this.profile(), entity, creating)
+    );
   }
 
   canVisit(url: string): boolean {
+    if (this.readOnly()) {
+      // Solo pantallas conectadas a la API. No presentar mocks como evidencia de permisos.
+      const path = url.split(/[?#]/, 1)[0];
+      if (
+        !/^\/(dashboard|acceso-denegado|casos(?:\/(?:registrados\/)?[1-9]\d*)?|demandados\/[1-9]\d*|actuaciones(?:\/[1-9]\d*)?)$/.test(
+          path,
+        )
+      )
+        return false;
+    }
     return this.authenticated() && permittedDestination(url, this.profile());
+  }
+
+  changePreview(cambio: { rolId: number; sucursalId: number | null } | null): Observable<void> {
+    return defer(() => {
+      if (this.contextChanging()) return throwError(() => new Error('Cambio de vista en curso.'));
+      // La navegacion ejecuta canDeactivate antes de cambiar permisos o descartar un formulario.
+      const navigation =
+        this.router.url === '/dashboard' ? of(true) : from(this.router.navigateByUrl('/dashboard'));
+      return navigation.pipe(
+        switchMap((allowed) => {
+          if (this.contextChanging())
+            return throwError(() => new Error('Cambio de vista en curso.'));
+          if (!allowed)
+            return throwError(() => new Error('Cambio cancelado; conserve sus cambios.'));
+          this.contextChanging.set(true);
+          this.clear();
+          this.initialized = false;
+          return this.api.preview(cambio).pipe(
+            switchMap(() => this.api.me()),
+            tap((response) => this.accept(response)),
+            switchMap(() => of(undefined)),
+            catchError((error: unknown) => {
+              // Un error de red no demuestra que el servidor no haya cambiado el contexto.
+              this.initialized = false;
+              return this.restore().pipe(switchMap(() => throwError(() => error)));
+            }),
+            finalize(() => {
+              this.contextChanging.set(false);
+              this.channel?.postMessage('preview-changed');
+            }),
+          );
+        }),
+      );
+    });
+  }
+
+  refreshContext(): void {
+    if (this.contextChanging() || this.logoutPending()) return;
+    this.contextChanging.set(true);
+    this.clear();
+    this.initialized = false;
+    this.restore()
+      .pipe(finalize(() => this.contextChanging.set(false)))
+      .subscribe((valid) => {
+        void this.router.navigateByUrl(valid ? this.destination('/dashboard') : '/login', {
+          replaceUrl: true,
+        });
+      });
   }
 
   destination(candidate: string | null): string {
@@ -263,6 +343,7 @@ export class Session {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.identity.set(null);
+    // Mantener la revision durante la peticion de transicion; /me la reemplaza.
     this.branchName.set(null);
     this.deadline.set(0);
     this.recovering.set(false);

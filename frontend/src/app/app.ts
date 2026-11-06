@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { Navbar } from './components/navbar/navbar';
 import { Sidebar } from './components/sidebar/sidebar';
@@ -15,6 +15,10 @@ import { Session } from './core/services/session';
 export class App {
   readonly session = inject(Session);
   constructor() {
+    effect(() => {
+      if (!this.session.contextChanging())
+        setTimeout(() => document.querySelector<HTMLElement>('main h1')?.focus());
+    });
     inject(Router)
       .events.pipe(takeUntilDestroyed())
       .subscribe((event) => {
