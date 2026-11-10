@@ -28,6 +28,10 @@ public class IsolatedPostgresInitializer
                     .withInitScript("test-db/DB_judicial.sql");
             // Si Docker o la inicializacion fallan, el contexto no puede arrancar.
             postgres.start();
+            try (var connection = java.sql.DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
+                org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,
+                        new org.springframework.core.io.ClassPathResource("test-db/migrations/003_solicitudes_presentacion.sql"));
+            } catch (java.sql.SQLException e) { throw new IllegalStateException("Migración aislada falló", e); }
             Runtime.getRuntime().addShutdownHook(new Thread(postgres::stop, "test-postgres-stop"));
             return postgres;
         }

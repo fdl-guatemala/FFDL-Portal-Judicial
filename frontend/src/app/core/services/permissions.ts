@@ -9,6 +9,7 @@ export const catalogues = [
   'oficiales',
   'tipos-juicio',
   'tipos-garantia',
+  'juzgados',
 ];
 const records = ['casos', 'demandados', 'grupos', 'actuaciones', 'documentos'];
 
@@ -25,7 +26,8 @@ export function writeEntity(
   entity: Entity | 'auditoria',
   creating = false,
 ): boolean {
-  if (entity === 'auditoria') return false;
+  if (entity === 'auditoria' || entity === 'estados') return false;
+  if (entity === 'juzgados') return ['Admin', ...editors].includes(user.rol);
   if (user.rol === 'Admin') return true;
   if (
     ['oficiales', 'tipos-juicio', 'tipos-garantia'].includes(entity) &&
@@ -42,6 +44,7 @@ export function writeEntity(
 
 // Only existing local routes; no outlets, encoded separators or matrix parameters.
 export function permittedDestination(value: string | null, user: Profile): boolean {
+  if (value === '/sucursales/correlativos') return user.rol === 'Admin';
   if (!value || /[\\\u0000-\u0020]/.test(value)) return false;
   const path = value.split(/[?#]/, 1)[0];
   if (/^\/casos\/registrados\/[1-9]\d*\/editar$/.test(path)) return writeEntity(user, 'casos');

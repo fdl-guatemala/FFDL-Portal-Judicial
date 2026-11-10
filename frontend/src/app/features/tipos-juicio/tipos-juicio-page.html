@@ -1,4 +1,87 @@
-<app-catalogos-header active="/tipos-juicio" [canCreate]="session.canWrite('tipos-juicio', true)" createPath="/tipos-juicio/nuevo" />
-<section class="filter-card" aria-labelledby="filters-title"><h2 id="filters-title">Buscar tipos de juicio</h2><label class="search-control"><span class="sr-only">Buscar por nombre</span><input type="search" [value]="query()" (input)="search($event)" placeholder="Nombre del tipo de juicio…" /></label></section>
-<div class="results-toolbar"><h2>Tipos de juicio registrados</h2><span class="result-count" role="status">{{ state().loading ? 'Cargando…' : filtered().length === 1 ? '1 resultado' : filtered().length + ' resultados' }}</span></div>
-@if (state().loading) { <app-loading /> } @else if (state().error) { <app-message [text]="state().error" [error]="true" /><button class="clear" type="button" (click)="retry.next()">Volver a consultar</button> } @else if (!filtered().length) { <p class="empty" role="status">{{ query() ? 'No hay resultados para la búsqueda.' : 'No hay tipos de juicio registrados.' }}</p> } @else { <div class="listing-table"><div class="table-wrap" tabindex="0" role="region" aria-label="Tipos de juicio registrados"><table><caption>Tipos de juicio registrados</caption><thead><tr><th scope="col">Nombre</th></tr></thead><tbody>@for (row of rows(); track row.id) { <tr><td>{{ row.nombre }}</td></tr> }</tbody></table></div><app-pagination [total]="filtered().length" [(size)]="size" [(page)]="page" [integrated]="true" [sizes]="[10, 25, 50]" recordLabel="tipos de juicio" /></div> }
+<app-catalogos-header
+  active="/tipos-juicio"
+  [canCreate]="session.canWrite('tipos-juicio', true)"
+  createPath="/tipos-juicio/nuevo"
+/>
+@if (notice()) {
+  <p role="status">{{ notice() }}</p>
+}
+<section class="filter-card" aria-labelledby="filters-title">
+  <h2 id="filters-title">Buscar tipos de juicio</h2>
+  <label class="search-control"
+    ><span class="sr-only">Buscar por nombre</span
+    ><input
+      type="search"
+      [value]="query()"
+      (input)="search($event)"
+      placeholder="Nombre del tipo de juicio…"
+  /></label>
+</section>
+<div class="results-toolbar">
+  <h2>Tipos de juicio registrados</h2>
+  <span class="result-count" role="status">{{
+    state().loading
+      ? 'Cargando…'
+      : filtered().length === 1
+        ? '1 resultado'
+        : filtered().length + ' resultados'
+  }}</span>
+</div>
+@if (state().loading) {
+  <app-loading />
+} @else if (state().error) {
+  <app-message [text]="state().error" [error]="true" /><button
+    class="clear"
+    type="button"
+    (click)="retry.next()"
+  >
+    Volver a consultar
+  </button>
+} @else if (!filtered().length) {
+  <p class="empty" role="status">
+    {{ query() ? 'No hay resultados para la búsqueda.' : 'No hay tipos de juicio registrados.' }}
+  </p>
+} @else {
+  <div class="listing-table">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Tipos de juicio registrados">
+      <table>
+        <caption>
+          Tipos de juicio registrados
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Nombre</th>
+            @if (session.canWrite('tipos-juicio')) {
+              <th scope="col">Acciones</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>{{ row.nombre }}</td>
+              @if (session.canWrite('tipos-juicio')) {
+                <td>
+                  <app-catalogo-acciones
+                    catalog="tipos-juicio"
+                    endpoint="tiposJuicio"
+                    [registro]="row"
+                    (deleted)="deleted()"
+                  />
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [total]="filtered().length"
+      [(size)]="size"
+      [(page)]="page"
+      [integrated]="true"
+      [sizes]="[10, 25, 50]"
+      recordLabel="tipos de juicio"
+    />
+  </div>
+}

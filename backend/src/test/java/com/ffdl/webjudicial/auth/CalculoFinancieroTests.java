@@ -11,9 +11,9 @@ import static org.assertj.core.api.Assertions.*;
 
 class CalculoFinancieroTests {
     @ParameterizedTest
-    @CsvSource({"100,20,5,10,3,125.00,13.50,151.50", "0,0,0,0,0,0.00,0.00,0.00",
-            "1.01,2.02,3.03,4.04,5.05,6.06,1.01,16.16", "10.05,0,0,0,0,10.05,1.01,11.06",
-            "10.04,0,0,0,0,10.04,1.00,11.04"})
+    @CsvSource({"100,20,5,10,3,125.00,500.00,638.00", "0,0,0,0,0,0.00,500.00,500.00",
+            "1.01,2.02,3.03,4.04,5.05,6.06,500.00,515.15", "10.05,0,0,0,0,10.05,500.00,510.05",
+            "10.04,0,0,0,0,10.04,500.00,510.04"})
     void formulasYRedondeo(String capital, String administrativos, String mora, String cobranza, String edictos,
                           String saldo, String costas, String total) {
         var resultado = CalculoFinanciero.calcular(new BigDecimal(capital), new BigDecimal(administrativos),

@@ -29,37 +29,13 @@ public class EstadoService {
 
     public EstadoDto obtener(Integer id) { return toDto(buscar(id)); }
 
-    @Transactional
-    public EstadoDto crear(EstadoDto dto) {
-        acceso.escrituraAdministrativa();
-        validarNombre(dto.nombre(), null);
-        return toDto(repository.save(new Estado(dto.nombre(), dto.esFinal())));
-    }
-
-    @Transactional
-    public EstadoDto actualizar(Integer id, EstadoDto dto) {
-        acceso.escrituraAdministrativa();
-        Estado estado = buscar(id);
-        validarNombre(dto.nombre(), id);
-        estado.setNombre(dto.nombre());
-        estado.setEsFinal(dto.esFinal());
-        return toDto(repository.save(estado));
-    }
-
-    @Transactional
-    public void eliminar(Integer id) {
-        acceso.escrituraAdministrativa();
-        repository.delete(buscar(id));
-    }
+    public EstadoDto crear(EstadoDto dto) { throw AccesoExpedientes.denegado(); }
+    public EstadoDto actualizar(Integer id, EstadoDto dto) { throw AccesoExpedientes.denegado(); }
+    public void eliminar(Integer id) { throw AccesoExpedientes.denegado(); }
 
     private Estado buscar(Integer id) {
         return repository.findById(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Estado no encontrado"));
-    }
-
-    private void validarNombre(String nombre, Integer id) {
-        boolean existe = id == null ? repository.existsByNombre(nombre) : repository.existsByNombreAndIdNot(nombre, id);
-        if (existe) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un estado con ese nombre");
     }
 
     private EstadoDto toDto(Estado estado) {

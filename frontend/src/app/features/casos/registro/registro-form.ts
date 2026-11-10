@@ -1,4 +1,5 @@
 import { FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
+import { montoCalculado } from './importe-calculado';
 import { Field } from '../../../core/models/prototype';
 import { CasoNuevo, DemandadoRegistro } from '../../../core/models/registro-api';
 
@@ -42,7 +43,7 @@ const date: ValidatorFn = (control) => {
 export function caseForm() {
   return new FormGroup({
     sucursalId: reference(true),
-    correlativo: reference(true),
+    correlativo: reference(),
     noAsistenciaFinanciera: text(50),
     tipoGarantiaId: reference(),
     fechaTrasladoJuridico: new FormControl('', {
@@ -50,12 +51,15 @@ export function caseForm() {
       validators: [Validators.required, date],
     }),
     juzgado: text(150),
+    juzgadoId: reference(),
+    noProceso: text(50),
+    transaccion: new FormControl(false, { nonNullable: true }),
     noExpediente: text(50),
     oficialId: reference(),
     tipoJuicioId: reference(),
     estadoId: reference(),
     fechaPresentacionDemanda: new FormControl('', { nonNullable: true, validators: [date] }),
-    demandaPresentada: new FormControl(false, { nonNullable: true }),
+    demandaPresentada: new FormControl(true, { nonNullable: true }),
     conLugar: new FormControl(false, { nonNullable: true }),
     oficiosEntregadosJuzgado: new FormControl(false, { nonNullable: true }),
     oficiosBancosPresentados: new FormControl(false, { nonNullable: true }),
@@ -69,6 +73,10 @@ export function defendantForm() {
   return new FormGroup({
     nombre: text(150, true),
     montoDemanda: amount(false),
+    costasProcesales: new FormControl('500.00', {
+      nonNullable: true,
+      validators: [money, Validators.required],
+    }),
     capital: amount(),
     gastosAdministrativos: amount(),
     mora: amount(),
@@ -81,15 +89,15 @@ export function defendantForm() {
 export type DefendantForm = ReturnType<typeof defendantForm>;
 export const defendantFields: Field[] = [
   { key: 'nombre', label: 'Nombre del demandado', required: true, max: 150 },
-  { key: 'montoDemanda', label: 'Monto de demanda (independiente)' },
+  { key: 'montoDemanda', label: 'Monto de demanda (automático)', readonly: true },
   ...[
     ['capital', 'Capital'],
     ['gastosAdministrativos', 'Gastos administrativos'],
     ['mora', 'Mora'],
     ['gastosCobranza', 'Gastos de cobranza'],
     ['edictos', 'Edictos'],
+    ['costasProcesales', 'Costas procesales'],
   ].map(([key, label]) => ({ key, label, required: true })),
-  { key: 'origenDatos', label: 'Origen de datos', max: 30 },
   { key: 'referenciaOrigen', label: 'Referencia de origen', max: 150 },
 ];
 export const moneyKeys = [
@@ -99,6 +107,7 @@ export const moneyKeys = [
   'gastosCobranza',
   'edictos',
   'montoDemanda',
+  'costasProcesales',
 ];
 export function optionalText(value: string): string | null {
   return value.trim() || null;
@@ -109,13 +118,14 @@ export function defendantPayload(form: DefendantForm): DemandadoRegistro {
   // Transport conversion only, after lexical validation. No arithmetic, rounding or derived amounts.
   return {
     nombre: value.nombre.trim(),
-    montoDemanda: value.montoDemanda === '' ? null : Number(value.montoDemanda),
+    montoDemanda: montoCalculado(value) ? Number(montoCalculado(value)) : null,
+    costasProcesales: Number(value.costasProcesales),
     capital: Number(value.capital),
     gastosAdministrativos: Number(value.gastosAdministrativos),
     mora: Number(value.mora),
     gastosCobranza: Number(value.gastosCobranza),
     edictos: Number(value.edictos),
-    origenDatos: optionalText(value.origenDatos),
+    origenDatos: null,
     referenciaOrigen: optionalText(value.referenciaOrigen),
   };
 }
@@ -124,10 +134,11 @@ export function casePayload(form: ReturnType<typeof caseForm>, sucursalId: numbe
   return {
     ...value,
     sucursalId,
-    correlativo: value.correlativo!,
+    correlativo: undefined,
     noAsistenciaFinanciera: optionalText(value.noAsistenciaFinanciera),
     juzgado: optionalText(value.juzgado),
     noExpediente: optionalText(value.noExpediente),
+    noProceso: optionalText(value.noProceso),
     fechaPresentacionDemanda: optionalText(value.fechaPresentacionDemanda),
   };
 }

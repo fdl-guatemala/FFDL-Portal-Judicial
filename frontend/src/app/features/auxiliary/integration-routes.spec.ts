@@ -15,13 +15,7 @@ import { CasosConsultaApi } from '../../core/services/casos-consulta-api';
 import { CaseSummary } from '../casos/case-summary';
 import { catalogueFixture, registrationFixture } from '../casos/registro/registro.testing';
 
-const modules = [
-  'documentos',
-  'grupos',
-  'usuarios',
-  'roles',
-  'sucursales',
-];
+const modules = ['documentos', 'grupos', 'usuarios', 'roles', 'sucursales'];
 const catalogues = ['estados', 'oficiales', 'tipos-juicio', 'tipos-garantia'];
 const pendingUrls = [
   ...modules.flatMap((module) =>
@@ -82,12 +76,19 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
       const h = await RouterTestingHarness.create();
       await h.navigateByUrl('/' + catalogue);
       const http = TestBed.inject(HttpTestingController);
-      const request = http.expectOne('/api/' + (catalogue === 'tipos-juicio'
-        ? 'tiposJuicio'
-        : catalogue === 'tipos-garantia'
-          ? 'tiposGarantia'
-          : catalogue));
-      request.flush(catalogue === 'estados' ? [{ id: 1, nombre: 'Activo', esFinal: false }] : [{ id: 1, nombre: 'Registro' }]);
+      const request = http.expectOne(
+        '/api/' +
+          (catalogue === 'tipos-juicio'
+            ? 'tiposJuicio'
+            : catalogue === 'tipos-garantia'
+              ? 'tiposGarantia'
+              : catalogue),
+      );
+      request.flush(
+        catalogue === 'estados'
+          ? [{ id: 1, nombre: 'Activo', esFinal: false }]
+          : [{ id: 1, nombre: 'Registro' }],
+      );
       h.detectChanges();
       expect(h.routeNativeElement?.querySelector('h1')).toBeTruthy();
       expect(h.routeNativeElement?.querySelector('table')).toBeTruthy();
@@ -95,9 +96,24 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
     });
 
     for (const suffix of ['/nuevo', '/1', '/1/editar']) {
-      it(`${suffix === '/nuevo' && catalogue !== 'estados' ? 'abre' : 'redirige'} ${catalogue}${suffix}`, async () => {
+      it(`${['/nuevo', '/1/editar'].includes(suffix) && catalogue !== 'estados' ? 'abre' : 'redirige'} ${catalogue}${suffix}`, async () => {
         const h = await RouterTestingHarness.create();
         await h.navigateByUrl('/' + catalogue + suffix);
+        if (suffix === '/1/editar' && catalogue !== 'estados') {
+          expect(TestBed.inject(Router).url).toBe('/' + catalogue + suffix);
+          const endpoint =
+            catalogue === 'tipos-juicio'
+              ? 'tiposJuicio'
+              : catalogue === 'tipos-garantia'
+                ? 'tiposGarantia'
+                : catalogue;
+          TestBed.inject(HttpTestingController)
+            .expectOne('/api/' + endpoint + '/1')
+            .flush({ id: 1, nombre: 'Registro' }, { headers: { ETag: '"revision"' } });
+          h.detectChanges();
+          expect(h.routeNativeElement?.querySelector('form')).toBeTruthy();
+          return;
+        }
         if (suffix === '/nuevo' && catalogue !== 'estados') {
           expect(TestBed.inject(Router).url).toBe('/' + catalogue + '/nuevo');
           expect(h.routeNativeElement?.querySelector('form')).toBeTruthy();
@@ -105,11 +121,16 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
         }
         expect(TestBed.inject(Router).url).toBe('/' + catalogue);
         const http = TestBed.inject(HttpTestingController);
-        http.expectOne('/api/' + (catalogue === 'tipos-juicio'
-          ? 'tiposJuicio'
-          : catalogue === 'tipos-garantia'
-            ? 'tiposGarantia'
-            : catalogue)).flush([]);
+        http
+          .expectOne(
+            '/api/' +
+              (catalogue === 'tipos-juicio'
+                ? 'tiposJuicio'
+                : catalogue === 'tipos-garantia'
+                  ? 'tiposGarantia'
+                  : catalogue),
+          )
+          .flush([]);
         h.detectChanges();
         expect(h.routeNativeElement?.querySelector('form')).toBeNull();
       });
@@ -170,8 +191,15 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
           await h.navigateByUrl(url);
           expect(TestBed.inject(Router).url, url).toBe(allowed ? url : '/acceso-denegado');
           if (allowed && catalogues.includes(module)) {
-            const endpoint = module === 'tipos-juicio' ? 'tiposJuicio' : module === 'tipos-garantia' ? 'tiposGarantia' : module;
-            TestBed.inject(HttpTestingController).expectOne('/api/' + endpoint).flush([]);
+            const endpoint =
+              module === 'tipos-juicio'
+                ? 'tiposJuicio'
+                : module === 'tipos-garantia'
+                  ? 'tiposGarantia'
+                  : module;
+            TestBed.inject(HttpTestingController)
+              .expectOne('/api/' + endpoint)
+              .flush([]);
             h.detectChanges();
             expect(h.routeNativeElement?.querySelector('table, input')).toBeTruthy();
           } else if (allowed) {

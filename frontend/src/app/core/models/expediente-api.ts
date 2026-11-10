@@ -9,6 +9,9 @@ export interface CasoDto {
   tipoGarantiaId: number | null;
   fechaTrasladoJuridico: string;
   juzgado: string | null;
+  juzgadoId?: number | null;
+  noProceso?: string | null;
+  transaccion?: boolean;
   noExpediente: string | null;
   oficialId: number | null;
   tipoJuicioId: number | null;
@@ -40,7 +43,7 @@ export interface DemandadoDto {
   mora: ImporteJson;
   readonly saldoSistema: ImporteJson | null;
   gastosCobranza: ImporteJson;
-  readonly costasProcesales: ImporteJson | null;
+  costasProcesales: ImporteJson | null;
   edictos: ImporteJson;
   origenDatos: string | null;
   referenciaOrigen: string | null;

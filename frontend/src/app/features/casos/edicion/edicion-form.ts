@@ -8,6 +8,7 @@ export const baseKeys = [
   'mora',
   'gastosCobranza',
   'edictos',
+  'costasProcesales',
 ] as const;
 export const moneyPattern = /^\d{1,10}(\.\d{1,2})?$/;
 export function compatibleBase(value: unknown): value is number {
@@ -19,7 +20,9 @@ export function compatibleBase(value: unknown): value is number {
   );
 }
 export function compatibleBases(person: DemandadoDto): boolean {
-  return baseKeys.every((key) => compatibleBase(person[key]));
+  return baseKeys.every(
+    (key) => (key === 'costasProcesales' && person[key] === null) || compatibleBase(person[key]),
+  );
 }
 export function validVersion(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -34,6 +37,9 @@ export function fillCase(form: ReturnType<typeof caseForm>, original: CasoDto) {
     noAsistenciaFinanciera: original.noAsistenciaFinanciera ?? '',
     juzgado: original.juzgado ?? '',
     noExpediente: original.noExpediente ?? '',
+    noProceso: original.noProceso ?? '',
+    juzgadoId: original.juzgadoId ?? null,
+    transaccion: original.transaccion ?? false,
     fechaPresentacionDemanda: original.fechaPresentacionDemanda ?? '',
   });
   form.controls.sucursalId.disable();
@@ -47,6 +53,7 @@ export function fillPerson(form: ReturnType<typeof defendantForm>, original: Dem
     mora: String(original.mora ?? ''),
     gastosCobranza: String(original.gastosCobranza ?? ''),
     edictos: String(original.edictos ?? ''),
+    costasProcesales: String(original.costasProcesales ?? ''),
     origenDatos: original.origenDatos ?? '',
     referenciaOrigen: original.referenciaOrigen ?? '',
   });
@@ -63,6 +70,7 @@ export function caseUpdate(
   return {
     ...casePayload(form, original.sucursalId),
     grupoId: original.grupoId,
+    correlativo: original.correlativo,
     version: original.version,
     noAsistenciaFinanciera: editedText(
       value.noAsistenciaFinanciera,
@@ -70,6 +78,7 @@ export function caseUpdate(
     ),
     juzgado: editedText(value.juzgado, original.juzgado),
     noExpediente: editedText(value.noExpediente, original.noExpediente),
+    noProceso: editedText(value.noProceso, original.noProceso ?? null),
     fechaPresentacionDemanda: editedText(
       value.fechaPresentacionDemanda,
       original.fechaPresentacionDemanda,
@@ -89,14 +98,15 @@ export function personUpdate(
     throw new Error('Revise los campos del demandado y su versión.');
   const value = form.getRawValue();
   if (financial && baseKeys.some((key) => !moneyPattern.test(value[key])))
-    throw new Error('Complete las cinco bases con hasta dos decimales.');
+    throw new Error('Complete las seis conceptos con hasta dos decimales.');
   if (value.montoDemanda !== '' && !moneyPattern.test(value.montoDemanda))
     throw new Error('Revise el monto de demanda.');
   return {
     casoId: original.casoId,
     version: original.version,
     nombre: value.nombre === original.nombre ? original.nombre : value.nombre.trim(),
-    montoDemanda: value.montoDemanda === '' ? null : Number(value.montoDemanda),
+    montoDemanda: original.montoDemanda,
+    costasProcesales: financial ? Number(value.costasProcesales) : original.costasProcesales,
     capital: financial ? Number(value.capital) : original.capital,
     gastosAdministrativos: financial
       ? Number(value.gastosAdministrativos)

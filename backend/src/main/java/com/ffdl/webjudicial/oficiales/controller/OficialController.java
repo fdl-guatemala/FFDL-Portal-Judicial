@@ -19,7 +19,10 @@ public class OficialController {
     public List<OficialDto> listar() { return service.listar(); }
 
     @GetMapping("/{id}")
-    public OficialDto obtener(@PathVariable Integer id) { return service.obtener(id); }
+    public ResponseEntity<OficialDto> obtener(@PathVariable Integer id) {
+        var dto = service.obtener(id);
+        return ResponseEntity.ok().eTag(com.ffdl.webjudicial.catalogos.CatalogoCondicion.etiqueta(dto.id(), dto.nombre())).body(dto);
+    }
 
     @PostMapping
     public ResponseEntity<OficialDto> crear(@Valid @RequestBody OficialDto dto) {
@@ -28,8 +31,9 @@ public class OficialController {
     }
 
     @PutMapping("/{id}")
-    public OficialDto actualizar(@PathVariable Integer id, @Valid @RequestBody OficialDto dto) {
-        return service.actualizar(id, dto);
+    public OficialDto actualizar(@PathVariable Integer id, @Valid @RequestBody OficialDto dto,
+                                      @RequestHeader(value = "If-Match", required = false) String condicion) {
+        return service.actualizar(id, dto, condicion);
     }
 
     @DeleteMapping("/{id}")

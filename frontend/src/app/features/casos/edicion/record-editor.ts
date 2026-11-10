@@ -27,6 +27,7 @@ import { Loading } from '../../../components/loading/loading';
 import { Field, Option, Profile } from '../../../core/models/prototype';
 import { caseForm, defendantForm, defendantFields } from '../registro/registro-form';
 import { feature } from '../casos.config';
+import { montoCalculado } from '../registro/importe-calculado';
 import {
   baseKeys,
   caseUpdate,
@@ -93,12 +94,21 @@ export class RecordEditor {
   readonly success = signal(false);
   readonly caseForm = caseForm();
   readonly personForm = defendantForm();
+  private readonly personValues = toSignal(
+    this.personForm.valueChanges.pipe(map(() => this.personForm.getRawValue())),
+    { initialValue: this.personForm.getRawValue() },
+  );
   readonly general = feature.fields.filter(
     (f) => !f.readonly && !['sucursalId', 'grupoId'].includes(f.key) && f.type !== 'checkbox',
   );
   readonly flags = feature.fields.filter((f) => f.type === 'checkbox');
   readonly currentCaseFields = [...this.general, ...this.flags];
-  readonly personFields = defendantFields.filter((f) => ['nombre', 'montoDemanda'].includes(f.key));
+  readonly personFields = defendantFields.filter((f) => ['nombre'].includes(f.key));
+  montoPreview() {
+    return this.financial()
+      ? montoCalculado(this.personValues())
+      : String(this.record()?.person?.montoDemanda ?? 'Desconocido');
+  }
   readonly baseFields = defendantFields.filter((f) => baseKeys.some((key) => key === f.key));
   readonly confirm = viewChild.required<ConfirmDialog>('confirm');
   readonly dialogTitle = signal('');
@@ -304,7 +314,7 @@ export class RecordEditor {
       if (
         !(await this.ask(
           'Descartar cambios financieros',
-          'Se restaurarán las cinco bases originales. Sus otros cambios se conservarán. ¿Desea continuar?',
+          'Se restaurarán las seis conceptos originales. Sus otros cambios se conservarán. ¿Desea continuar?',
         ))
       )
         return;
@@ -352,7 +362,7 @@ export class RecordEditor {
         if (
           !(await this.ask(
             'Confirmar cambio financiero',
-            'Al guardar, el servidor recalculará el saldo, las costas procesales y el total a cobrar. Los nuevos resultados podrían diferir de los valores históricos. ¿Desea guardar estos cambios?',
+            'Al guardar, el servidor recalculará el monto de demanda, el saldo y el total a cobrar. Los nuevos resultados podrían diferir de los valores históricos. ¿Desea guardar estos cambios?',
           ))
         )
           return;

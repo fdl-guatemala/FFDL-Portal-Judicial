@@ -4,6 +4,26 @@ Permite a un Admin consultar PostgreSQL con el alcance de cualquiera de los siet
 roles y una sucursal existente. No inicia sesion como otra cuenta ni modifica
 usuarios, contrasenas, roles, sucursales o expedientes. No requiere cuentas DEV.
 
+## Recuperación al cambiar de equipo
+
+El selector no fue eliminado: `Navbar` lo muestra cuando `/api/auth/me` devuelve
+`vistaPrevia.disponible=true`. La configuración base mantiene la bandera apagada y
+el perfil `dev` no la activa. Las opciones de ejecución locales del IDE no viajan
+con Git; deben configurarse nuevamente en cada equipo.
+
+Para iniciarlo explícitamente desde una terminal con las variables de conexión
+ya configuradas, ejecutar desde la raíz del repositorio:
+
+```bash
+bash backend/vista-previa-local.sh
+```
+
+El script establece únicamente las opciones locales de seguridad indicadas abajo.
+No carga `.env`, no cambia credenciales ni crea usuarios. Iniciar sesión normalmente
+como **Admin** y abrir **Cambiar rol — Vista previa**. Si ya hay un backend escuchando
+en el mismo puerto, detenerlo manualmente antes de usar este inicio alternativo.
+No se ejecuta automáticamente ni se utiliza en producción.
+
 ## Activacion explicita
 
 Esta entrega deja la herramienta **desactivada**. En la configuracion de ejecucion
@@ -205,3 +225,13 @@ El acceso denegado a la ficha individual proced?a de la lista de rutas de
 Session.canVisit: omit?a /demandados/:id y permissionGuard redirig?a antes del
 GET. Se permite ?nicamente la consulta individual conectada, conservando el
 bloqueo de rutas de edici?n y de m?dulos pendientes durante la vista previa.
+
+## Catálogos conectados (Entrega 3)
+
+La vista previa permite consultar Estados, Oficiales, Tipos de juicio y Tipos de
+garantía; todas sus rutas de creación y edición permanecen bloqueadas. Los rótulos
+de navegación ya no los presentan como pantallas pendientes. El distintivo de la
+cabecera indica el rol simulado y solo lectura. Se conserva al Admin original, su
+caducidad y su sesión; únicamente cambia el contexto temporal ya existente del
+servidor. No se modifica la identidad, JWT, roles ni datos del usuario. Para probar
+escrituras reales se requieren cuentas de prueba con sus roles reales.

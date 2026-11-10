@@ -29,10 +29,12 @@ import { RolVistaPrevia } from '../../core/models/auth-api';
     <span class="identity">{{ session.user()?.nombre }} · {{ session.profile().rol }}</span>
     @if (session.preview()?.disponible) {
       <button type="button" class="change-role" (click)="open()" aria-haspopup="dialog">
-        Cambiar rol
+        Cambiar rol — Vista previa
       </button>
       @if (session.readOnly()) {
-        <span class="preview-badge" role="status">Vista previa · Solo lectura</span>
+        <span class="preview-badge" role="status"
+          >Vista previa · {{ session.profile().rol }} · Solo lectura</span
+        >
         <button type="button" (click)="apply(null)" [disabled]="session.contextChanging()">
           Volver a Admin
         </button>
@@ -92,7 +94,7 @@ import { RolVistaPrevia } from '../../core/models/auth-api';
             <button
               type="submit"
               class="apply-preview"
-              [disabled]="!roleId() || (!globalRole() && !branchId())"
+              [disabled]="session.contextChanging() || !roleId() || (!globalRole() && !branchId())"
             >
               Aplicar vista
             </button>

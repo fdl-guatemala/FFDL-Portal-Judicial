@@ -18,3 +18,12 @@
     margin: 24px 0 0;
   }
 }
+
+:host(.styled) .action-button.danger {
+  background: #8c2020;
+  border-color: #8c2020;
+  color: #fff;
+  &:hover {
+    background: #6d1818;
+  }
+}

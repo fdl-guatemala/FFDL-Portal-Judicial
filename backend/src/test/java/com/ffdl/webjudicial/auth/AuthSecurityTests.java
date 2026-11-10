@@ -246,13 +246,22 @@ class AuthSecurityTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"roles", "sucursales", "estados", "tiposJuicio", "tiposGarantia", "oficiales"})
-    void catalogosSoloLecturaParaNoAdmin(String modulo) throws Exception {
+    void catalogosConservanLecturaYPutDeleteReservadosAAdmin(String modulo) throws Exception {
         String token = token(encoder, "2", Instant.now().plusSeconds(3600));
-        for (String method : List.of("POST", "PUT", "DELETE")) {
+        for (String method : List.of("PUT", "DELETE")) {
+            if (method.equals("PUT") && List.of("tiposJuicio", "tiposGarantia", "oficiales").contains(modulo)) continue;
             mvc.perform(request(HttpMethod.valueOf(method), "/api/" + modulo + (method.equals("POST") ? "" : "/1"))
                             .session(session(token)).with(csrf().asHeader())).andExpect(status().isForbidden());
         }
         mvc.perform(get("/api/" + modulo).session(session(token)).with(csrf().asHeader())).andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"roles", "sucursales", "estados"})
+    void creacionAdministrativaSigueReservadaAAdmin(String modulo) throws Exception {
+        String token = token(encoder, "2", Instant.now().plusSeconds(3600));
+        mvc.perform(post("/api/" + modulo).session(session(token)).with(csrf().asHeader()))
+                .andExpect(status().isForbidden());
     }
 
     @Test

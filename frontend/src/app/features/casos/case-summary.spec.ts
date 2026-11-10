@@ -45,6 +45,7 @@ const catalogues = [
   ['tiposGarantia', catalogueFixture.tipoGarantiaId],
   ['tiposJuicio', [...catalogueFixture.tipoJuicioId, { id: 2, nombre: 'Otro juicio' }]],
   ['oficiales', catalogueFixture.oficialId],
+  ['juzgados', []],
 ] as const;
 
 describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
@@ -174,7 +175,7 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
   it('presenta null como Sin dato y no usa actualizadoEn como última gestión', () => {
     const f = mount();
     flush();
-    f.componentInstance.selected.set(['juzgado', 'ultimaGestion', 'actualizadoEn']);
+    f.componentInstance.selected.set(['juzgadoId', 'ultimaGestion', 'actualizadoEn']);
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Sin dato');
     expect(f.componentInstance.source()[0]['ultimaGestion']).toBe('No disponible');
@@ -256,14 +257,17 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     http.expectNone('/api/grupos/20');
     http.expectNone('/api/demandados?casoId=80');
   });
-  it.each(['Admin', 'Gerencia general', 'Auditoria', 'Jefe de operaciones'])('conserva lectura global para %s', (rol) => {
-    TestBed.inject(TestSession).profile.set({ id: 10, nombre: 'Prueba', rol, sucursalId: null });
-    const f = mount();
-    flush();
-    f.detectChanges();
-    expect(f.componentInstance.source().length).toBe(2);
-    expect(!!f.nativeElement.querySelector('a[href="/casos/nuevo"]')).toBe(rol === 'Admin');
-  });
+  it.each(['Admin', 'Gerencia general', 'Auditoria', 'Jefe de operaciones'])(
+    'conserva lectura global para %s',
+    (rol) => {
+      TestBed.inject(TestSession).profile.set({ id: 10, nombre: 'Prueba', rol, sucursalId: null });
+      const f = mount();
+      flush();
+      f.detectChanges();
+      expect(f.componentInstance.source().length).toBe(2);
+      expect(!!f.nativeElement.querySelector('a[href="/casos/nuevo"]')).toBe(rol === 'Admin');
+    },
+  );
   it.each(['Asistente', 'Asesor legal', 'Gerente de sucursal'])(
     'limita presentación y catálogo de %s a su sucursal',
     (rol) => {
@@ -279,17 +283,15 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
       expect(f.componentInstance.branches().map((b) => b.id)).toEqual([1]);
     },
   );
-  it.each([
-    'Asistente',
-    'Asesor legal',
-    'Gerente de sucursal',
-    'Desconocido',
-  ])('sin sucursal no interpreta %s como global', (rol) => {
-    TestBed.inject(TestSession).profile.set({ id: 10, nombre: 'Prueba', rol, sucursalId: null });
-    const f = mount();
-    expect(f.componentInstance.source()).toEqual([]);
-    http.expectNone('/api/casos');
-  });
+  it.each(['Asistente', 'Asesor legal', 'Gerente de sucursal', 'Desconocido'])(
+    'sin sucursal no interpreta %s como global',
+    (rol) => {
+      TestBed.inject(TestSession).profile.set({ id: 10, nombre: 'Prueba', rol, sucursalId: null });
+      const f = mount();
+      expect(f.componentInstance.source()).toEqual([]);
+      http.expectNone('/api/casos');
+    },
+  );
   it('cancela la petición y oculta datos al cerrar sesión', () => {
     const f = mount();
     const request = http.expectOne('/api/casos');
@@ -383,20 +385,16 @@ describe('Listado con sesión e interceptores 3B', () => {
     };
     session.login({ correo: user.correo, contrasena: 'solo-prueba' }).subscribe();
     http.expectOne('/api/auth/csrf').flush(null);
-    http
-      .expectOne('/api/auth/login')
-      .flush({
-        expiresAt: new Date(Date.now() + 3600000).toISOString(),
-        persistente: false,
-        usuario: user,
-      });
-    http
-      .expectOne('/api/auth/me')
-      .flush({
-        usuario: user,
-        expiresAt: new Date(Date.now() + 3600000).toISOString(),
-        persistente: false,
-      });
+    http.expectOne('/api/auth/login').flush({
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      persistente: false,
+      usuario: user,
+    });
+    http.expectOne('/api/auth/me').flush({
+      usuario: user,
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      persistente: false,
+    });
     const f = TestBed.createComponent(CaseSummary);
     f.detectChanges();
     const request = http.expectOne('/api/casos');

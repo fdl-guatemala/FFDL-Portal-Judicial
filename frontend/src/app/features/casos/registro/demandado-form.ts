@@ -1,12 +1,23 @@
-import { Component, input } from '@angular/core';
+import { Component, effect, input, signal } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { FormField } from '../../../components/form-field/form-field';
+import { montoCalculado } from './importe-calculado';
 import { DefendantForm, defendantFields, moneyKeys } from './registro-form';
 
 @Component({
   selector: 'app-demandado-registro',
   imports: [FormField],
   styles: `
+    .field input.calculated-amount {
+      background: #fff5d7;
+      color: #00234b;
+      font-weight: 600;
+    }
+    .calculated-help {
+      color: #526581;
+      font-size: 12px;
+      margin: 6px 0 0;
+    }
     .form-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px 32px;
@@ -19,12 +30,27 @@ import { DefendantForm, defendantFields, moneyKeys } from './registro-form';
   `,
   template: `<div class="form-grid">
     @for (field of fields; track field.key) {
-      <app-form-field
-        [field]="field"
-        [control]="control(field.key)"
-        [idPrefix]="prefix()"
-        [inputMode]="moneyKeys.includes(field.key) ? 'decimal' : null"
-      />
+      @if (field.key === 'montoDemanda') {
+        <div class="field">
+          <label [for]="prefix() + 'monto-calculado'">Monto de demanda (automático)</label>
+          <input
+            [id]="prefix() + 'monto-calculado'"
+            type="text"
+            class="calculated-amount"
+            readonly
+            [value]="preview()"
+            placeholder="Complete los seis conceptos"
+          />
+          <p class="calculated-help">El servidor confirma el importe al guardar.</p>
+        </div>
+      } @else {
+        <app-form-field
+          [field]="field"
+          [control]="control(field.key)"
+          [idPrefix]="prefix()"
+          [inputMode]="moneyKeys.includes(field.key) ? 'decimal' : null"
+        />
+      }
     }
   </div>`,
 })
@@ -33,6 +59,16 @@ export class DemandadoForm {
   readonly prefix = input.required<string>();
   readonly fields = defendantFields;
   readonly moneyKeys = moneyKeys;
+  readonly preview = signal('');
+  constructor() {
+    effect((onCleanup) => {
+      const form = this.form();
+      const refresh = () => this.preview.set(montoCalculado(form.getRawValue()));
+      refresh();
+      const subscription = form.valueChanges.subscribe(refresh);
+      onCleanup(() => subscription.unsubscribe());
+    });
+  }
   control(key: string): FormControl {
     return this.form().controls[key as keyof DefendantForm['controls']];
   }

@@ -40,6 +40,11 @@ const featureRoutes: Routes = [
     loadChildren: () => import('./features/estados/estados.routes').then((m) => m.routes),
   },
   {
+    path: 'juzgados',
+    title: 'Juzgados',
+    loadChildren: () => import('./features/juzgados/juzgados.routes').then((m) => m.routes),
+  },
+  {
     path: 'oficiales',
     title: 'Oficiales',
     loadChildren: () => import('./features/oficiales/oficiales.routes').then((m) => m.routes),

@@ -9,6 +9,7 @@ export const PROFILES: Profile[] = [
   { id: 7, nombre: 'Operaciones regionales', rol: 'Jefe de operaciones', sucursalId: 2 },
 ];
 export const MOCKS: Record<Entity, Row[]> = {
+  juzgados: [],
   roles: [
     'Admin',
     'Asistente',

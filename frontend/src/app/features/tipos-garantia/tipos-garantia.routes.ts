@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { pendingEditGuard } from '../../core/guards/pending-edit';
 
 export const routes: Routes = [
   {
@@ -7,9 +8,15 @@ export const routes: Routes = [
   },
   {
     path: 'nuevo',
+    canDeactivate: [pendingEditGuard],
     loadComponent: () => import('../catalogos/catalogo-editor').then((m) => m.CatalogoEditor),
     data: { catalog: 'tipos-garantia' },
   },
-  { path: ':id/editar', redirectTo: '', pathMatch: 'full' },
+  {
+    path: ':id/editar',
+    canDeactivate: [pendingEditGuard],
+    loadComponent: () => import('../catalogos/catalogo-editor').then((m) => m.CatalogoEditor),
+    data: { catalog: 'tipos-garantia' },
+  },
   { path: ':id', redirectTo: '', pathMatch: 'full' },
 ];

@@ -3,10 +3,11 @@ import { Service, computed, signal } from '@angular/core';
 import { PROFILES } from '../../mocks/data';
 import { Entity } from '../models/prototype';
 import { globalScope, permittedDestination, readRecords, writeEntity } from './permissions';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 
 @Service()
 export class TestSession {
+  readonly contextChanges = new Subject<void>();
   readonly contextChanging = signal(false);
   readonly preview = signal(null);
   readonly readOnly = signal(false);
@@ -31,7 +32,9 @@ export class TestSession {
     return of(this.valid());
   }
   canWrite(entity: Entity, creating = false) {
-    return this.authenticated() && writeEntity(this.profile(), entity, creating);
+    return (
+      !this.readOnly() && this.authenticated() && writeEntity(this.profile(), entity, creating)
+    );
   }
   canVisit(url: string) {
     return this.authenticated() && permittedDestination(url, this.profile());

@@ -90,6 +90,12 @@
           <div>
             <dt>{{ f.label }}</dt>
             <dd>{{ caseValue(d.caso, f.key) }}</dd>
+            @if (f.key === 'conLugar') {
+              <dt>Cancelado</dt>
+              <dd>{{ caseValue(d.caso, 'cancelado') }}</dd>
+              <dt>Transacción</dt>
+              <dd>{{ caseValue(d.caso, 'transaccion') }}</dd>
+            }
           </div>
         }
       </dl>
@@ -145,6 +151,12 @@
           <div>
             <dt>{{ f.label }}</dt>
             <dd>{{ caseValue(d.caso, f.key) }}</dd>
+            @if (f.key === 'conLugar') {
+              <dt>Cancelado</dt>
+              <dd>{{ caseValue(d.caso, 'cancelado') }}</dd>
+              <dt>Transacción</dt>
+              <dd>{{ caseValue(d.caso, 'transaccion') }}</dd>
+            }
           </div>
         }
       </dl>

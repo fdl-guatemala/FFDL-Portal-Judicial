@@ -2,6 +2,7 @@ import { Registro } from './registro';
 import { RegistroRespuesta } from '../../../core/models/registro-api';
 
 export const catalogueFixture = {
+  juzgadoId: [],
   sucursalId: [
     { id: 1, codigo: 'A', nombre: 'Sucursal real A' },
     { id: 2, codigo: 'B', nombre: 'Sucursal real B' },
@@ -21,6 +22,9 @@ export const registrationFixture: RegistroRespuesta = {
     tipoGarantiaId: null,
     fechaTrasladoJuridico: '2026-11-04',
     juzgado: null,
+    juzgadoId: null,
+    noProceso: null,
+    transaccion: false,
     noExpediente: 'REAL-10',
     oficialId: null,
     tipoJuicioId: null,
@@ -65,14 +69,12 @@ export function fillRegistration(component: Registro) {
     fechaTrasladoJuridico: '2026-11-04',
     noExpediente: 'REAL-10',
   });
-  component.demandados
-    .at(0)
-    .patchValue({
-      nombre: 'Persona real',
-      capital: '100.00',
-      gastosAdministrativos: '20',
-      mora: '5',
-      gastosCobranza: '10',
-      edictos: '3',
-    });
+  component.demandados.at(0).patchValue({
+    nombre: 'Persona real',
+    capital: '100.00',
+    gastosAdministrativos: '20',
+    mora: '5',
+    gastosCobranza: '10',
+    edictos: '3',
+  });
 }

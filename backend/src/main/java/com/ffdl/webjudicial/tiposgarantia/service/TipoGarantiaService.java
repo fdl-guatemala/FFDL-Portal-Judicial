@@ -19,12 +19,14 @@ public class TipoGarantiaService {
     private final TipoGarantiaRepository repository;
     private final AccesoExpedientes acceso;
     private final AuditoriaService auditoria;
+    private final com.ffdl.webjudicial.catalogos.CatalogoReferencias referencias;
 
     public TipoGarantiaService(TipoGarantiaRepository repository, AccesoExpedientes acceso,
-                               AuditoriaService auditoria) {
+                               AuditoriaService auditoria, com.ffdl.webjudicial.catalogos.CatalogoReferencias referencias) {
         this.repository = repository;
         this.acceso = acceso;
         this.auditoria = auditoria;
+        this.referencias = referencias;
     }
 
     public List<TipoGarantiaDto> listar() {
@@ -44,18 +46,30 @@ public class TipoGarantiaService {
     }
 
     @Transactional
-    public TipoGarantiaDto actualizar(Integer id, TipoGarantiaDto dto) {
-        acceso.escrituraAdministrativa();
-        TipoGarantia tipo = buscar(id);
+    public TipoGarantiaDto actualizar(Integer id, TipoGarantiaDto dto, String condicion) {
+        var alcance = acceso.escrituraCatalogo();
+        TipoGarantia tipo = repository.buscarParaEditar(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro no encontrado"));
+        com.ffdl.webjudicial.catalogos.CatalogoCondicion.exigir(condicion, id, tipo.getNombre());
         validarNombre(dto.nombre(), id);
+        String anterior = tipo.getNombre();
         tipo.setNombre(dto.nombre());
-        return toDto(repository.save(tipo));
+        repository.saveAndFlush(tipo);
+        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "ACTUALIZAR", "tipos_garantia",
+                id, java.util.Map.of("nombre", anterior), java.util.Map.of("nombre", tipo.getNombre()), null));
+        return toDto(tipo);
     }
 
     @Transactional
     public void eliminar(Integer id) {
-        acceso.escrituraAdministrativa();
-        repository.delete(buscar(id));
+        var alcance = acceso.eliminacionCatalogo();
+        var registro = repository.buscarParaEditar(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro no encontrado"));
+        referencias.exigirSinReferencias("tipos_garantia", id, registro.getNombre());
+        repository.delete(registro);
+        repository.flush();
+        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "ELIMINAR", "tipos_garantia",
+                id, java.util.Map.of("nombre", registro.getNombre()), null, null));
     }
 
     private TipoGarantia buscar(Integer id) {
@@ -64,6 +78,8 @@ public class TipoGarantiaService {
     }
 
     private void validarNombre(String nombre, Integer id) {
+        if (nombre == null || nombre.isBlank() || nombre.length() > 80)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nombre inválido");
         boolean existe = id == null ? repository.existsByNombre(nombre) : repository.existsByNombreAndIdNot(nombre, id);
         if (existe) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un tipo de garantia con ese nombre");
     }

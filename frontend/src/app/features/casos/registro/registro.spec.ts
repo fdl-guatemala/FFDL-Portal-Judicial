@@ -50,7 +50,8 @@ describe('Registro completo de expedientes', () => {
     expect(request.request.body.demandados).toHaveLength(1);
     expect(request.request.body.demandados[0]).toEqual({
       nombre: 'Persona real',
-      montoDemanda: null,
+      montoDemanda: 638,
+      costasProcesales: 500,
       capital: 100,
       gastosAdministrativos: 20,
       mora: 5,
@@ -61,14 +62,7 @@ describe('Registro completo de expedientes', () => {
     });
     for (const key of ['id', 'version', 'grupoId', 'actualizadoEn'])
       expect(request.request.body.caso).not.toHaveProperty(key);
-    for (const key of [
-      'id',
-      'casoId',
-      'version',
-      'saldoSistema',
-      'costasProcesales',
-      'totalCobrar',
-    ])
+    for (const key of ['id', 'casoId', 'version', 'saldoSistema', 'totalCobrar'])
       expect(request.request.body.demandados[0]).not.toHaveProperty(key);
     expect(form.submitting()).toBe(true);
     request.flush(registrationFixture);
@@ -133,7 +127,7 @@ describe('Registro completo de expedientes', () => {
       form.demandados.at(0).controls[key].setValue('0');
     }
     form.requestReview();
-    expect(form.review()?.demandados[0].montoDemanda).toBeNull();
+    expect(form.review()?.demandados[0].montoDemanda).toBe(500);
     expect(form.review()?.demandados[0].capital).toBe(0);
   });
   it('valida referencias, fecha, correlativo y nombre', () => {
@@ -158,18 +152,13 @@ describe('Registro completo de expedientes', () => {
     expect(form.review()).toBeNull();
     http.expectNone('/api/casos/registro-completo');
   });
-  it('interpreta el correlativo escrito en el control como entero numérico', () => {
+  it('el correlativo se asigna en backend y no tiene ingreso manual', () => {
     const { form, fixture } = setup();
     fillRegistration(form);
-    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      '#field-registro-correlativo',
-    )!;
-    input.value = '12';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(form.caso.controls.correlativo.value).toBe(12);
+    expect(fixture.nativeElement.querySelector('#field-registro-correlativo')).toBeNull();
+    form.caso.controls.correlativo.setValue(990001);
     form.requestReview();
-    expect(form.review()?.caso.correlativo).toBe(12);
+    expect(form.review()?.caso.correlativo).toBeUndefined();
   });
   it('rechaza código y nombre de grupo vacíos o fuera de longitud', () => {
     const { form } = setup();
@@ -293,7 +282,7 @@ describe('Registro completo de expedientes', () => {
     http.expectOne('/api/casos/registro-completo').error(new ProgressEvent('error'));
     expect(form.uncertain()).toBe(true);
     expect(form.error()).toContain('podría haberse creado');
-    expect(form.error()).toContain('correlativo 10');
+    expect(form.error()).toContain('sucursal 1');
     expect(form.form.getRawValue()).toEqual(before);
     form.requestReview();
     form.save();

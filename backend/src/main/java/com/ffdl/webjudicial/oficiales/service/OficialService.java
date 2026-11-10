@@ -19,12 +19,14 @@ public class OficialService {
     private final OficialRepository repository;
     private final AccesoExpedientes acceso;
     private final AuditoriaService auditoria;
+    private final com.ffdl.webjudicial.catalogos.CatalogoReferencias referencias;
 
     public OficialService(OficialRepository repository, AccesoExpedientes acceso,
-                          AuditoriaService auditoria) {
+                          AuditoriaService auditoria, com.ffdl.webjudicial.catalogos.CatalogoReferencias referencias) {
         this.repository = repository;
         this.acceso = acceso;
         this.auditoria = auditoria;
+        this.referencias = referencias;
     }
 
     public List<OficialDto> listar() {
@@ -44,18 +46,30 @@ public class OficialService {
     }
 
     @Transactional
-    public OficialDto actualizar(Integer id, OficialDto dto) {
-        acceso.escrituraAdministrativa();
-        Oficial oficial = buscar(id);
+    public OficialDto actualizar(Integer id, OficialDto dto, String condicion) {
+        var alcance = acceso.escrituraCatalogo();
+        Oficial oficial = repository.buscarParaEditar(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro no encontrado"));
+        com.ffdl.webjudicial.catalogos.CatalogoCondicion.exigir(condicion, id, oficial.getNombre());
         validarNombre(dto.nombre(), id);
+        String anterior = oficial.getNombre();
         oficial.setNombre(dto.nombre());
-        return toDto(repository.save(oficial));
+        repository.saveAndFlush(oficial);
+        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "ACTUALIZAR", "oficiales",
+                id, java.util.Map.of("nombre", anterior), java.util.Map.of("nombre", oficial.getNombre()), null));
+        return toDto(oficial);
     }
 
     @Transactional
     public void eliminar(Integer id) {
-        acceso.escrituraAdministrativa();
-        repository.delete(buscar(id));
+        var alcance = acceso.eliminacionCatalogo();
+        var registro = repository.buscarParaEditar(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro no encontrado"));
+        referencias.exigirSinReferencias("oficiales", id, registro.getNombre());
+        repository.delete(registro);
+        repository.flush();
+        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "ELIMINAR", "oficiales",
+                id, java.util.Map.of("nombre", registro.getNombre()), null, null));
     }
 
     private Oficial buscar(Integer id) {
@@ -64,6 +78,8 @@ public class OficialService {
     }
 
     private void validarNombre(String nombre, Integer id) {
+        if (nombre == null || nombre.isBlank() || nombre.length() > 100)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nombre inválido");
         boolean existe = id == null ? repository.existsByNombre(nombre) : repository.existsByNombreAndIdNot(nombre, id);
         if (existe) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un oficial con ese nombre");
     }

@@ -50,6 +50,12 @@ public class AccesoExpedientes {
         return alcance;
     }
 
+    public Alcance eliminacionCatalogo() {
+        var alcance = escrituraCatalogo();
+        alcance.exigirAdmin();
+        return alcance;
+    }
+
     public Alcance creacionGrupo() {
         var alcance = escritura();
         if (!alcance.admin() && !EDITORES.contains(usuarios.porId(alcance.usuarioId()).rol())) throw denegado();

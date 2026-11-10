@@ -19,7 +19,10 @@ public class TipoGarantiaController {
     public List<TipoGarantiaDto> listar() { return service.listar(); }
 
     @GetMapping("/{id}")
-    public TipoGarantiaDto obtener(@PathVariable Integer id) { return service.obtener(id); }
+    public ResponseEntity<TipoGarantiaDto> obtener(@PathVariable Integer id) {
+        var dto = service.obtener(id);
+        return ResponseEntity.ok().eTag(com.ffdl.webjudicial.catalogos.CatalogoCondicion.etiqueta(dto.id(), dto.nombre())).body(dto);
+    }
 
     @PostMapping
     public ResponseEntity<TipoGarantiaDto> crear(@Valid @RequestBody TipoGarantiaDto dto) {
@@ -28,8 +31,9 @@ public class TipoGarantiaController {
     }
 
     @PutMapping("/{id}")
-    public TipoGarantiaDto actualizar(@PathVariable Integer id, @Valid @RequestBody TipoGarantiaDto dto) {
-        return service.actualizar(id, dto);
+    public TipoGarantiaDto actualizar(@PathVariable Integer id, @Valid @RequestBody TipoGarantiaDto dto,
+                                      @RequestHeader(value = "If-Match", required = false) String condicion) {
+        return service.actualizar(id, dto, condicion);
     }
 
     @DeleteMapping("/{id}")

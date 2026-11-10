@@ -5,4 +5,4 @@ export type CasoActualizacion = Omit<CasoDto, 'id' | 'actualizadoEn'>;
 export type DemandadoActualizacion = Omit<
   DemandadoDto,
   'id' | 'saldoSistema' | 'costasProcesales' | 'totalCobrar'
->;
+> & { costasProcesales?: number | null };

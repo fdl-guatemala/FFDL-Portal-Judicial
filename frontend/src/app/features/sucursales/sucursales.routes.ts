@@ -1,3 +1,11 @@
 import { feature } from './sucursales.config';
 import { integrationRoutes } from '../auxiliary/integration.routes';
-export const routes = integrationRoutes(feature);
+import { adminGuard } from '../../core/guards/access';
+export const routes = [
+  {
+    path: 'correlativos',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./correlativos').then((m) => m.Correlativos),
+  },
+  ...integrationRoutes(feature),
+];

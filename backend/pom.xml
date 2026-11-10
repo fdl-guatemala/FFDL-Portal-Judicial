@@ -120,6 +120,7 @@
 					<include>DB_judicial.sql</include>
 					<include>migrations/001_versiones.sql</include>
 					<include>migrations/002_versiones_actuaciones_documentos_usuarios.sql</include>
+					<include>migrations/003_solicitudes_presentacion.sql</include>
 				</includes>
 			</testResource>
 		</testResources>

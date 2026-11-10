@@ -39,12 +39,16 @@ public class CasoService {
     private final RelacionesExpediente relaciones;
     private final AuditoriaService auditoria;
     private final GrupoRepository grupos;
+    private final com.ffdl.webjudicial.juzgados.repository.JuzgadoRepository juzgados;
+    private final com.ffdl.webjudicial.correlativos.service.CorrelativoService correlativos;
 
     public CasoService(CasoRepository repository, SucursalRepository sucursalRepository,
                        TipoGarantiaRepository tipoGarantiaRepository,
                        OficialRepository oficialRepository, TipoJuicioRepository tipoJuicioRepository,
                        EstadoRepository estadoRepository, AccesoExpedientes acceso, RelacionesExpediente relaciones,
-                       AuditoriaService auditoria, GrupoRepository grupos) {
+                       AuditoriaService auditoria, GrupoRepository grupos,
+                       com.ffdl.webjudicial.juzgados.repository.JuzgadoRepository juzgados,
+                       com.ffdl.webjudicial.correlativos.service.CorrelativoService correlativos) {
         this.repository = repository;
         this.sucursalRepository = sucursalRepository;
         this.tipoGarantiaRepository = tipoGarantiaRepository;
@@ -55,6 +59,8 @@ public class CasoService {
         this.relaciones = relaciones;
         this.auditoria = auditoria;
         this.grupos = grupos;
+        this.juzgados = juzgados;
+        this.correlativos = correlativos;
     }
 
     public List<CasoDto> listar() {
@@ -84,10 +90,11 @@ public class CasoService {
         alcance = acceso.escritura();
         sucursalId = sucursalDestino(dto.sucursalId(), alcance);
         relaciones.grupo(dto.grupoId(), alcance);
-        validarUnicos(dto, null, sucursalId);
+        int numero = correlativos.asignar(sucursalId);
+        validarUnicos(dto, null, sucursalId, numero);
         Caso caso = new Caso(
                 buscarRelacion(sucursalRepository, sucursalId, "Sucursal"),
-                dto.correlativo(), dto.fechaTrasladoJuridico());
+                numero, dto.fechaTrasladoJuridico());
         copiar(dto, caso, alcance, sucursalId);
         if (nuevoGrupo != null) caso.setGrupo(crearGrupoNuevo(nuevoGrupo));
         repository.save(caso);
@@ -137,12 +144,17 @@ public class CasoService {
         Integer sucursalId = sucursalDestino(alcance.admin() && dto.sucursalId() == null
                 ? caso.getSucursal().getId() : dto.sucursalId(), alcance);
         Integer origenId = caso.getSucursal().getId();
+        if (dto.correlativo() != null && !Objects.equals(caso.getCorrelativo(), dto.correlativo()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El correlativo de un expediente existente no se modifica");
         boolean traslado = !Objects.equals(origenId, sucursalId);
         if (traslado) {
             alcance.exigirAdmin();
             var actual = toDto(caso);
-            if (!Objects.equals(actual.correlativo(), dto.correlativo())
+            if (dto.correlativo() != null && !Objects.equals(actual.correlativo(), dto.correlativo())
                     || !Objects.equals(actual.noExpediente(), dto.noExpediente())
+                    || !Objects.equals(actual.juzgadoId(), dto.juzgadoId())
+                    || (dto.noProceso() != null && !Objects.equals(actual.noProceso(),
+                            dto.noProceso().isBlank() ? null : dto.noProceso()))
                     || !Objects.equals(actual.grupoId(), dto.grupoId())
                     || !Objects.equals(actual.tipoGarantiaId(), dto.tipoGarantiaId())
                     || !Objects.equals(actual.oficialId(), dto.oficialId())
@@ -158,7 +170,7 @@ public class CasoService {
         relaciones.protegerGrupos(grupoActual, dto.grupoId());
         relaciones.grupo(dto.grupoId(), alcance);
         Versiones.exigir(dto.version(), caso.getVersion());
-        validarUnicos(dto, id, sucursalId);
+        validarUnicos(dto, id, sucursalId, caso.getCorrelativo());
         Map<String, Object> anterior = valores(caso);
         copiar(dto, caso, alcance, sucursalId);
         if (traslado) {
@@ -186,6 +198,9 @@ public class CasoService {
         valores.put("tipoGarantiaId", dto.tipoGarantiaId());
         valores.put("fechaTrasladoJuridico", dto.fechaTrasladoJuridico().toString());
         valores.put("juzgado", dto.juzgado());
+        valores.put("juzgadoId", dto.juzgadoId());
+        valores.put("noProceso", dto.noProceso());
+        valores.put("transaccion", dto.transaccion());
         valores.put("noExpediente", dto.noExpediente());
         valores.put("oficialId", dto.oficialId());
         valores.put("tipoJuicioId", dto.tipoJuicioId());
@@ -217,31 +232,34 @@ public class CasoService {
 
     private void copiar(CasoDto dto, Caso caso, Alcance alcance, Integer sucursalId) {
         caso.setSucursal(buscarRelacion(sucursalRepository, sucursalId, "Sucursal"));
-        caso.setCorrelativo(dto.correlativo());
+
         caso.setGrupo(relaciones.grupo(dto.grupoId(), alcance));
         caso.setNoAsistenciaFinanciera(dto.noAsistenciaFinanciera());
         caso.setTipoGarantia(buscarRelacionOpcional(tipoGarantiaRepository, dto.tipoGarantiaId(), "Tipo de garantia"));
         caso.setFechaTrasladoJuridico(dto.fechaTrasladoJuridico());
-        caso.setJuzgado(dto.juzgado());
+        caso.setJuzgadoCatalogo(buscarRelacionOpcional(juzgados, dto.juzgadoId(), "Juzgado"));
+        // El texto histórico no se sobrescribe al seleccionar o cambiar el catálogo.
+        if (dto.noProceso() != null) caso.setNoProceso(dto.noProceso().isBlank() ? null : dto.noProceso());
+        if (dto.transaccion() != null) caso.setTransaccion(dto.transaccion());
         caso.setNoExpediente(dto.noExpediente());
         caso.setOficial(buscarRelacionOpcional(oficialRepository, dto.oficialId(), "Oficial"));
         caso.setTipoJuicio(buscarRelacionOpcional(tipoJuicioRepository, dto.tipoJuicioId(), "Tipo de juicio"));
         caso.setEstado(buscarRelacionOpcional(estadoRepository, dto.estadoId(), "Estado"));
         caso.setFechaPresentacionDemanda(dto.fechaPresentacionDemanda());
-        caso.setDemandaPresentada(dto.demandaPresentada());
-        caso.setConLugar(dto.conLugar());
-        caso.setOficiosEntregadosJuzgado(dto.oficiosEntregadosJuzgado());
-        caso.setOficiosBancosPresentados(dto.oficiosBancosPresentados());
-        caso.setOficioSalarioPresentado(dto.oficioSalarioPresentado());
-        caso.setCancelado(dto.cancelado());
-        caso.setDesistido(dto.desistido());
-        caso.setArchivado(dto.archivado());
+        if (dto.demandaPresentada() != null) caso.setDemandaPresentada(dto.demandaPresentada());
+        if (dto.conLugar() != null) caso.setConLugar(dto.conLugar());
+        if (dto.oficiosEntregadosJuzgado() != null) caso.setOficiosEntregadosJuzgado(dto.oficiosEntregadosJuzgado());
+        if (dto.oficiosBancosPresentados() != null) caso.setOficiosBancosPresentados(dto.oficiosBancosPresentados());
+        if (dto.oficioSalarioPresentado() != null) caso.setOficioSalarioPresentado(dto.oficioSalarioPresentado());
+        if (dto.cancelado() != null) caso.setCancelado(dto.cancelado());
+        if (dto.desistido() != null) caso.setDesistido(dto.desistido());
+        if (dto.archivado() != null) caso.setArchivado(dto.archivado());
     }
 
-    private void validarUnicos(CasoDto dto, Integer id, Integer sucursalId) {
+    private void validarUnicos(CasoDto dto, Integer id, Integer sucursalId, Integer correlativo) {
         boolean correlativoExiste = id == null
-                ? repository.existsBySucursalIdAndCorrelativo(sucursalId, dto.correlativo())
-                : repository.existsBySucursalIdAndCorrelativoAndIdNot(sucursalId, dto.correlativo(), id);
+                ? repository.existsBySucursalIdAndCorrelativo(sucursalId, correlativo)
+                : repository.existsBySucursalIdAndCorrelativoAndIdNot(sucursalId, correlativo, id);
         if (correlativoExiste) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ya existe un caso con ese correlativo en la sucursal");
@@ -274,6 +292,6 @@ public class CasoService {
                 c.getEstado() == null ? null : c.getEstado().getId(), c.getFechaPresentacionDemanda(),
                 c.isDemandaPresentada(), c.isConLugar(), c.isOficiosEntregadosJuzgado(),
                 c.isOficiosBancosPresentados(), c.isOficioSalarioPresentado(), c.isCancelado(),
-                c.isDesistido(), c.isArchivado(), c.getActualizadoEn(), c.getVersion());
+                c.isDesistido(), c.isArchivado(), c.getActualizadoEn(), c.getVersion(), c.getJuzgadoCatalogo() == null ? null : c.getJuzgadoCatalogo().getId(), c.getNoProceso(), c.isTransaccion());
     }
 }

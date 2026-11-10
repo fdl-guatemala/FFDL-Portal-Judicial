@@ -13,6 +13,7 @@ export const feature: Feature = {
     },
     {
       key: 'correlativo',
+      readonly: true,
       label: 'Correlativo',
       type: 'number',
       required: true,
@@ -46,14 +47,20 @@ export const feature: Feature = {
       required: true,
     },
     {
-      key: 'juzgado',
+      key: 'juzgadoId',
       label: 'Juzgado',
-      type: 'text',
-      max: 150,
+      type: 'select',
+      relation: 'juzgados',
     },
     {
       key: 'noExpediente',
       label: 'Número de expediente',
+      type: 'text',
+      max: 50,
+    },
+    {
+      key: 'noProceso',
+      label: 'Número de proceso',
       type: 'text',
       max: 50,
     },
@@ -94,6 +101,12 @@ export const feature: Feature = {
       type: 'checkbox',
     },
     {
+      key: 'cancelado',
+      label: 'Cancelado',
+      type: 'checkbox',
+    },
+    { key: 'transaccion', label: 'Transacción', type: 'checkbox' },
+    {
       key: 'oficiosEntregadosJuzgado',
       label: 'Oficios entregados al juzgado',
       type: 'checkbox',
@@ -106,11 +119,6 @@ export const feature: Feature = {
     {
       key: 'oficioSalarioPresentado',
       label: 'Oficio de salario presentado',
-      type: 'checkbox',
-    },
-    {
-      key: 'cancelado',
-      label: 'Cancelado',
       type: 'checkbox',
     },
     {

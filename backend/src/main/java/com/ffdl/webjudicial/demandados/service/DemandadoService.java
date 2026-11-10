@@ -110,21 +110,27 @@ public class DemandadoService {
 
     private void copiar(DemandadoDto dto, Demandado demandado, boolean nuevo) {
         // Validar y calcular antes de mutar la entidad administrada.
-        BigDecimal capital = CalculoFinanciero.base(dto.capital());
-        BigDecimal administrativos = CalculoFinanciero.base(dto.gastosAdministrativos());
-        BigDecimal mora = CalculoFinanciero.base(dto.mora());
-        BigDecimal cobranza = CalculoFinanciero.base(dto.gastosCobranza());
-        BigDecimal edictos = CalculoFinanciero.base(dto.edictos());
-        BigDecimal montoDemanda = dto.montoDemanda() == null ? null : CalculoFinanciero.base(dto.montoDemanda());
-        boolean recalcular = nuevo || capital.compareTo(demandado.getCapital()) != 0
-                || administrativos.compareTo(demandado.getGastosAdministrativos()) != 0
-                || mora.compareTo(demandado.getMora()) != 0
-                || cobranza.compareTo(demandado.getGastosCobranza()) != 0
-                || edictos.compareTo(demandado.getEdictos()) != 0;
-        var calculado = recalcular ? CalculoFinanciero.calcular(capital, administrativos, mora, cobranza, edictos) : null;
+        BigDecimal capital = base(dto.capital(), demandado.getCapital(), nuevo);
+        BigDecimal administrativos = base(dto.gastosAdministrativos(), demandado.getGastosAdministrativos(), nuevo);
+        BigDecimal mora = base(dto.mora(), demandado.getMora(), nuevo);
+        BigDecimal cobranza = base(dto.gastosCobranza(), demandado.getGastosCobranza(), nuevo);
+        BigDecimal edictos = base(dto.edictos(), demandado.getEdictos(), nuevo);
+        BigDecimal costas = dto.costasProcesales() == null
+                ? (nuevo ? CalculoFinanciero.COSTAS_INICIALES : demandado.getCostasProcesales())
+                : CalculoFinanciero.base(dto.costasProcesales());
+        boolean recalcular = nuevo || distinto(capital, demandado.getCapital())
+                || distinto(administrativos, demandado.getGastosAdministrativos())
+                || distinto(mora, demandado.getMora())
+                || distinto(cobranza, demandado.getGastosCobranza())
+                || distinto(edictos, demandado.getEdictos())
+                || !ValoresAuditoria.iguales(java.util.Collections.singletonMap("costas", costas),
+                        java.util.Collections.singletonMap("costas", demandado.getCostasProcesales()));
+        if (recalcular && costas == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Las costas históricas son desconocidas; indique su valor antes de recalcular");
+        var calculado = recalcular ? CalculoFinanciero.calcular(capital, administrativos, mora, cobranza, edictos, costas) : null;
         demandado.setCasoId(dto.casoId());
         demandado.setNombre(dto.nombre());
-        demandado.setMontoDemanda(montoDemanda);
+        if (recalcular) demandado.setMontoDemanda(calculado.totalCobrar());
         demandado.setCapital(capital);
         demandado.setGastosAdministrativos(administrativos);
         demandado.setMora(mora);
@@ -134,8 +140,21 @@ public class DemandadoService {
             demandado.setSaldoSistema(calculado.saldoSistema());
             demandado.setCostasProcesales(calculado.costasProcesales());
         }
-        demandado.setOrigenDatos(dto.origenDatos());
-        demandado.setReferenciaOrigen(dto.referenciaOrigen());
+        if (nuevo) {
+            demandado.setOrigenDatos("MANUAL");
+            demandado.setReferenciaOrigen(dto.referenciaOrigen());
+        }
+    }
+
+    private BigDecimal base(BigDecimal entrada, BigDecimal anterior, boolean nuevo) {
+        if (!nuevo && entrada == null && anterior == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Hay una base financiera histórica desconocida; indique su valor explícitamente");
+        return CalculoFinanciero.base(!nuevo && entrada == null ? anterior : entrada);
+    }
+
+    private boolean distinto(BigDecimal valor, BigDecimal anterior) {
+        return anterior == null || valor.compareTo(anterior) != 0;
     }
 
     private Map<String, Object> valores(Demandado d) {

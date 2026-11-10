@@ -61,9 +61,16 @@
                 />
               }
             </div>
-            <p class="hint">
-              Monto de demanda vacío: desconocido. Cero escrito explícitamente: Q 0.00.
-            </p>
+            <div class="field">
+              <label for="edit-monto-automatico">Monto de demanda (automático)</label>
+              <input
+                class="calculated-amount"
+                id="edit-monto-automatico"
+                type="text"
+                readonly
+                [value]="montoPreview()"
+              />
+            </div>
             <label class="financial-toggle"
               ><input
                 id="edit-financial"
@@ -87,8 +94,7 @@
               }
             </div>
             <p class="hint">
-              Las cinco bases están bloqueadas hasta activar su modificación. No admiten valores
-              vacíos.
+              Active la modificación para editar los seis conceptos. Ninguno admite valores vacíos.
             </p>
           } @else {
             <div class="form-grid">

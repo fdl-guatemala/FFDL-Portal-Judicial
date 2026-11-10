@@ -96,16 +96,16 @@ describe('Edición real 3F (HTTP simulado)', () => {
   it('envía un PUT completo con versión original y relaciones inmutables', async () => {
     const { form } = setup();
     load();
-    form.caseForm.controls.juzgado.setValue('Nuevo juzgado');
+    form.caseForm.controls.noProceso.setValue('NP-1');
     form.caseForm.controls.sucursalId.setValue(999);
     await form.requestSave();
     await form.requestSave();
     const request = http.expectOne('/api/casos/80');
     const { id, actualizadoEn, ...expected } = caso;
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ ...expected, juzgado: 'Nuevo juzgado' });
+    expect(request.request.body).toEqual({ ...expected, noProceso: 'NP-1' });
     expect(form.record()?.caso.version).toBe(4);
-    request.flush({ ...caso, juzgado: 'Nuevo juzgado', version: 5 });
+    request.flush({ ...caso, noProceso: 'NP-1', version: 5 });
     expect(form.record()?.caso.version).toBe(5);
     expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/casos/registrados/80');
     http.expectNone((r) => r.method !== 'GET');
@@ -129,7 +129,7 @@ describe('Edición real 3F (HTTP simulado)', () => {
     form.personForm.controls.origenDatos.setValue('OTRO');
     await form.requestSave();
     const request = http.expectOne('/api/demandados/90');
-    const { id, saldoSistema, costasProcesales, totalCobrar, ...original } = person;
+    const { id, saldoSistema, totalCobrar, ...original } = person;
     expect(request.request.body).toEqual({ ...original, nombre: 'Nombre corregido' });
     request.flush({ ...person, nombre: 'Nombre corregido', version: 8 });
     expect(form.record()?.person?.saldoSistema).toBeNull();
@@ -158,7 +158,9 @@ describe('Edición real 3F (HTTP simulado)', () => {
         for (const other of baseKeys.filter((k) => k !== key))
           expect(body[other]).toBe(person[other]);
         expect(body).not.toHaveProperty('saldoSistema');
-        expect(body).not.toHaveProperty('costasProcesales');
+        expect(body.costasProcesales).toBe(
+          key === 'costasProcesales' ? 210.05 : person.costasProcesales,
+        );
         expect(body).not.toHaveProperty('totalCobrar');
         request.flush({
           ...person,
@@ -174,6 +176,7 @@ describe('Edición real 3F (HTTP simulado)', () => {
   }
   for (const key of baseKeys) {
     for (const invalid of [null, undefined, '100', -1, 1.234, 10000000000]) {
+      if (key === 'costasProcesales' && invalid === null) continue;
       it('bloquea PUT completo con base ' + key + '=' + String(invalid), async () => {
         const { form } = setup(true);
         load(true, { ...person, [key]: invalid } as unknown as DemandadoDto);
@@ -347,18 +350,21 @@ describe('Edición real 3F (HTTP simulado)', () => {
     form.answer(true);
     expect(await accepted).toBe(true);
   });
-  for (const role of [
-    'Admin',
-    'Asistente',
-    'Asesor legal',
-  ]) {
+  for (const role of ['Admin', 'Asistente', 'Asesor legal']) {
     it('habilita ' + role + ' con alcance autorizado', () => {
       const { form } = setup(true, role, role === 'Admin' ? null : 1);
       load(true);
       expect(form.record()?.person?.id).toBe(90);
     });
   }
-  for (const role of ['Gerente de sucursal', 'Jefe de operaciones', 'Gerencia general', 'Auditoria', 'Desconocido', 'Asistente']) {
+  for (const role of [
+    'Gerente de sucursal',
+    'Jefe de operaciones',
+    'Gerencia general',
+    'Auditoria',
+    'Desconocido',
+    'Asistente',
+  ]) {
     it('deniega escritura a ' + role + ' sin alcance de edición', () => {
       const { form } = setup(true, role, null);
       expect(form.record()).toBeNull();
@@ -413,7 +419,7 @@ describe('Edición real 3F (HTTP simulado)', () => {
     load();
     await form.requestSave();
     http.expectNone((r) => r.method === 'PUT');
-    form.caseForm.controls.correlativo.setValue(null);
+    form.caseForm.controls.fechaTrasladoJuridico.setValue('');
     await form.requestSave();
     expect(form.error()).toBeTruthy();
     http.expectNone((r) => r.method === 'PUT');

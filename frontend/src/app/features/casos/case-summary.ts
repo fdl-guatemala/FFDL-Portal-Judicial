@@ -185,6 +185,7 @@ export class CaseSummary {
       'tipoGarantiaId',
       'tipoJuicioId',
       'oficialId',
+      'juzgadoId',
     ] as const)
       labels.set(key, new Map(data.catalogos[key].map((item) => [item.id, item.nombre])));
     labels.set(
@@ -197,7 +198,12 @@ export class CaseSummary {
         data.catalogos.estadoId.find((estado) => estado.id === row['estadoId'])?.esFinal ?? null;
       for (const [key, lookup] of labels) {
         const id = row[key];
-        result[key] = id === null ? null : (lookup.get(Number(id)) ?? 'ID ' + id);
+        result[key] =
+          id == null
+            ? key === 'juzgadoId'
+              ? (row['juzgado'] ?? null)
+              : null
+            : (lookup.get(Number(id)) ?? 'ID ' + id);
       }
       return result;
     });

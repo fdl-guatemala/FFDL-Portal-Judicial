@@ -64,7 +64,8 @@ export class Registro {
   readonly discardDialog = viewChild.required<ConfirmDialog>('discardDialog');
   readonly allowed = computed(() => this.session.editor());
   readonly groupAllowed = computed(
-    () => this.allowed() && ['Admin', 'Asistente', 'Asesor legal'].includes(this.session.profile().rol),
+    () =>
+      this.allowed() && ['Admin', 'Asistente', 'Asesor legal'].includes(this.session.profile().rol),
   );
   readonly caso = caseForm();
   readonly grupo = new FormGroup({
@@ -85,7 +86,9 @@ export class Registro {
   });
   readonly generalFields = feature.fields
     .filter(
-      (f) => !['grupoId', 'actualizadoEn', 'version'].includes(f.key) && f.type !== 'checkbox',
+      (f) =>
+        !['grupoId', 'actualizadoEn', 'version', 'correlativo'].includes(f.key) &&
+        f.type !== 'checkbox',
     )
     .map((f) => (f.key === 'sucursalId' ? { ...f, required: true } : f));
   readonly flags = feature.fields.filter((f) => f.type === 'checkbox');
@@ -272,7 +275,7 @@ export class Registro {
           if (failure instanceof ApiError && failure.status === 0) {
             this.uncertain.set(true);
             this.error.set(
-              `No se pudo confirmar el resultado. El expediente podría haberse creado. Verifique en su sucursal el correlativo ${payload.caso.correlativo} (sucursal ${payload.caso.sucursalId}) antes de intentar nuevamente.`,
+              `No se pudo confirmar el resultado. El expediente podría haberse creado. Revise los expedientes recientes de la sucursal ${payload.caso.sucursalId} antes de intentar nuevamente.`,
             );
           } else
             this.error.set(

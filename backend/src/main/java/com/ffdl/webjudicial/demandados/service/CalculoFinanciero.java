@@ -5,10 +5,10 @@ import java.math.RoundingMode;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Calculos individuales. Entradas de dos decimales; costas HALF_UP antes de sumar el total. */
+/** Importes individuales: seis conceptos, sin porcentajes ni suma de metadatos. */
 public final class CalculoFinanciero {
     private static final BigDecimal LIMITE = new BigDecimal("9999999999.99");
-    private static final BigDecimal PORCENTAJE = new BigDecimal("0.10");
+    public static final BigDecimal COSTAS_INICIALES = new BigDecimal("500.00");
 
     private CalculoFinanciero() {}
 
@@ -30,8 +30,13 @@ public final class CalculoFinanciero {
 
     public static Resultado calcular(BigDecimal capital, BigDecimal administrativos, BigDecimal mora,
                                      BigDecimal cobranza, BigDecimal edictos) {
+        return calcular(capital, administrativos, mora, cobranza, edictos, COSTAS_INICIALES);
+    }
+
+    public static Resultado calcular(BigDecimal capital, BigDecimal administrativos, BigDecimal mora,
+                                     BigDecimal cobranza, BigDecimal edictos, BigDecimal costasIngresadas) {
         BigDecimal saldo = base(capital).add(base(administrativos)).add(base(mora));
-        BigDecimal costas = saldo.add(base(cobranza)).multiply(PORCENTAJE).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal costas = base(costasIngresadas);
         BigDecimal total = total(saldo, cobranza, costas, edictos);
         validar(saldo);
         validar(costas);

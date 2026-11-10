@@ -58,6 +58,7 @@ class ProteccionServiciosTests {
         admin = usuario("Admin");
         otro = usuario("Asistente");
         caso = casos.save(new Caso(sucursal, 1, LocalDate.of(2026, 1, 1)));
+        caso.setDemandaPresentada(false);
         evento = new Auditoria(admin, "CREAR", "casos", caso.getId());
         evento.setValorNuevo(Map.of("correlativo", 1));
         eventos.saveAndFlush(evento);
@@ -251,6 +252,7 @@ class ProteccionServiciosTests {
         var editado = demandados.actualizar(creado.id(), datosPersona(caso.getId(), "Editado", "20", sinCambios.version()));
         assertThat(eventos.findByTablaAndRegistroIdOrderByFechaDesc("demandados", creado.id())).hasSize(2);
         var destino = casos.save(new Caso(sucursal, 2, LocalDate.of(2026, 1, 1)));
+        destino.setDemandaPresentada(false);
         var entrada = datosPersona(destino.getId(), "Reasignado", "30", editado.version());
         demandados.actualizar(creado.id(), new com.ffdl.webjudicial.demandados.dto.DemandadoDto(null, entrada.casoId(), entrada.nombre(),
                 entrada.montoDemanda(), entrada.capital(), null, null, null, null, null, null, "MANUAL", "OTRA", entrada.version()));
@@ -259,7 +261,7 @@ class ProteccionServiciosTests {
         var cambio = registros.stream().filter(e -> e.getAccion().equals("CAMBIO_CASO")).findFirst().orElseThrow();
         assertThat(cambio.getValorAnterior()).containsEntry("nombre", "Editado").containsEntry("casoId", caso.getId());
         assertThat(cambio.getValorNuevo()).containsEntry("nombre", "Reasignado").containsEntry("casoId", destino.getId())
-                .containsEntry("origenDatos", "MANUAL").containsEntry("referenciaOrigen", "OTRA");
+                .containsEntry("origenDatos", "MANUAL").containsEntry("referenciaOrigen", "REF");
         assertThat(new java.math.BigDecimal(cambio.getValorNuevo().get("capital").toString())).isEqualByComparingTo("30");
         assertThat(registros).allSatisfy(e -> assertThat(e.getUsuario().getId()).isEqualTo(admin.getId()));
     }
@@ -301,6 +303,7 @@ class ProteccionServiciosTests {
         assertThat(eventos.findByTablaAndRegistroIdOrderByFechaDesc("documentos", doc.id())).hasSize(1);
         autenticar(admin);
         var destino = casos.save(new Caso(sucursal, 2, LocalDate.of(2026, 1, 1)));
+        destino.setDemandaPresentada(false);
         documentos.actualizar(doc.id(), new com.ffdl.webjudicial.documentos.dto.DocumentoDto(null, destino.getId(), null, "Editado", "/nuevo", "application/pdf", 10, admin.getId(), null, 0L));
         var registros = eventos.findByTablaAndRegistroIdOrderByFechaDesc("documentos", doc.id());
         assertThat(registros).hasSize(2);

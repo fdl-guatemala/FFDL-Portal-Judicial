@@ -70,10 +70,11 @@ export class Sidebar {
     ['usuarios', 'Usuarios · en integración'],
     ['roles', 'Roles · en integración'],
     ['sucursales', 'Sucursales · en integración'],
-    ['estados', 'Estados · en integración'],
-    ['oficiales', 'Oficiales · en integración'],
-    ['tipos-juicio', 'Tipos de juicio · en integración'],
-    ['tipos-garantia', 'Tipos de garantía · en integración'],
+    ['estados', 'Estados'],
+    ['oficiales', 'Oficiales'],
+    ['juzgados', 'Juzgados'],
+    ['tipos-juicio', 'Tipos de juicio'],
+    ['tipos-garantia', 'Tipos de garantía'],
     ['auditoria', 'Auditoría · en integración'],
   ];
 }

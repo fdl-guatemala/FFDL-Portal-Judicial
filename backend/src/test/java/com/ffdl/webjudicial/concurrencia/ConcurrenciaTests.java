@@ -77,9 +77,11 @@ class ConcurrenciaTests {
             grupo = grupoRepo.save(new Grupo("C" + marca, "Original")).getId();
             otroGrupo = grupoRepo.save(new Grupo("D" + marca, "Libre")).getId();
             Caso primero = new Caso(a, 1, LocalDate.of(2026, 1, 1));
+        primero.setDemandaPresentada(false);
             primero.setGrupo(grupoRepo.findById(grupo).orElseThrow());
             caso = casoRepo.save(primero).getId();
-            otroCaso = casoRepo.save(new Caso(a, 2, primero.getFechaTrasladoJuridico())).getId();
+            var segundo = new Caso(a, 2, primero.getFechaTrasladoJuridico()); segundo.setDemandaPresentada(false);
+            otroCaso = casoRepo.save(segundo).getId();
             demandado = demandadoRepo.save(new Demandado(caso, "Prueba concurrente")).getId();
             admin = usuarioRepo.save(new Usuario("Admin pruebas", marca + "@example.test", "sin-login",
                     rolRepo.findByNombre("Admin").orElseThrow(), null)).getId();
@@ -102,6 +104,7 @@ class ConcurrenciaTests {
             jdbc.update("delete from grupos where id in (?,?)", grupo, otroGrupo);
             jdbc.update("delete from grupos where codigo like ?", prefijoRegistro + "%");
             jdbc.update("delete from usuarios where id in (?,?)", admin, operativo);
+            jdbc.update("delete from correlativos_sucursal where sucursal_id in (?,?)", sucursal, destinoSucursal);
             jdbc.update("delete from sucursales where id in (?,?)", sucursal, destinoSucursal);
         });
     }
@@ -157,8 +160,8 @@ class ConcurrenciaTests {
     }
 
     private CasoDto casoDto(int sede, int correlativo, Integer grupoId, String juzgado, Long version) {
-        return new CasoDto(null, sede, correlativo, grupoId, null, null, LocalDate.of(2026, 1, 1), juzgado,
-                null, null, null, null, null, false, false, false, false, false, false, false, false, null, version);
+        return new CasoDto(null, sede, correlativo, grupoId, null, null, LocalDate.of(2026, 1, 1), null,
+                juzgado, null, null, null, null, false, false, false, false, false, false, false, false, null, version);
     }
 
     private DemandadoDto demandadoDto(int padre, Long version) {
@@ -235,10 +238,10 @@ class ConcurrenciaTests {
     }
 
     @Test
-    void correlativosConcurrentesSoloPermitenUnaCreacion() throws Exception {
+    void correlativosConcurrentesAsignanNumerosDistintos() throws Exception {
         assertThat(simultaneas(() -> casos.crear(casoDto(sucursal, 99, null, "A", null)),
-                () -> casos.crear(casoDto(sucursal, 99, null, "B", null)))).containsExactlyInAnyOrder(200, 409);
-        assertThat(jdbc.queryForObject("select count(*) from casos where sucursal_id=? and correlativo=99", Integer.class, sucursal)).isEqualTo(1);
+                () -> casos.crear(casoDto(sucursal, 99, null, "B", null)))).containsExactlyInAnyOrder(200, 200);
+        assertThat(jdbc.queryForObject("select count(*) from casos where sucursal_id=? and correlativo in (351,352)", Integer.class, sucursal)).isEqualTo(2);
     }
 
     @Test
@@ -276,7 +279,7 @@ class ConcurrenciaTests {
             var escrito = jdbc.queryForMap(consulta, demandado);
             assertThat((java.math.BigDecimal) escrito.get("capital")).isEqualByComparingTo("100");
             assertThat((java.math.BigDecimal) escrito.get("saldo_sistema")).isEqualByComparingTo("100");
-            assertThat((java.math.BigDecimal) escrito.get("costas_procesales")).isEqualByComparingTo("10");
+            assertThat((java.math.BigDecimal) escrito.get("costas_procesales")).isEqualByComparingTo("500");
             assertThat(((Number) escrito.get("version")).longValue()).isEqualTo(1);
             transaccionFallida.set(jdbc.queryForObject("select txid_current()", Long.class));
             throw new IllegalStateException("Fallo simulado despues de escritura financiera");
@@ -301,7 +304,7 @@ class ConcurrenciaTests {
 
     @Test
     void intentoDeSuplantacionRevierteCambioDeNegocioYAuditoriaEnOtraTransaccion() {
-        String consulta = "select juzgado,version from casos where id=?";
+        String consulta = "select no_expediente,version from casos where id=?";
         var anterior = new TransactionTemplate(manager).execute(tx -> jdbc.queryForMap(consulta, caso));
         long eventos = jdbc.queryForObject("select count(*) from auditoria", Long.class);
         int resultado = ejecutar(operativo, () -> {
@@ -440,8 +443,8 @@ class ConcurrenciaTests {
         assertThat(simultaneas(() -> registro.registrar(registroDto(41, prefijoRegistro, false)),
                 () -> registro.registrar(registroDto(42, prefijoRegistro, false)))).containsExactlyInAnyOrder(200, 409);
         assertThat(jdbc.queryForObject("select count(*) from grupos where codigo=?", Integer.class, prefijoRegistro)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from casos where sucursal_id=? and correlativo in (41,42)", Integer.class, sucursal)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from demandados where caso_id in (select id from casos where sucursal_id=? and correlativo in (41,42))", Integer.class, sucursal)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from casos where sucursal_id=? and correlativo = 351", Integer.class, sucursal)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from demandados where caso_id in (select id from casos where sucursal_id=? and correlativo = 351)", Integer.class, sucursal)).isEqualTo(1);
     }
 
     @Test
@@ -464,7 +467,7 @@ class ConcurrenciaTests {
         var capital = (java.math.BigDecimal) fila.get("capital");
         assertThat((java.math.BigDecimal) fila.get("saldo_sistema")).isEqualByComparingTo(capital);
         assertThat((java.math.BigDecimal) fila.get("costas_procesales"))
-                .isEqualByComparingTo(capital.multiply(new java.math.BigDecimal("0.10")));
+                .isEqualByComparingTo(new java.math.BigDecimal("999"));
         assertThat(((Number) fila.get("version")).longValue()).isEqualTo(1);
     }
 }

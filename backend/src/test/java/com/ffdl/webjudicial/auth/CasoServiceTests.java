@@ -30,7 +30,9 @@ class CasoServiceTests {
     final AuditoriaService auditoria = mock(AuditoriaService.class);
     final CasoService service = new CasoService(repository, sucursales, mock(TipoGarantiaRepository.class),
             mock(OficialRepository.class), mock(TipoJuicioRepository.class), mock(EstadoRepository.class),
-            acceso, relaciones, auditoria, mock(com.ffdl.webjudicial.grupos.repository.GrupoRepository.class));
+            acceso, relaciones, auditoria, mock(com.ffdl.webjudicial.grupos.repository.GrupoRepository.class),
+            mock(com.ffdl.webjudicial.juzgados.repository.JuzgadoRepository.class),
+            mock(com.ffdl.webjudicial.correlativos.service.CorrelativoService.class));
     final AccesoExpedientes.Alcance admin = new AccesoExpedientes.Alcance(7, null, true, true);
     Caso caso;
 
@@ -40,6 +42,7 @@ class CasoServiceTests {
         ReflectionTestUtils.setField(origen, "id", 1);
         ReflectionTestUtils.setField(destino, "id", 2);
         caso = new Caso(origen, 1, LocalDate.of(2026, 1, 1));
+        caso.setDemandaPresentada(false);
         ReflectionTestUtils.setField(caso, "version", 0L);
         ReflectionTestUtils.setField(caso, "id", 10);
         when(acceso.escritura()).thenReturn(admin);
@@ -96,11 +99,11 @@ class CasoServiceTests {
     @Test
     void modificacionAuditaValoresAnterioresYNuevosSinTraslado() {
         caso.setSucursal(sucursales.findById(2).orElseThrow());
-        service.actualizar(10, dto(2, "EXP-EDITADO"));
+        service.actualizar(10, dto(1, "EXP-EDITADO"));
         verify(auditoria).crear(argThat(a -> a.usuarioId().equals(7) && a.accion().equals("MODIFICAR")
                 && a.valorAnterior().get("correlativo").equals(1)
                 && a.valorAnterior().get("noExpediente") == null
-                && a.valorNuevo().get("correlativo").equals(2)
+                && a.valorNuevo().get("correlativo").equals(1)
                 && a.valorNuevo().get("noExpediente").equals("EXP-EDITADO")));
     }
 

@@ -1,12 +1,14 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Session } from '../../core/services/session';
 import { TestSession } from '../../core/services/session.testing';
 import { CatalogoEditor } from './catalogo-editor';
+import { pendingEditGuard } from '../../core/guards/pending-edit';
+import { apiErrorInterceptor } from '../../core/http/api-error';
 
 @Component({ template: 'listado' })
 class CatalogoListadoFake {}
@@ -16,6 +18,14 @@ describe('CatalogoEditor', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
+          ...(['oficiales', 'tipos-juicio', 'tipos-garantia', 'juzgados'] as const).map(
+            (catalog) => ({
+              path: catalog + '/:id/editar',
+              component: CatalogoEditor,
+              data: { catalog },
+              canDeactivate: [pendingEditGuard],
+            }),
+          ),
           { path: 'nuevo', component: CatalogoEditor, data: { catalog: 'oficiales' } },
           { path: 'nuevo-juicio', component: CatalogoEditor, data: { catalog: 'tipos-juicio' } },
           {
@@ -23,11 +33,12 @@ describe('CatalogoEditor', () => {
             component: CatalogoEditor,
             data: { catalog: 'tipos-garantia' },
           },
+          { path: 'juzgados', component: CatalogoListadoFake },
           { path: 'oficiales', component: CatalogoListadoFake },
           { path: 'tipos-juicio', component: CatalogoListadoFake },
           { path: 'tipos-garantia', component: CatalogoListadoFake },
         ]),
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([apiErrorInterceptor])),
         provideHttpClientTesting(),
         { provide: Session, useExisting: TestSession },
       ],
@@ -103,7 +114,12 @@ describe('CatalogoEditor', () => {
   it('impide guardar a roles sin permiso', async () => {
     const session = TestBed.inject(TestSession);
     const harness = await RouterTestingHarness.create();
-    for (const rol of ['Gerente de sucursal', 'Gerencia general', 'Auditoria', 'Jefe de operaciones']) {
+    for (const rol of [
+      'Gerente de sucursal',
+      'Gerencia general',
+      'Auditoria',
+      'Jefe de operaciones',
+    ]) {
       session.profile.set({
         ...session.profile(),
         rol,
@@ -116,5 +132,134 @@ describe('CatalogoEditor', () => {
       harness.routeNativeElement!.querySelector('form')!.dispatchEvent(new Event('submit'));
       expect(TestBed.inject(HttpTestingController).match('/api/oficiales')).toHaveLength(0);
     }
+  });
+  async function edit(catalog = 'oficiales') {
+    const harness = await RouterTestingHarness.create();
+    const editor = await harness.navigateByUrl('/' + catalog + '/8/editar', CatalogoEditor);
+    const endpoint = {
+      oficiales: 'oficiales',
+      'tipos-juicio': 'tiposJuicio',
+      'tipos-garantia': 'tiposGarantia',
+      juzgados: 'juzgados',
+    }[catalog]!;
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/' + endpoint + '/8')
+      .flush({ id: 8, nombre: 'Original' }, { headers: { ETag: '"revision"' } });
+    harness.detectChanges();
+    vi.spyOn(editor.confirm(), 'open').mockImplementation(() => undefined);
+    return { harness, editor, endpoint: '/api/' + endpoint + '/8' };
+  }
+
+  for (const catalog of ['oficiales', 'tipos-juicio', 'tipos-garantia', 'juzgados']) {
+    for (const rol of ['Admin', 'Asistente', 'Asesor legal']) {
+      it('carga, confirma y edita ' + catalog + ' como ' + rol, async () => {
+        const session = TestBed.inject(TestSession);
+        session.profile.set({ ...session.profile(), rol, sucursalId: rol === 'Admin' ? null : 1 });
+        const { harness, editor, endpoint } = await edit(catalog);
+        expect(editor.name()).toBe('Original');
+        expect(
+          harness.routeNativeElement!.querySelector<HTMLInputElement>('#identificador')!.readOnly,
+        ).toBe(true);
+        editor.name.set('Modificado');
+        editor.save(new Event('submit'));
+        expect(editor.confirm().open).toHaveBeenCalledOnce();
+        expect(editor.dialogMessage()).toContain('expedientes relacionados');
+        TestBed.inject(HttpTestingController).expectNone(endpoint);
+        editor.confirmed();
+        editor.save(new Event('submit'));
+        const request = TestBed.inject(HttpTestingController).expectOne(endpoint);
+        expect(request.request.method).toBe('PUT');
+        expect(request.request.headers.get('If-Match')).toBe('"revision"');
+        expect(request.request.body).toEqual({ nombre: 'Modificado' });
+        request.flush({ id: 8, nombre: 'Modificado' });
+        await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/' + catalog));
+      });
+    }
+    it('valida vacío y longitud máxima de ' + catalog, async () => {
+      const { editor, endpoint } = await edit(catalog);
+      for (const name of [
+        '',
+        ' ',
+        'x'.repeat(catalog === 'juzgados' ? 151 : catalog === 'oficiales' ? 101 : 81),
+      ]) {
+        editor.name.set(name);
+        editor.save(new Event('submit'));
+        TestBed.inject(HttpTestingController).expectNone(endpoint);
+        expect(editor.error()).toContain('válido');
+      }
+    });
+  }
+
+  it('cancelar confirmación conserva el borrador y no escribe', async () => {
+    const { editor, endpoint } = await edit();
+    editor.name.set('Borrador');
+    editor.save(new Event('submit'));
+    editor.dismissed();
+    expect(editor.name()).toBe('Borrador');
+    TestBed.inject(HttpTestingController).expectNone(endpoint);
+  });
+
+  it('protege navegación y recarga; permite salir solo al confirmar descarte', async () => {
+    const { editor } = await edit();
+    editor.name.set('Borrador');
+    const event = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    editor.beforeUnload(event);
+    expect(event.defaultPrevented).toBe(true);
+    const router = TestBed.inject(Router);
+    const cancel = router.navigateByUrl('/oficiales');
+    await vi.waitFor(() => expect(editor.confirm().open).toHaveBeenCalledOnce());
+    editor.dismissed();
+    expect(await cancel).toBe(false);
+    const leave = router.navigateByUrl('/oficiales');
+    await vi.waitFor(() => expect(editor.confirm().open).toHaveBeenCalledTimes(2));
+    editor.confirmed();
+    expect(await leave).toBe(true);
+  });
+
+  for (const status of [400, 401, 403, 409, 412, 428, 500, 0]) {
+    it('conserva borrador ante HTTP ' + status + ' sin reintentar PUT', async () => {
+      const { editor, endpoint } = await edit();
+      editor.name.set('Borrador');
+      editor.save(new Event('submit'));
+      editor.confirmed();
+      const request = TestBed.inject(HttpTestingController).expectOne(endpoint);
+      if (status) request.flush({}, { status, statusText: 'Error' });
+      else request.error(new ProgressEvent('error'));
+      expect(editor.name()).toBe('Borrador');
+      expect(editor.error()).not.toBe('');
+      expect(editor.saving()).toBe(false);
+      TestBed.inject(HttpTestingController).expectNone(endpoint);
+    });
+  }
+
+  for (const rol of [
+    'Gerente de sucursal',
+    'Gerencia general',
+    'Auditoria',
+    'Jefe de operaciones',
+  ]) {
+    it('deniega carga y edición a ' + rol, async () => {
+      const session = TestBed.inject(TestSession);
+      session.profile.set({ ...session.profile(), rol, sucursalId: 1 });
+      const harness = await RouterTestingHarness.create();
+      const editor = await harness.navigateByUrl('/oficiales/8/editar', CatalogoEditor);
+      editor.name.set('No permitido');
+      editor.save(new Event('submit'));
+      TestBed.inject(HttpTestingController).expectNone('/api/oficiales/8');
+      expect(editor.error()).toContain('permiso');
+    });
+  }
+
+  it('no permite guardar tras fallo de carga', async () => {
+    const harness = await RouterTestingHarness.create();
+    const editor = await harness.navigateByUrl('/oficiales/8/editar', CatalogoEditor);
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/oficiales/8')
+      .flush({}, { status: 404, statusText: 'Not found' });
+    expect(editor.etag()).toBe('');
+    expect(editor.loading()).toBe(false);
+    editor.name.set('Borrador');
+    editor.save(new Event('submit'));
+    TestBed.inject(HttpTestingController).expectNone('/api/oficiales/8');
   });
 });

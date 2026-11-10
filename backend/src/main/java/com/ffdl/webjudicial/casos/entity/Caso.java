@@ -53,6 +53,23 @@ public class Caso {
     @Column(length = 150)
     private String juzgado;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "juzgado_id")
+    private com.ffdl.webjudicial.juzgados.entity.Juzgado juzgadoCatalogo;
+
+    @Column(name = "no_proceso", length = 50)
+    private String noProceso;
+
+    @Column(nullable = false)
+    private boolean transaccion;
+
+    public com.ffdl.webjudicial.juzgados.entity.Juzgado getJuzgadoCatalogo() { return juzgadoCatalogo; }
+    public void setJuzgadoCatalogo(com.ffdl.webjudicial.juzgados.entity.Juzgado valor) { juzgadoCatalogo=valor; }
+    public String getNoProceso() { return noProceso; }
+    public void setNoProceso(String valor) { noProceso=valor; }
+    public boolean isTransaccion() { return transaccion; }
+    public void setTransaccion(boolean valor) { transaccion=valor; }
+
     @Column(name = "no_expediente", length = 50)
     private String noExpediente;
 
@@ -72,7 +89,7 @@ public class Caso {
     private LocalDate fechaPresentacionDemanda;
 
     @Column(name = "demanda_presentada", nullable = false)
-    private boolean demandaPresentada;
+    private boolean demandaPresentada = true;
 
     @Column(name = "con_lugar", nullable = false)
     private boolean conLugar;

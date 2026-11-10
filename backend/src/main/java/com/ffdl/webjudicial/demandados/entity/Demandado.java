@@ -45,7 +45,7 @@ public class Demandado {
     private BigDecimal gastosCobranza = BigDecimal.ZERO;
 
     @Column(name = "costas_procesales", nullable = false, precision = 12, scale = 2)
-    private BigDecimal costasProcesales = BigDecimal.ZERO;
+    private BigDecimal costasProcesales = new BigDecimal("500.00");
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal edictos = BigDecimal.ZERO;

@@ -67,7 +67,14 @@ describe('Consulta real del registro y catálogos', () => {
     TestBed.inject(RegistroCatalogos)
       .load(true, null)
       .subscribe(() => (loaded = true));
-    for (const endpoint of ['sucursales', 'estados', 'tiposGarantia', 'tiposJuicio', 'oficiales']) {
+    for (const endpoint of [
+      'sucursales',
+      'estados',
+      'tiposGarantia',
+      'tiposJuicio',
+      'oficiales',
+      'juzgados',
+    ]) {
       http.expectOne(`/api/${endpoint}`).flush([]);
     }
     expect(loaded).toBe(true);
@@ -75,7 +82,7 @@ describe('Consulta real del registro y catálogos', () => {
   it('consulta únicamente la sucursal propia para un usuario operativo', () => {
     TestBed.inject(RegistroCatalogos).load(false, 2).subscribe();
     http.expectOne('/api/sucursales/2').flush({ id: 2, nombre: 'Sucursal propia', codigo: 'PR' });
-    for (const endpoint of ['estados', 'tiposGarantia', 'tiposJuicio', 'oficiales'])
+    for (const endpoint of ['estados', 'tiposGarantia', 'tiposJuicio', 'oficiales', 'juzgados'])
       http.expectOne(`/api/${endpoint}`).flush([]);
     http.expectNone('/api/sucursales');
   });

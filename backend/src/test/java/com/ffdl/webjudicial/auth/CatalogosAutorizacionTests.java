@@ -60,13 +60,13 @@ class CatalogosAutorizacionTests {
         assertThatThrownBy(() -> estados.actualizar(0, null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> estados.eliminar(0)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> oficiales.crear(null)).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> oficiales.actualizar(0, null)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> oficiales.actualizar(0, null, null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> oficiales.eliminar(0)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> tiposjuicio.crear(null)).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> tiposjuicio.actualizar(0, null)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> tiposjuicio.actualizar(0, null, null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> tiposjuicio.eliminar(0)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> tiposgarantia.crear(null)).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> tiposgarantia.actualizar(0, null)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> tiposgarantia.actualizar(0, null, null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> tiposgarantia.eliminar(0)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> administracion.crear(null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> administracion.actualizar(0, null)).isInstanceOf(AccessDeniedException.class);
@@ -91,9 +91,9 @@ class CatalogosAutorizacionTests {
                 .isEqualTo(nombre);
         assertThat(tiposgarantia.crear(new com.ffdl.webjudicial.tiposgarantia.dto.TipoGarantiaDto(null, nombre)).nombre())
                 .isEqualTo(nombre);
-        assertThatThrownBy(() -> oficiales.actualizar(0,
-                new com.ffdl.webjudicial.oficiales.dto.OficialDto(0, nombre)))
-                .isInstanceOf(AccessDeniedException.class);
+        var creado = oficiales.crear(new com.ffdl.webjudicial.oficiales.dto.OficialDto(null, nombre + " otro"));
+        assertThat(oficiales.actualizar(creado.id(), new com.ffdl.webjudicial.oficiales.dto.OficialDto(null, nombre + " editado"),
+                com.ffdl.webjudicial.catalogos.CatalogoCondicion.etiqueta(creado.id(), creado.nombre())).nombre()).isEqualTo(nombre + " editado");
         assertThatThrownBy(() -> oficiales.eliminar(0)).isInstanceOf(AccessDeniedException.class);
     }
 
@@ -117,20 +117,19 @@ class CatalogosAutorizacionTests {
         sucursales.actualizar(sucursalesDto.id(), new com.ffdl.webjudicial.sucursales.dto.SucursalDto(sucursalesDto.id(), nombre.substring(5), nombre + " editado"));
         assertThat(sucursales.obtener(sucursalesDto.id()).nombre()).isEqualTo(nombre + " editado");
         sucursales.eliminar(sucursalesDto.id());
-        var estadosDto = estados.crear(new com.ffdl.webjudicial.estados.dto.EstadoDto(null, nombre, false));
-        estados.actualizar(estadosDto.id(), new com.ffdl.webjudicial.estados.dto.EstadoDto(estadosDto.id(), nombre + " editado", true));
-        assertThat(estados.obtener(estadosDto.id()).nombre()).isEqualTo(nombre + " editado");
-        estados.eliminar(estadosDto.id());
+        assertThatThrownBy(() -> estados.crear(new com.ffdl.webjudicial.estados.dto.EstadoDto(null,nombre,false))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> estados.actualizar(1,new com.ffdl.webjudicial.estados.dto.EstadoDto(1,nombre,true))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> estados.eliminar(1)).isInstanceOf(AccessDeniedException.class);
         var oficialesDto = oficiales.crear(new com.ffdl.webjudicial.oficiales.dto.OficialDto(null, nombre));
-        oficiales.actualizar(oficialesDto.id(), new com.ffdl.webjudicial.oficiales.dto.OficialDto(oficialesDto.id(), nombre + " editado"));
+        oficiales.actualizar(oficialesDto.id(), new com.ffdl.webjudicial.oficiales.dto.OficialDto(oficialesDto.id(), nombre + " editado"), com.ffdl.webjudicial.catalogos.CatalogoCondicion.etiqueta(oficialesDto.id(), oficialesDto.nombre()));
         assertThat(oficiales.obtener(oficialesDto.id()).nombre()).isEqualTo(nombre + " editado");
         oficiales.eliminar(oficialesDto.id());
         var tiposjuicioDto = tiposjuicio.crear(new com.ffdl.webjudicial.tiposjuicio.dto.TipoJuicioDto(null, nombre));
-        tiposjuicio.actualizar(tiposjuicioDto.id(), new com.ffdl.webjudicial.tiposjuicio.dto.TipoJuicioDto(tiposjuicioDto.id(), nombre + " editado"));
+        tiposjuicio.actualizar(tiposjuicioDto.id(), new com.ffdl.webjudicial.tiposjuicio.dto.TipoJuicioDto(tiposjuicioDto.id(), nombre + " editado"), com.ffdl.webjudicial.catalogos.CatalogoCondicion.etiqueta(tiposjuicioDto.id(), tiposjuicioDto.nombre()));
         assertThat(tiposjuicio.obtener(tiposjuicioDto.id()).nombre()).isEqualTo(nombre + " editado");
         tiposjuicio.eliminar(tiposjuicioDto.id());
         var tiposgarantiaDto = tiposgarantia.crear(new com.ffdl.webjudicial.tiposgarantia.dto.TipoGarantiaDto(null, nombre));
-        tiposgarantia.actualizar(tiposgarantiaDto.id(), new com.ffdl.webjudicial.tiposgarantia.dto.TipoGarantiaDto(tiposgarantiaDto.id(), nombre + " editado"));
+        tiposgarantia.actualizar(tiposgarantiaDto.id(), new com.ffdl.webjudicial.tiposgarantia.dto.TipoGarantiaDto(tiposgarantiaDto.id(), nombre + " editado"), com.ffdl.webjudicial.catalogos.CatalogoCondicion.etiqueta(tiposgarantiaDto.id(), tiposgarantiaDto.nombre()));
         assertThat(tiposgarantia.obtener(tiposgarantiaDto.id()).nombre()).isEqualTo(nombre + " editado");
         tiposgarantia.eliminar(tiposgarantiaDto.id());
     }

@@ -71,9 +71,7 @@ export class Session {
   readonly branchLabel = computed(() => {
     const id = this.profile().sucursalId;
     if (this.global()) return 'Alcance global';
-    return id != null
-      ? (this.branchName() ?? `Sucursal ${id}`)
-      : 'Sin sucursal asignada';
+    return id != null ? (this.branchName() ?? `Sucursal ${id}`) : 'Sin sucursal asignada';
   });
 
   constructor() {
@@ -217,7 +215,7 @@ export class Session {
       // Solo pantallas conectadas a la API. No presentar mocks como evidencia de permisos.
       const path = url.split(/[?#]/, 1)[0];
       if (
-        !/^\/(dashboard|acceso-denegado|casos(?:\/(?:registrados\/)?[1-9]\d*)?|demandados\/[1-9]\d*|actuaciones(?:\/[1-9]\d*)?)$/.test(
+        !/^\/(dashboard|acceso-denegado|estados|oficiales|tipos-juicio|tipos-garantia|juzgados|casos(?:\/(?:registrados\/)?[1-9]\d*)?|demandados\/[1-9]\d*|actuaciones(?:\/[1-9]\d*)?)$/.test(
           path,
         )
       )

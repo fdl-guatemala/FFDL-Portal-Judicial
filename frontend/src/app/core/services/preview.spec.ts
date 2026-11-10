@@ -88,12 +88,20 @@ describe('Vista previa real de permisos', () => {
     'Jefe de operaciones',
   ]) {
     it(`recarga ${rol} desde me, conserva al Admin y nunca permite escritura`, () => {
-      const global = ['Admin', 'Gerencia general', 'Auditoria', 'Jefe de operaciones'].includes(rol);
+      const global = ['Admin', 'Gerencia general', 'Auditoria', 'Jefe de operaciones'].includes(
+        rol,
+      );
       restore(vista(rol, global ? null : 160));
       expect(session.user()?.rol).toBe('Admin');
       expect(session.profile().rol).toBe(rol);
       expect(session.global()).toBe(global);
       expect(session.canWrite('casos')).toBe(false);
+      for (const catalog of ['oficiales', 'tipos-juicio', 'tipos-garantia'] as const) {
+        expect(session.canVisit('/' + catalog)).toBe(true);
+        expect(session.canVisit('/' + catalog + '/8/editar')).toBe(false);
+        expect(session.canVisit('/' + catalog + '/nuevo')).toBe(false);
+        expect(session.canWrite(catalog)).toBe(false);
+      }
       expect(session.editor()).toBe(false);
       expect(session.canVisit('/casos/nuevo')).toBe(false);
       expect(session.canVisit('/casos/registrados/3')).toBe(true);

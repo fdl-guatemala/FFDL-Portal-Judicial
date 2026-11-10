@@ -277,19 +277,23 @@ export class CaseDetail {
       ![
         'correlativo',
         'fechaTrasladoJuridico',
-        'juzgado',
+        'juzgadoId',
+        'noProceso',
         'noExpediente',
         'oficialId',
         'tipoJuicioId',
         'tipoGarantiaId',
         'sucursalId',
+        'cancelado',
+        'transaccion',
       ].includes(f.key),
   );
   readonly processFields = [
     'correlativo',
     'fechaTrasladoJuridico',
-    'juzgado',
+    'juzgadoId',
     'noExpediente',
+    'noProceso',
     'oficialId',
     'tipoJuicioId',
     'tipoGarantiaId',
@@ -328,6 +332,7 @@ export class CaseDetail {
     return day + '/' + month + '/' + year + (time ? ' · ' + time : '');
   }
   caseValue(caso: CasoDto, key: string): string {
+    if (key === 'juzgadoId' && !caso.juzgadoId) return caso.juzgado ?? 'Sin dato';
     const value = caso[key as keyof CasoDto];
     if (value == null || value === '') return 'Sin dato';
     if (typeof value === 'boolean') return value ? 'Sí' : 'No';

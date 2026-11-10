@@ -1,6 +1,9 @@
 import { CasoDto, DemandadoDto, GrupoDto } from './expediente-api';
 
-export type CasoNuevo = Omit<CasoDto, 'id' | 'grupoId' | 'actualizadoEn' | 'version'>;
+export type CasoNuevo = Omit<
+  CasoDto,
+  'id' | 'grupoId' | 'actualizadoEn' | 'version' | 'correlativo'
+> & { correlativo?: number };
 export interface GrupoNuevo {
   codigo: string;
   nombre: string;
@@ -12,6 +15,7 @@ export interface DemandadoRegistro {
   gastosAdministrativos: number;
   mora: number;
   gastosCobranza: number;
+  costasProcesales?: number | null;
   edictos: number;
   origenDatos: string | null;
   referenciaOrigen: string | null;

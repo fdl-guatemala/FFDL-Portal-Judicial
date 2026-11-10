@@ -24,6 +24,7 @@ export class RegistroCatalogos {
       estadoId: this.http.get<EstadoDto[]>(apiUrl(this.base, 'estados')),
       tipoGarantiaId: this.http.get<CatalogoDto[]>(apiUrl(this.base, 'tiposGarantia')),
       tipoJuicioId: this.http.get<CatalogoDto[]>(apiUrl(this.base, 'tiposJuicio')),
+      juzgadoId: this.http.get<CatalogoDto[]>(apiUrl(this.base, 'juzgados')),
       oficialId: this.http.get<CatalogoDto[]>(apiUrl(this.base, 'oficiales')),
     });
   }

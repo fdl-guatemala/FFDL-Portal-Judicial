@@ -17,10 +17,11 @@ import { Component, ElementRef, input, output, viewChild } from '@angular/core';
         [class.action-button]="styled()"
         [class.primary]="styled() && !warning()"
         [class.warning]="styled() && warning()"
+        [class.danger]="styled() && danger()"
         type="button"
         (click)="dialog.close(); confirmed.emit()"
       >
-        Confirmar
+        {{ confirmLabel() }}
       </button>
     </div>
   </dialog>`,
@@ -28,6 +29,8 @@ import { Component, ElementRef, input, output, viewChild } from '@angular/core';
 export class ConfirmDialog {
   readonly styled = input(false);
   readonly warning = input(false);
+  readonly danger = input(false);
+  readonly confirmLabel = input('Confirmar');
   readonly title = input('Confirmar operación simulada');
   readonly titleId = input('confirm-title');
   readonly message = input('Los cambios se guardarán solo en memoria.');
