@@ -78,14 +78,17 @@ public class UsuarioService {
         Usuario usuario = buscarBloqueado(id);
         Versiones.exigir(dto.version(), usuario.getVersion());
         validarCorreo(dto.correo(), id);
-        Contrasenas.validar(dto.contrasena());
+        if (dto.contrasena() != null && !dto.contrasena().isBlank()) {
+            Contrasenas.validar(dto.contrasena());
+        }
         var rol = buscarRol(dto.rolId());
         var sucursal = buscarSucursal(dto.sucursalId());
         validarAdminActivo(usuario, rol, dto.activo() == null ? usuario.isActivo() : dto.activo());
         var anterior = valores(usuario);
         var nuevo = valores(dto.nombre(), dto.correo(), rol.getId(), sucursal == null ? null : sucursal.getId(),
                 dto.activo() == null ? usuario.isActivo() : dto.activo());
-        boolean cambiaCredencial = !passwordEncoder.matches(dto.contrasena(), usuario.getContrasenaHash());
+        boolean cambiaCredencial = dto.contrasena() != null && !dto.contrasena().isBlank()
+                && !passwordEncoder.matches(dto.contrasena(), usuario.getContrasenaHash());
         String hashNuevo = cambiaCredencial ? passwordEncoder.encode(dto.contrasena()) : usuario.getContrasenaHash();
         boolean cambiaSeguridad = cambiaCredencial || !Objects.equals(usuario.getCorreo(), dto.correo())
                 || !Objects.equals(usuario.getRol().getId(), rol.getId())

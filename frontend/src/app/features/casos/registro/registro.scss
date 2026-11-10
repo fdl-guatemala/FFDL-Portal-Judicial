@@ -52,6 +52,23 @@ h3 {
   accent-color: #00234b;
   flex-shrink: 0;
 }
+.group-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.group-select {
+  max-width: 520px;
+  margin-top: 8px;
+}
+.group-select select {
+  width: 100%;
+  min-height: 41px;
+  border: 1px solid #dfe6ef;
+  border-radius: 7px;
+  background: #fff;
+  color: #172b47;
+}
 .notes p,
 p {
   font-size: 13px;
@@ -123,7 +140,8 @@ button:disabled {
 }
 @media (max-width: 700px) {
   .case-layout aside,
-  .form-grid {
+  .form-grid,
+  .group-options {
     grid-template-columns: 1fr;
   }
   .card {

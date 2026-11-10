@@ -5,6 +5,12 @@ import com.ffdl.webjudicial.documentos.service.DocumentoService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.nio.charset.StandardCharsets;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,10 +29,36 @@ public class DocumentoController {
     @GetMapping("/{id}")
     public DocumentoDto obtener(@PathVariable Integer id) { return service.obtener(id); }
 
-    @PostMapping
-    public ResponseEntity<DocumentoDto> crear(@Valid @RequestBody DocumentoDto dto) {
-        DocumentoDto creado = service.crear(dto);
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DocumentoDto> crear(@RequestParam("archivo") MultipartFile archivo,
+                                              @RequestParam("casoId") Long casoId,
+    @RequestParam(value = "demandadoId", required = false) Long demandadoId,
+    @RequestParam("categoriaId") Long categoriaId) {
+        int caso = entero(casoId, "casoId");
+        Integer demandado = demandadoId == null ? null : entero(demandadoId, "demandadoId");
+        int categoria = entero(categoriaId, "categoriaId");
+        DocumentoDto creado = service.crear(archivo, caso, demandado, categoria);
         return ResponseEntity.created(URI.create("/api/documentos/" + creado.id())).body(creado);
+    }
+
+    @GetMapping("/{id}/descargar")
+    public ResponseEntity<Resource> descargar(@PathVariable Integer id) {
+        var archivo = service.archivo(id);
+        return ResponseEntity.ok()
+                .contentType(archivo.mediaType())
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(archivo.nombre(), StandardCharsets.UTF_8).build().toString())
+                .body(archivo.recurso());
+    }
+
+    @GetMapping("/{id}/ver")
+    public ResponseEntity<Resource> ver(@PathVariable Integer id) {
+        var archivo = service.archivo(id);
+        return ResponseEntity.ok()
+                .contentType(archivo.mediaType())
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.inline().filename(archivo.nombre(), StandardCharsets.UTF_8).build().toString())
+                .body(archivo.recurso());
     }
 
     @PutMapping("/{id}")
@@ -38,5 +70,13 @@ public class DocumentoController {
     public ResponseEntity<Void> eliminar(@PathVariable Integer id) {
         service.eliminar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private int entero(Long valor, String campo) {
+        if (valor == null || valor < 1 || valor > Integer.MAX_VALUE) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, campo + " invalido");
+        }
+        return valor.intValue();
     }
 }

@@ -16,7 +16,8 @@ export type Entity =
   | 'oficiales'
   | 'tipos-juicio'
   | 'tipos-garantia'
-  | 'juzgados';
+  | 'juzgados'
+  | 'categorias-documentos';
 export interface Field {
   key: string;
   label: string;

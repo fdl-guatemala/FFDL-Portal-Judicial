@@ -12,6 +12,9 @@ export class RegistroApi {
   create(payload: RegistroCompleto) {
     return this.http.post<RegistroRespuesta>(apiUrl(this.base, 'casos/registro-completo'), payload);
   }
+  grupos() {
+    return this.http.get<GrupoDto[]>(apiUrl(this.base, 'grupos'));
+  }
   get(id: number) {
     return this.http.get<CasoDto>(apiUrl(this.base, `casos/${id}`)).pipe(
       switchMap((caso) =>

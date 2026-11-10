@@ -3,6 +3,7 @@ package com.ffdl.webjudicial.documentos.entity;
 import com.ffdl.webjudicial.casos.entity.Caso;
 import com.ffdl.webjudicial.demandados.entity.Demandado;
 import com.ffdl.webjudicial.usuarios.entity.Usuario;
+import com.ffdl.webjudicial.categoriasdocumentos.entity.CategoriaDocumento;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.CreationTimestamp;
@@ -43,6 +44,13 @@ public class Documento {
     @Column(nullable = false, length = 100)
     private String tipo;
 
+    @Column(name = "categoria_id", nullable = false)
+    private Integer categoriaId;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "categoria_id", insertable = false, updatable = false)
+    private CategoriaDocumento categoria;
+
     @Column(name = "tamano_bytes", nullable = false)
     private Integer tamanoBytes;
 
@@ -61,11 +69,17 @@ public class Documento {
 
     public Documento(Integer casoId, Integer demandadoId, String nombre, String ruta, String tipo,
                      Integer tamanoBytes, Integer subidoPor) {
+        this(casoId, demandadoId, nombre, ruta, tipo, 5, tamanoBytes, subidoPor);
+    }
+
+    public Documento(Integer casoId, Integer demandadoId, String nombre, String ruta, String tipo,
+                     Integer categoriaId, Integer tamanoBytes, Integer subidoPor) {
         this.casoId = casoId;
         this.demandadoId = demandadoId;
         this.nombre = nombre;
         this.ruta = ruta;
         this.tipo = tipo;
+        this.categoriaId = categoriaId;
         this.tamanoBytes = tamanoBytes;
         this.subidoPor = subidoPor;
     }
@@ -83,6 +97,10 @@ public class Documento {
     public void setRuta(String ruta) { this.ruta = ruta; }
     public String getTipo() { return tipo; }
     public void setTipo(String tipo) { this.tipo = tipo; }
+    public Integer getCategoriaId() { return categoriaId; }
+    public void setCategoriaId(Integer categoriaId) { this.categoriaId = categoriaId; }
+    public CategoriaDocumento getCategoria() { return categoria; }
+    public void setCategoria(CategoriaDocumento categoria) { this.categoria = categoria; }
     public Integer getTamanoBytes() { return tamanoBytes; }
     public void setTamanoBytes(Integer tamanoBytes) { this.tamanoBytes = tamanoBytes; }
     public Integer getSubidoPor() { return subidoPor; }

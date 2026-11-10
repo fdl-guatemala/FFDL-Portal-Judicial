@@ -76,6 +76,12 @@ public class SecurityConfig {
                             .hasAnyRole("Admin", "Asistente", "Asesor legal")
                         .requestMatchers(HttpMethod.PUT, "/api/tiposJuicio/{id}", "/api/tiposGarantia/{id}", "/api/oficiales/{id}")
                             .hasAnyRole("Admin", "Asistente", "Asesor legal")
+                        .requestMatchers(HttpMethod.POST, "/api/categorias-documentos", "/api/categorias-documento")
+                            .hasAnyRole("Admin", "Asistente", "Asesor legal")
+                        .requestMatchers(HttpMethod.PUT, "/api/categorias-documentos/{id}", "/api/categorias-documento/{id}")
+                            .hasAnyRole("Admin", "Asistente", "Asesor legal")
+                        .requestMatchers(HttpMethod.DELETE, "/api/categorias-documentos/{id}", "/api/categorias-documento/{id}")
+                            .hasRole("Admin")
                         .requestMatchers("/api/estados", "/api/estados/**").denyAll()
                         .requestMatchers(catalogos()).hasRole("Admin")
                         .anyRequest().denyAll()
@@ -88,7 +94,10 @@ public class SecurityConfig {
     private static String[] catalogos() {
         return new String[]{"/api/roles", "/api/roles/**", "/api/sucursales", "/api/sucursales/**",
                 "/api/estados", "/api/estados/**", "/api/tiposJuicio", "/api/tiposJuicio/**",
-                "/api/tiposGarantia", "/api/tiposGarantia/**", "/api/oficiales", "/api/oficiales/**"};
+                "/api/tiposGarantia", "/api/tiposGarantia/**", "/api/oficiales", "/api/oficiales/**",
+                "/api/categorias-documentos", "/api/categorias-documentos/**",
+                "/api/categorias-documento", "/api/categorias-documento/**"};
+                
     }
 
     private static String[] expedientes() {

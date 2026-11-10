@@ -126,5 +126,6 @@ export class CatalogosHeader {
     { label: 'Tipos de garantía', path: '/tipos-garantia' },
     { label: 'Oficiales', path: '/oficiales' },
     { label: 'Juzgados', path: '/juzgados' },
+    { label: 'Categorías de documento', path: '/categorias-documentos' },
   ];
 }

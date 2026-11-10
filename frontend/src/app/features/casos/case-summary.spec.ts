@@ -19,6 +19,8 @@ const caso = {
   noAsistenciaFinanciera: 'AF-10',
   estadoId: 1,
   tipoJuicioId: 1,
+  totalACobrar: 151.5,
+  ultimaGestion: '2026-11-05',
 };
 const casos = [
   caso,
@@ -164,13 +166,13 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     const f = mount();
     flush();
     f.detectChanges();
-    f.componentInstance.selected.set(['totalCobrar']);
+    f.componentInstance.selected.set(['totalACobrar']);
     f.detectChanges();
     expect(f.nativeElement.querySelectorAll('thead th').length).toBe(1);
     expect(f.nativeElement.querySelector('a[href="/casos/registrados/80"]')).toBeTruthy();
     expect(f.nativeElement.querySelector('a[href*="editar"]')).toBeNull();
-    expect(f.nativeElement.textContent).toContain('Sin total agregado en la API');
-    expect(f.nativeElement.textContent).not.toContain('151.5');
+    expect(f.nativeElement.textContent).toContain('Q\u00a0151.50');
+    expect(f.nativeElement.textContent).not.toContain('Sin total agregado en la API');
   });
   it('presenta null como Sin dato y no usa actualizadoEn como última gestión', () => {
     const f = mount();
@@ -178,7 +180,7 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     f.componentInstance.selected.set(['juzgadoId', 'ultimaGestion', 'actualizadoEn']);
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Sin dato');
-    expect(f.componentInstance.source()[0]['ultimaGestion']).toBe('No disponible');
+    expect(f.componentInstance.source()[0]['ultimaGestion']).toBe('2026-11-05');
     expect(f.componentInstance.source()[0]['actualizadoEn']).toBe(caso.actualizadoEn);
   });
   it('distingue lista vacía de filtros sin coincidencias y evita relaciones innecesarias', () => {

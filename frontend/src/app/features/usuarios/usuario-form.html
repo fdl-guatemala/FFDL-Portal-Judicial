@@ -1,0 +1,73 @@
+<header class="page-header">
+  <nav class="breadcrumb" aria-label="Ruta de navegación">
+    <a routerLink="/usuarios">Usuarios</a> <span aria-hidden="true">/</span>
+    {{ editing ? 'Editar' : 'Nuevo' }}
+  </nav>
+  <h1>{{ title() }}</h1>
+  <p>{{ editing ? 'Actualice los datos de acceso y permisos.' : 'Registre una cuenta de acceso.' }}</p>
+</header>
+
+<section class="form-card" aria-labelledby="form-title">
+  <h2 id="form-title">{{ title() }}</h2>
+  @if (error()) {
+    <app-message [text]="error()" [error]="true" />
+  }
+  @if (loading()) {
+    <app-loading />
+  } @else {
+    @if (!canEdit()) {
+      <app-message text="La vista previa de usuarios es de solo lectura." />
+    }
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <fieldset [disabled]="!canEdit()">
+        <div class="form-grid">
+        <label>
+          Nombre <span aria-hidden="true">*</span>
+          <input formControlName="nombre" type="text" maxlength="100" autocomplete="name" />
+        </label>
+        <label>
+          Correo <span aria-hidden="true">*</span>
+          <input formControlName="correo" type="email" maxlength="150" autocomplete="email" />
+        </label>
+        <label>
+          Rol <span aria-hidden="true">*</span>
+          <select formControlName="rolId">
+            <option [ngValue]="null">Seleccione un rol</option>
+            @for (role of roles(); track role.id) {
+              <option [ngValue]="role.id">{{ role.nombre }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Sucursal
+          <select formControlName="sucursalId">
+            <option [ngValue]="null">Global / sin sucursal</option>
+            @for (branch of sucursales(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.codigo }} · {{ branch.nombre }}</option>
+            }
+          </select>
+        </label>
+        <label class="full">
+          Contraseña {{ editing ? '(opcional; déjela vacía para conservarla)' : '' }}
+          <input
+            formControlName="contrasena"
+            type="password"
+            maxlength="72"
+            [attr.autocomplete]="editing ? 'new-password' : 'new-password'"
+          />
+        </label>
+        <label class="checkbox full">
+          <input formControlName="activo" type="checkbox" />
+          Usuario activo
+        </label>
+        </div>
+        <div class="form-actions">
+          <a class="secondary" routerLink="/usuarios">Cancelar</a>
+          <button class="primary" type="submit" [disabled]="saving() || !canEdit()">
+            {{ saving() ? 'Guardando…' : 'Guardar usuario' }}
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  }
+</section>

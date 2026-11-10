@@ -77,10 +77,12 @@ Se mantienen los 25 campos del selector anterior y se agrega ID (26 opciones).
 
 ## Finanzas y última gestión
 
-CasoDto no contiene total financiero por caso ni última actuación.
+CasoDto expone el total financiero por caso y la fecha de la última actuación.
 
-- Total a cobrar: **«Sin total agregado en la API»**.
-- Última gestión: **«No disponible en esta consulta»**.
+- Total a cobrar: suma backend de capital, gastos administrativos, mora,
+  gastos de cobranza, edictos y costas procesales, redondeada a dos decimales.
+- Última gestión: fecha de la actuación más reciente por caso, con desempate
+  determinista por ID descendente; sin actuaciones se muestra «Sin dato».
 - actualizadoEn conserva su columna propia y nunca representa una actuación.
 
 No se suman demandados, no se recalculan saldos/costas/totales, no se reparte deuda
@@ -324,15 +326,16 @@ el pendiente de comparación con imagen de la revisión anterior; no inicia otra
   en la referencia. Se conservan todos los nombres para buscar, como título
   de celda y en las secciones identificadas del detalle real. No se separan
   nombres por comas: el resumen procede de la colección recibida por casoId.
-- Última gestión muestra «No disponible». No se copian las fechas ilustrativas
-  de la referencia ni se usa actualizadoEn para sustituirlas.
+- Última gestión muestra la fecha real recibida del backend; no se copian las
+  fechas ilustrativas de la referencia ni se usa actualizadoEn para sustituirlas.
 - El aviso general de módulos simulados no se muestra en /dashboard y /casos;
   se conserva en las otras rutas. La autenticación, permisos y guards no cambian.
   El límite de paginación local se conserva en esta documentación y deja de
   dominar visualmente el listado.
 
-Se conservan servicio HTTP, endpoints, DTO, permisos y fórmulas. No se modifica
-el registro de 3C, backend, base, esquema ni datos. No hay commits, push ni despliegues.
+Se conservan servicio HTTP, endpoints, permisos y fórmulas. El listado de casos
+incorpora una proyección agregada única para evitar N+1; no se modifica el
+esquema ni los datos. No hay commits, push ni despliegues.
 
 ### Comparación visual y evidencia
 
@@ -410,4 +413,3 @@ Archivos de esta corrección:
 Pendientes: revisión del usuario de las capturas y límites ya documentados de
 volumen/paginación local antes de producción. La comprobación autenticada real
 pendiente de la fase anterior no se sustituye por esta revisión visual. No se inicia 3E.
-

@@ -1,0 +1,78 @@
+<header class="groups-header">
+  <nav class="breadcrumb" aria-label="Ruta de navegación">
+    Portal judicial <span aria-hidden="true">/</span> Grupos
+  </nav>
+  <h1 tabindex="-1">Grupos de crédito</h1>
+  <p>Consulta los grupos asociados a expedientes judiciales.</p>
+</header>
+
+<section class="filter-card" aria-labelledby="filters-title">
+  <h2 id="filters-title">Buscar grupos</h2>
+  <label class="search-control">
+    <span class="sr-only">Buscar por código o nombre</span>
+    <input
+      type="search"
+      [value]="query()"
+      (input)="search($event)"
+      placeholder="Código o nombre del grupo…"
+    />
+  </label>
+</section>
+
+<div class="results-toolbar">
+  <h2>Grupos registrados</h2>
+  <span class="result-count" role="status">{{
+    state().loading ? 'Cargando…' : filtered().length + ' resultados'
+  }}</span>
+</div>
+
+@if (state().loading) {
+  <app-loading />
+} @else if (state().error) {
+  <app-message [text]="state().error" [error]="true" />
+  <button class="secondary" type="button" (click)="retry.next()">Volver a consultar</button>
+} @else if (!filtered().length) {
+  <p class="empty" role="status">No hay grupos que coincidan con la búsqueda.</p>
+} @else {
+  <div class="listing-table">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Grupos de crédito">
+      <table>
+        <caption>Grupos de crédito registrados</caption>
+        <thead>
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col">Nombre del grupo</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (group of rows(); track group.id) {
+            <tr>
+              <td>{{ group.codigo }}</td>
+              <td>{{ group.nombre ?? 'Sin nombre' }}</td>
+              <td>
+                @if (group.casoId !== null) {
+                  <a
+                    class="secondary action"
+                    [routerLink]="['/casos/registrados', group.casoId]"
+                    >Ver expediente</a
+                  >
+                } @else {
+                  <span class="unassigned">Sin expediente asociado</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [total]="filtered().length"
+      [(size)]="size"
+      [(page)]="page"
+      [integrated]="true"
+      [sizes]="[10, 25, 50]"
+      recordLabel="grupos"
+    />
+  </div>
+}

@@ -67,6 +67,28 @@ h2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 32px;
 }
+.group-editor {
+  border-top: 1px solid #dfe6ef;
+  margin-top: 24px;
+  padding-top: 20px;
+}
+.group-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.group-select {
+  max-width: 520px;
+  margin-top: 8px;
+}
+.group-select select {
+  width: 100%;
+  min-height: 41px;
+  border: 1px solid #dfe6ef;
+  border-radius: 7px;
+  background: #fff;
+  color: #172b47;
+}
 .flag,
 .financial-toggle {
   display: flex;
@@ -189,7 +211,8 @@ button:disabled {
     font-size: 24px;
   }
   .form-grid,
-  .current dl {
+  .current dl,
+  .group-options {
     grid-template-columns: 1fr;
   }
   .actions {

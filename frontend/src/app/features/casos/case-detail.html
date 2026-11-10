@@ -124,7 +124,7 @@
   @if (active() === 'general') {
     <section class="card" aria-labelledby="general-title">
       <h2 id="general-title">{{ individual ? 'Información personal' : 'Información general' }}</h2>
-      <dl class="grid">
+      <dl class="grid general-grid">
         @if (d.person; as p) {
           <div>
             <dt>Nombre</dt>
@@ -170,11 +170,12 @@
         </button>
       }
       @if (d.grupo.data; as g) {
-        <p>
-          {{ g.codigo }} · {{ g.nombre ?? 'Sin dato' }} · ID {{ g.id }} · Versión {{ g.version }}
+        <p class="case-group-badge">
+          <strong>{{ g.codigo }}</strong>
+          <span>{{ g.nombre ?? 'Sin nombre' }}</span>
         </p>
       } @else if (!d.grupo.loading && !d.grupo.error) {
-        <p>Sin grupo de crédito.</p>
+        <p class="individual-case">Expediente individual (Sin grupo)</p>
       }
     </section>
   }
@@ -309,7 +310,10 @@
                 : 'Documentos del expediente'
           }}
         </h2>
-        <p class="footnote">Metadatos de solo lectura. Descarga no disponible.</p>
+        @if (session.canWrite('documentos') && !individual) {
+          <app-documento-upload [casoId]="d.caso.id" (uploaded)="documentUploaded()" />
+        }
+        <app-message [text]="documentNotice()" [error]="true" />
         @if (d.documentos.loading) {
           <app-loading />
         }
@@ -323,39 +327,34 @@
         @if (d.documentos.data; as docs) {
           <ul class="documents">
             @for (doc of docs; track doc.id) {
-              <li>
-                <h3>{{ doc.nombre }}</h3>
-                <span class="badge" [class.individual]="doc.demandadoId !== null">{{
-                  scopeLabel(doc.demandadoId)
-                }}</span>
-                @if (active() === 'documentos') {
-                  <dl>
-                    <div>
-                      <dt>Tipo</dt>
-                      <dd>{{ doc.tipo }}</dd>
-                    </div>
-                    <div>
-                      <dt>Tamaño</dt>
-                      <dd>
-                        {{ doc.tamanoBytes === null ? 'Sin dato' : doc.tamanoBytes + ' bytes' }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Subido</dt>
-                      <dd>{{ date(doc.subidoEn) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Autor</dt>
-                      <dd>ID {{ doc.subidoPor ?? 'Sin dato' }}</dd>
-                    </div>
-                    <div>
-                      <dt>ID / versión</dt>
-                      <dd>{{ doc.id }} / {{ doc.version }}</dd>
-                    </div>
-                  </dl>
-                } @else {
-                  <p class="footnote">{{ date(doc.subidoEn) }} · {{ doc.tipo }}</p>
-                }
+              <li class="document-item">
+                <div class="document-summary">
+                  <h3>{{ doc.nombre }}</h3>
+                  <div class="document-labels">
+                    <span class="document-category">{{ doc.categoria }}</span>
+                    @if (doc.demandadoId !== null) {
+                      <span class="badge individual">{{ scopeLabel(doc.demandadoId) }}</span>
+                    }
+                  </div>
+                  <p class="document-meta">
+                    {{ doc.tipo }} •
+                    {{ doc.tamanoBytes === null ? 'Sin dato' : doc.tamanoBytes + ' bytes' }} •
+                    Subido: {{ date(doc.subidoEn) }} •
+                    Autor: ID {{ doc.subidoPor ?? 'Sin dato' }}
+                  </p>
+                </div>
+                <div class="document-actions">
+                  <button type="button" class="document-action" (click)="viewDocument(doc.id)">
+                    Ver
+                  </button>
+                  <button
+                    type="button"
+                    class="document-action"
+                    (click)="downloadDocument(doc.id, doc.nombre)"
+                  >
+                    Descargar
+                  </button>
+                </div>
               </li>
             } @empty {
               <li><p role="status">No hay documentos registrados.</p></li>

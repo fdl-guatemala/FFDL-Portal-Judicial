@@ -63,13 +63,16 @@ export function fillPerson(form: ReturnType<typeof defendantForm>, original: Dem
 export function caseUpdate(
   form: ReturnType<typeof caseForm>,
   original: CasoDto,
+  grupoId: number | null = original.grupoId,
+  grupo: { codigo: string; nombre: string | null } | null = null,
 ): CasoActualizacion {
   if (form.invalid || !validVersion(original.version))
     throw new Error('Revise los campos del expediente y su versión.');
   const value = form.getRawValue();
   return {
     ...casePayload(form, original.sucursalId),
-    grupoId: original.grupoId,
+    grupoId,
+    ...(grupo ? { grupo } : {}),
     correlativo: original.correlativo,
     version: original.version,
     noAsistenciaFinanciera: editedText(

@@ -216,6 +216,7 @@ export class ExpedientesTable {
         noExpediente: '14%',
         estadoId: '14%',
         ultimaGestion: '12%',
+        totalACobrar: '14%',
       } as Record<string, string>
     )[key];
   }
@@ -256,7 +257,18 @@ export class ExpedientesTable {
       field.key === 'demandados' ? (row['demandadosResumen'] ?? row[field.key]) : row[field.key];
     if (value === null || value === undefined || value === '') return 'Sin dato';
     if (typeof value === 'boolean') return value ? 'Sí' : 'No';
+    if (field.key === 'totalACobrar' && typeof value === 'number') {
+      return new Intl.NumberFormat('es-GT', {
+        style: 'currency',
+        currency: 'GTQ',
+        minimumFractionDigits: 2,
+      }).format(value);
+    }
     if (field.type === 'date' && typeof value === 'string') {
+      const parts = value.split('-');
+      return parts.length === 3 ? parts[2] + '/' + parts[1] + '/' + parts[0] : value;
+    }
+    if (field.key === 'ultimaGestion' && typeof value === 'string') {
       const parts = value.split('-');
       return parts.length === 3 ? parts[2] + '/' + parts[1] + '/' + parts[0] : value;
     }

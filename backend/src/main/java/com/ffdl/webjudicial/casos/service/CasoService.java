@@ -20,6 +20,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
+import java.math.RoundingMode;
+import com.ffdl.webjudicial.casos.repository.CasoResumenProjection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -65,38 +68,61 @@ public class CasoService {
 
     public List<CasoDto> listar() {
         var alcance = acceso.lectura();
-        return repository.listarVisibles(alcance.global(), alcance.sucursalId()).stream().map(this::toDto).toList();
+        Map<Integer, CasoResumenProjection> resumen = new HashMap<>();
+        repository.resumenVisibles(alcance.global(), alcance.sucursalId())
+                .forEach(item -> resumen.put(item.getCasoId(), item));
+        return repository.listarVisibles(alcance.global(), alcance.sucursalId()).stream()
+                .map(caso -> {
+                    var item = resumen.get(caso.getId());
+                    return toDto(caso).conResumen(
+                            item == null || item.getTotalACobrar() == null
+                                    ? null
+                                    : item.getTotalACobrar().setScale(2, RoundingMode.HALF_UP),
+                            item == null ? null : item.getUltimaGestion());
+                })
+                .toList();
     }
 
     public CasoDto obtener(Integer id) { return toDto(relaciones.caso(id, acceso.lectura())); }
 
     @Transactional
     public CasoDto crear(CasoDto dto) {
-        return crearInterno(dto, null);
+        return crearInterno(dto, null, null);
     }
 
     @Transactional
     public CasoDto crearConGrupoNuevo(CasoDto dto, GrupoNuevoDto grupo) {
         acceso.creacionGrupo();
         if (dto.grupoId() != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se admite un grupo existente");
-        return crearInterno(dto, grupo);
+        return crearInterno(dto, grupo, null);
     }
 
-    private CasoDto crearInterno(CasoDto dto, GrupoNuevoDto nuevoGrupo) {
+    @Transactional
+    public CasoDto crearConGrupoExistente(CasoDto dto, Integer grupoId) {
+        if (dto.grupoId() != null || grupoId == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Grupo existente invalido");
+        var alcance = acceso.escritura();
+        Grupo grupo = relaciones.grupo(grupoId, alcance);
+        return crearInterno(dto, null, grupo);
+    }
+
+    private CasoDto crearInterno(CasoDto dto, GrupoNuevoDto nuevoGrupo, Grupo grupoExistente) {
         var alcance = acceso.escritura();
         Integer sucursalId = sucursalDestino(dto.sucursalId(), alcance);
-        relaciones.grupo(dto.grupoId(), alcance);
-        relaciones.protegerGrupos(dto.grupoId());
+        Integer grupoId = grupoExistente == null ? dto.grupoId() : grupoExistente.getId();
+        relaciones.grupo(grupoId, alcance);
+        relaciones.protegerGrupos(grupoId);
         alcance = acceso.escritura();
         sucursalId = sucursalDestino(dto.sucursalId(), alcance);
-        relaciones.grupo(dto.grupoId(), alcance);
+        grupoExistente = grupoId == null ? null : relaciones.grupo(grupoId, alcance);
         int numero = correlativos.asignar(sucursalId);
-        validarUnicos(dto, null, sucursalId, numero);
+        validarUnicos(dto, null, sucursalId, numero, grupoId);
         Caso caso = new Caso(
                 buscarRelacion(sucursalRepository, sucursalId, "Sucursal"),
                 numero, dto.fechaTrasladoJuridico());
         copiar(dto, caso, alcance, sucursalId);
         if (nuevoGrupo != null) caso.setGrupo(crearGrupoNuevo(nuevoGrupo));
+        else if (grupoExistente != null) caso.setGrupo(grupoExistente);
         repository.save(caso);
         registrar(alcance, "CREAR", caso, null);
         if (nuevoGrupo != null) auditarVinculacion(caso, acceso.creacionGrupo());
@@ -122,8 +148,11 @@ public class CasoService {
         var alcance = acceso.creacionGrupo();
         grupos.validarCodigo(dto.codigo(), null);
         Grupo grupo = grupos.saveAndFlush(new Grupo(dto.codigo(), dto.nombre()));
+        Map<String, Object> valoresGrupo = new LinkedHashMap<>();
+        valoresGrupo.put("codigo", grupo.getCodigo());
+        valoresGrupo.put("nombre", grupo.getNombre());
         auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CREAR", "grupos", grupo.getId(), null,
-                Map.of("codigo", grupo.getCodigo(), "nombre", grupo.getNombre()), null));
+                valoresGrupo, null));
         return grupo;
     }
 
@@ -164,15 +193,21 @@ public class CasoService {
                         "El traslado debe conservar correlativo, expediente judicial y relaciones");
             }
         }
+        if (dto.grupoId() != null && dto.grupo() != null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seleccione un solo tipo de grupo");
         Integer grupoActual = caso.getGrupo() == null ? null : caso.getGrupo().getId();
-        if (!alcance.admin() && !Objects.equals(grupoActual, dto.grupoId())) throw AccesoExpedientes.denegado();
-        relaciones.grupo(dto.grupoId(), alcance);
+        Grupo grupoDestino = dto.grupoId() == null ? null : relaciones.grupo(dto.grupoId(), alcance);
         relaciones.protegerGrupos(grupoActual, dto.grupoId());
-        relaciones.grupo(dto.grupoId(), alcance);
         Versiones.exigir(dto.version(), caso.getVersion());
-        validarUnicos(dto, id, sucursalId, caso.getCorrelativo());
+        Integer grupoDestinoId = dto.grupoId();
+        validarUnicos(dto, id, sucursalId, caso.getCorrelativo(), grupoDestinoId);
         Map<String, Object> anterior = valores(caso);
         copiar(dto, caso, alcance, sucursalId);
+        if (dto.grupo() != null) {
+            acceso.creacionGrupo();
+            grupoDestino = crearGrupoNuevo(dto.grupo());
+        }
+        caso.setGrupo(grupoDestino);
         if (traslado) {
             auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "TRASLADO", "casos", id,
                     anterior, valores(caso), null));
@@ -256,7 +291,8 @@ public class CasoService {
         if (dto.archivado() != null) caso.setArchivado(dto.archivado());
     }
 
-    private void validarUnicos(CasoDto dto, Integer id, Integer sucursalId, Integer correlativo) {
+    private void validarUnicos(CasoDto dto, Integer id, Integer sucursalId, Integer correlativo,
+                               Integer grupoId) {
         boolean correlativoExiste = id == null
                 ? repository.existsBySucursalIdAndCorrelativo(sucursalId, correlativo)
                 : repository.existsBySucursalIdAndCorrelativoAndIdNot(sucursalId, correlativo, id);
@@ -264,10 +300,10 @@ public class CasoService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ya existe un caso con ese correlativo en la sucursal");
         }
-        if (dto.grupoId() != null) {
+        if (grupoId != null) {
             boolean grupoExiste = id == null
-                    ? repository.existsByGrupoId(dto.grupoId())
-                    : repository.existsByGrupoIdAndIdNot(dto.grupoId(), id);
+                    ? repository.existsByGrupoId(grupoId)
+                    : repository.existsByGrupoIdAndIdNot(grupoId, id);
             if (grupoExiste) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "El grupo ya esta asignado a otro caso");
             }
@@ -292,6 +328,8 @@ public class CasoService {
                 c.getEstado() == null ? null : c.getEstado().getId(), c.getFechaPresentacionDemanda(),
                 c.isDemandaPresentada(), c.isConLugar(), c.isOficiosEntregadosJuzgado(),
                 c.isOficiosBancosPresentados(), c.isOficioSalarioPresentado(), c.isCancelado(),
-                c.isDesistido(), c.isArchivado(), c.getActualizadoEn(), c.getVersion(), c.getJuzgadoCatalogo() == null ? null : c.getJuzgadoCatalogo().getId(), c.getNoProceso(), c.isTransaccion());
+                c.isDesistido(), c.isArchivado(), c.getActualizadoEn(), c.getVersion(),
+                c.getJuzgadoCatalogo() == null ? null : c.getJuzgadoCatalogo().getId(),
+                c.getNoProceso(), c.isTransaccion(), null, null, null);
     }
 }

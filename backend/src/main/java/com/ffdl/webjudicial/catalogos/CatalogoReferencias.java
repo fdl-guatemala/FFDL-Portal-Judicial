@@ -14,7 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class CatalogoReferencias {
     private static final Map<String, String> COLUMNAS = Map.of(
             "tipos_juicio", "tipo_juicio_id", "tipos_garantia", "tipo_garantia_id",
-            "oficiales", "oficial_id", "juzgados", "juzgado_id");
+            "oficiales", "oficial_id", "juzgados", "juzgado_id",
+            "categorias_documento", "categoria_id");
     private final JdbcTemplate jdbc;
 
     public CatalogoReferencias(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -28,8 +29,14 @@ public class CatalogoReferencias {
             jdbc.queryForObject("select set_config('lock_timeout', '5s', true)", String.class);
             jdbc.execute("LOCK TABLE casos IN SHARE MODE");
         }
+        String tablaReferenciada = tabla.equals("categorias_documento") ? "documentos" : "casos";
+        if (tabla.equals("categorias_documento")) {
+            jdbc.queryForObject("select set_config('lock_timeout', '5s', true)", String.class);
+            jdbc.execute("LOCK TABLE documentos IN SHARE MODE");
+        }
         if (Boolean.TRUE.equals(jdbc.queryForObject(
-                "select exists(select 1 from casos where " + columna + " = ?)", Boolean.class, id)))
+                "select exists(select 1 from " + tablaReferenciada + " where " + columna + " = ?)",
+                Boolean.class, id)))
             relacionado();
         if (tabla.equals("juzgados")) comprobarTextoHistorico(id, nombre);
     }

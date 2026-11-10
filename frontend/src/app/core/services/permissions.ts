@@ -10,6 +10,7 @@ export const catalogues = [
   'tipos-juicio',
   'tipos-garantia',
   'juzgados',
+  'categorias-documentos',
 ];
 const records = ['casos', 'demandados', 'grupos', 'actuaciones', 'documentos'];
 
@@ -28,6 +29,7 @@ export function writeEntity(
 ): boolean {
   if (entity === 'auditoria' || entity === 'estados') return false;
   if (entity === 'juzgados') return ['Admin', ...editors].includes(user.rol);
+  if (entity === 'categorias-documentos') return ['Admin', ...editors].includes(user.rol);
   if (user.rol === 'Admin') return true;
   if (
     ['oficiales', 'tipos-juicio', 'tipos-garantia'].includes(entity) &&

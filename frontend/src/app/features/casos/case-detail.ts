@@ -23,6 +23,7 @@ import { ApiError } from '../../core/http/api-error';
 import { Tabs, Tab } from '../../components/tabs/tabs';
 import { Loading } from '../../components/loading/loading';
 import { Message } from '../../components/message/message';
+import { DocumentoUpload } from '../documentos/documento-upload';
 import { feature } from './casos.config';
 import { feature as defendants } from '../demandados/demandados.config';
 
@@ -36,7 +37,7 @@ const validId = (raw: string | null) =>
   raw !== null && /^\d+$/.test(raw) && Number(raw) > 0 && Number(raw) <= 2147483647;
 
 @Component({
-  imports: [RouterLink, Tabs, Loading, Message, ActuacionEditor],
+  imports: [RouterLink, Tabs, Loading, Message, ActuacionEditor, DocumentoUpload],
   templateUrl: './case-detail.html',
   styleUrl: './case-detail.scss',
 })
@@ -63,6 +64,7 @@ export class CaseDetail {
       : null;
   });
   private readonly notice = signal<{ scope: unknown; text: string } | null>(null);
+  readonly documentNotice = signal('');
   readonly savedNotice = computed(() =>
     this.notice()?.scope === this.scope() ? this.notice()!.text : '',
   );
@@ -95,6 +97,41 @@ export class CaseDetail {
     });
     this.closeActuation();
     this.retry.next('actuaciones');
+  }
+  documentUploaded() {
+    this.retry.next('documentos');
+  }
+  viewDocument(id: number) {
+    this.api.verDocumento(id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const ventana = window.open(url, '_blank', 'noopener,noreferrer');
+        if (!ventana) this.documentNotice.set('El navegador bloqueó la vista previa del documento.');
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: (error: unknown) => this.documentNotice.set(this.errorMessage(error)),
+    });
+  }
+  downloadDocument(id: number, nombre: string) {
+    this.api.descargarDocumento(id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = nombre;
+        link.hidden = true;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      },
+      error: (error: unknown) => this.documentNotice.set(this.errorMessage(error)),
+    });
+  }
+  private errorMessage(error: unknown) {
+    return error instanceof ApiError
+      ? error.message
+      : 'No se pudo acceder al archivo del documento.';
   }
   canLeave(): boolean | Promise<boolean> {
     const editor = this.editor();

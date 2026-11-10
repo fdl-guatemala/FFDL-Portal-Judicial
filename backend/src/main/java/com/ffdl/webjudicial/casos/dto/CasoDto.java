@@ -2,6 +2,8 @@ package com.ffdl.webjudicial.casos.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.*;
+import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -32,7 +34,10 @@ public record CasoDto(
         @Positive Integer juzgadoId,
         @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
         @Size(max = 50) String noProceso,
-        Boolean transaccion
+        Boolean transaccion,
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) BigDecimal totalACobrar,
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) LocalDate ultimaGestion,
+        @Valid GrupoNuevoDto grupo
 ) {
     public CasoDto(Integer id, Integer sucursalId, Integer correlativo, Integer grupoId,
             String noAsistenciaFinanciera, Integer tipoGarantiaId, LocalDate fechaTrasladoJuridico,
@@ -43,6 +48,15 @@ public record CasoDto(
         this(id, sucursalId, correlativo, grupoId, noAsistenciaFinanciera, tipoGarantiaId, fechaTrasladoJuridico,
                 juzgado, noExpediente, oficialId, tipoJuicioId, estadoId, fechaPresentacionDemanda,
                 demandaPresentada, conLugar, oficiosEntregadosJuzgado, oficiosBancosPresentados,
-                oficioSalarioPresentado, cancelado, desistido, archivado, actualizadoEn, version, null, null, false);
+                oficioSalarioPresentado, cancelado, desistido, archivado, actualizadoEn, version, null, null, false,
+                null, null, null);
+    }
+
+    public CasoDto conResumen(BigDecimal totalACobrar, LocalDate ultimaGestion) {
+        return new CasoDto(id, sucursalId, correlativo, grupoId, noAsistenciaFinanciera, tipoGarantiaId,
+                fechaTrasladoJuridico, juzgado, noExpediente, oficialId, tipoJuicioId, estadoId,
+                fechaPresentacionDemanda, demandaPresentada, conLugar, oficiosEntregadosJuzgado,
+                oficiosBancosPresentados, oficioSalarioPresentado, cancelado, desistido, archivado,
+                actualizadoEn, version, juzgadoId, noProceso, transaccion, totalACobrar, ultimaGestion, grupo);
     }
 }

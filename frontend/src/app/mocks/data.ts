@@ -10,6 +10,7 @@ export const PROFILES: Profile[] = [
 ];
 export const MOCKS: Record<Entity, Row[]> = {
   juzgados: [],
+  'categorias-documentos': [],
   roles: [
     'Admin',
     'Asistente',

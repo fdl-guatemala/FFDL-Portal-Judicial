@@ -16,6 +16,7 @@ import { Session } from '../../../core/services/session';
 import { RegistroApi } from '../../../core/services/registro-api';
 import { RegistroCatalogos } from '../../../core/services/registro-catalogos';
 import { ApiError } from '../../../core/http/api-error';
+import { GrupoDto } from '../../../core/models/expediente-api';
 import { RegistroCompleto, RegistroRespuesta } from '../../../core/models/registro-api';
 import { Field, Option } from '../../../core/models/prototype';
 import { PageHeader } from '../../../components/page-header/page-header';
@@ -58,7 +59,10 @@ export class Registro {
   readonly uncertain = signal(false);
   readonly result = signal<RegistroRespuesta | null>(null);
   readonly review = signal<RegistroCompleto | null>(null);
-  readonly groupMode = signal(false);
+  readonly groupChoice = signal<'none' | 'existing' | 'new'>('none');
+  readonly groupMode = computed(() => this.groupChoice() === 'new');
+  readonly existingGroupId = new FormControl<number | null>(null);
+  readonly groups = signal<GrupoDto[]>([]);
   readonly discardMessage = signal('');
   private pendingDiscard: (() => void) | null = null;
   readonly discardDialog = viewChild.required<ConfirmDialog>('discardDialog');
@@ -66,6 +70,9 @@ export class Registro {
   readonly groupAllowed = computed(
     () =>
       this.allowed() && ['Admin', 'Asistente', 'Asesor legal'].includes(this.session.profile().rol),
+  );
+  readonly groupLinkAllowed = computed(
+    () => this.allowed() && ['Admin', 'Asistente', 'Asesor legal'].includes(this.session.profile().rol),
   );
   readonly caso = caseForm();
   readonly grupo = new FormGroup({
@@ -75,7 +82,7 @@ export class Registro {
     }),
     nombre: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, nonBlank, Validators.maxLength(150)],
+      validators: [Validators.maxLength(150)],
     }),
   });
   readonly demandados = new FormArray([defendantForm()]);
@@ -83,6 +90,7 @@ export class Registro {
     caso: this.caso,
     grupo: this.grupo,
     demandados: this.demandados,
+    grupoId: this.existingGroupId,
   });
   readonly generalFields = feature.fields
     .filter(
@@ -116,9 +124,9 @@ export class Registro {
         finalize(() => this.loading.set(false)),
       )
       .subscribe({
-        next: (data) => {
+        next: (catalogos) => {
           const options: Record<string, Option[]> = {};
-          for (const [key, rows] of Object.entries(data)) {
+          for (const [key, rows] of Object.entries(catalogos)) {
             options[key] = rows.map((row) => ({ value: row.id, label: row.nombre }));
             const control = this.caso.controls[key as keyof typeof this.caso.controls];
             control.setValidators([
@@ -142,34 +150,42 @@ export class Registro {
     return this.caso.controls[field.key as keyof typeof this.caso.controls];
   }
   setGroup(enabled: boolean): void {
-    if (this.submitting() || this.result() || this.review() || (enabled && !this.groupAllowed()))
-      return;
-    if (enabled) {
-      this.groupMode.set(true);
-      this.grupo.enable();
-      return;
-    }
-    if (
-      this.grupo.controls.codigo.value ||
-      this.grupo.controls.nombre.value ||
-      this.demandados.length > 1
-    ) {
+    this.setGroupChoice(enabled ? 'new' : 'none');
+  }
+  setGroupChoice(choice: 'none' | 'existing' | 'new'): void {
+    if (this.submitting() || this.result() || this.review()) return;
+    if (choice === 'new' && !this.groupAllowed()) return;
+    if (choice === 'existing' && !this.groupLinkAllowed()) return;
+    if (choice === 'none' && (this.grupo.controls.codigo.value || this.grupo.controls.nombre.value ||
+        this.demandados.length > 1)) {
       this.confirmDiscard(
         'Se eliminarán los datos del grupo y los demandados adicionales. Se conservará el primer demandado.',
-        () => this.clearGroup(),
+        () => this.applyGroupChoice(choice),
       );
-    } else this.clearGroup();
+    } else this.applyGroupChoice(choice);
   }
-  groupChanged(event: Event): void {
-    const checkbox = event.target as HTMLInputElement;
-    this.setGroup(checkbox.checked);
-    checkbox.checked = this.groupMode();
+  private applyGroupChoice(choice: 'none' | 'existing' | 'new'): void {
+    this.groupChoice.set(choice);
+    if (choice === 'existing' && !this.groups().length) {
+      this.api.grupos().subscribe({
+        next: (groups) => this.groups.set(groups),
+        error: () => this.error.set('No se pudieron consultar los grupos disponibles.'),
+      });
+    }
+    this.existingGroupId.reset();
+    if (choice === 'new') this.grupo.enable();
+    else {
+      this.grupo.reset();
+      this.grupo.disable();
+    }
+    if (choice === 'none') {
+      while (this.demandados.length > 1) this.demandados.removeAt(this.demandados.length - 1);
+    }
   }
   private clearGroup(): void {
     while (this.demandados.length > 1) this.demandados.removeAt(this.demandados.length - 1);
     this.grupo.reset();
     this.grupo.disable();
-    this.groupMode.set(false);
   }
   addDefendant(): void {
     if (
@@ -228,7 +244,11 @@ export class Registro {
       !this.loading() &&
       !this.catalogError() &&
       this.form.valid &&
-      (!this.groupMode() ? this.demandados.length === 1 : this.groupAllowed()) &&
+      (this.groupChoice() === 'none'
+        ? this.demandados.length === 1
+        : this.groupChoice() === 'existing'
+          ? this.groupLinkAllowed() && this.existingGroupId.value !== null
+          : this.groupAllowed() && this.grupo.valid) &&
       this.demandados.length >= 1
     );
   }
@@ -237,15 +257,20 @@ export class Registro {
       ? this.caso.controls.sucursalId.value
       : this.session.profile().sucursalId;
     if (branch === null) throw new Error('Sucursal no autorizada.');
+    const grupoNuevo = this.groupMode()
+      ? {
+          codigo: this.grupo.controls.codigo.value.trim(),
+          nombre: this.grupo.controls.nombre.value.trim() || null,
+        }
+      : null;
     return {
       caso: casePayload(this.caso, branch),
-      grupo: this.groupMode()
-        ? {
-            codigo: this.grupo.controls.codigo.value.trim(),
-            nombre: this.grupo.controls.nombre.value.trim(),
-          }
-        : null,
       demandados: this.demandados.controls.map((form) => defendantPayload(form)),
+      ...(this.groupChoice() === 'existing' && this.existingGroupId.value !== null
+        ? { grupoId: this.existingGroupId.value }
+        : grupoNuevo
+          ? { grupo: grupoNuevo }
+          : { grupo: null }),
     };
   }
   save(): void {

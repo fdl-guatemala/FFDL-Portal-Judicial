@@ -10,7 +10,12 @@ import { toObservable, toSignal, takeUntilDestroyed } from '@angular/core/rxjs-i
 import { EMPTY, catchError, finalize, switchMap } from 'rxjs';
 import { Message } from '../../components/message/message';
 
-type CatalogType = 'oficiales' | 'tipos-juicio' | 'tipos-garantia' | 'juzgados';
+type CatalogType =
+  | 'oficiales'
+  | 'tipos-juicio'
+  | 'tipos-garantia'
+  | 'juzgados'
+  | 'categorias-documentos';
 
 const catalogInfo: Record<
   CatalogType,
@@ -29,6 +34,12 @@ const catalogInfo: Record<
     singular: 'tipo de garantía',
     endpoint: 'tiposGarantia',
     max: 80,
+  },
+  'categorias-documentos': {
+    label: 'Categorías de documento',
+    singular: 'categoría de documento',
+    endpoint: 'categorias-documentos',
+    max: 100,
   },
 };
 

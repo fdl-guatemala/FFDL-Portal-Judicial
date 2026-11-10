@@ -27,7 +27,10 @@ export interface CasoDto {
   archivado: boolean;
   readonly actualizadoEn: string | null;
   version: number;
+  readonly totalACobrar?: ImporteJson | null;
+  readonly ultimaGestion?: string | null;
 }
+
 
 // BigDecimal is serialized as a JSON number by the existing backend.
 // Transport only: do not calculate money with floating-point arithmetic.
@@ -56,4 +59,5 @@ export interface GrupoDto {
   codigo: string;
   nombre: string | null;
   version: number;
+  casoId: number | null;
 }

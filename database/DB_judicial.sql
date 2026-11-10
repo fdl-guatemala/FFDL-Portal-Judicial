@@ -144,6 +144,15 @@ create table actuaciones (
         references usuarios(id)
 );
 
+create table categorias_documento (
+    id int generated always as identity primary key,
+    nombre varchar(100) not null unique,
+    constraint ck_categorias_documento_nombre check (btrim(nombre) <> '')
+);
+
+insert into categorias_documento(nombre) values
+    ('Cheque'), ('Pagaré'), ('Documento judicial'), ('Identificación'), ('Otro');
+
 create table documentos (
     version bigint not null default 0 check (version >= 0),
     id int generated always as identity primary key,
@@ -152,6 +161,7 @@ create table documentos (
     nombre varchar(255) not null,
     ruta varchar(500) not null,
     tipo varchar(100) not null,
+    categoria_id int not null,
     tamano_bytes int not null check (tamano_bytes > 0),
     subido_por int not null,
     subido_en timestamp not null default now(),
@@ -160,6 +170,8 @@ create table documentos (
         references casos(id),
     foreign key (demandado_id)
         references demandados(id),
+    foreign key (categoria_id)
+        references categorias_documento(id),
     foreign key (subido_por)
         references usuarios(id)
 );

@@ -109,7 +109,7 @@ export class CaseSummary {
     })),
     { key: 'demandados', label: 'Demandados' },
     { key: 'ultimaGestion', label: 'Última gestión' },
-    { key: 'totalCobrar', label: 'Total a cobrar' },
+    { key: 'totalACobrar', label: 'Total a cobrar', type: 'number' },
   ];
   readonly defaults = [
     'correlativo',
@@ -127,7 +127,7 @@ export class CaseSummary {
       .filter((field): field is Field => field !== undefined),
   );
   readonly orderFields = this.allFields.filter(
-    (field) => !['ultimaGestion', 'totalCobrar'].includes(field.key),
+    (field) => !['ultimaGestion', 'totalACobrar'].includes(field.key),
   );
   readonly branches = computed(
     () =>
@@ -154,8 +154,8 @@ export class CaseSummary {
           ((names.get(c.id)?.length ?? 0) > 1
             ? ' y ' + (names.get(c.id)!.length - 1) + ' más'
             : ''),
-        ultimaGestion: 'No disponible',
-        totalCobrar: 'Sin total agregado en la API',
+        ultimaGestion: c.ultimaGestion ?? null,
+        totalACobrar: c.totalACobrar ?? null,
       }));
   });
   readonly filtered = computed(() =>

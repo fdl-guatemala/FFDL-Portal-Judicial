@@ -5,6 +5,7 @@ import { API_BASE_URL, apiUrl } from '../http/api-config';
 import { CasoDto, DemandadoDto, GrupoDto } from '../models/expediente-api';
 
 import { ActuacionLectura } from '../models/actuaciones-api';
+import { DocumentosApi } from './documentos-api';
 export type { ActuacionLectura } from '../models/actuaciones-api';
 export interface DocumentoMetadatos {
   id: number;
@@ -12,6 +13,8 @@ export interface DocumentoMetadatos {
   demandadoId: number | null;
   nombre: string;
   tipo: string;
+  categoriaId: number;
+  categoria: string;
   tamanoBytes: number | null;
   subidoPor: number | null;
   subidoEn: string | null;
@@ -21,6 +24,7 @@ export interface DocumentoMetadatos {
 export class FichaApi {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE_URL);
+  private readonly documentosApi = inject(DocumentosApi);
   caso(id: number) {
     return this.http.get<CasoDto>(apiUrl(this.base, 'casos/' + id));
   }
@@ -29,6 +33,9 @@ export class FichaApi {
   }
   grupo(id: number) {
     return this.http.get<GrupoDto>(apiUrl(this.base, 'grupos/' + id));
+  }
+  grupos() {
+    return this.http.get<GrupoDto[]>(apiUrl(this.base, 'grupos'));
   }
   demandados(casoId?: number) {
     return this.http.get<DemandadoDto[]>(apiUrl(this.base, 'demandados'), {
@@ -52,6 +59,8 @@ export class FichaApi {
             demandadoId: d.demandadoId,
             nombre: d.nombre,
             tipo: d.tipo,
+            categoriaId: d.categoriaId,
+            categoria: d.categoria,
             tamanoBytes: d.tamanoBytes,
             subidoPor: d.subidoPor,
             subidoEn: d.subidoEn,
@@ -59,5 +68,17 @@ export class FichaApi {
           })),
         ),
       );
+  }
+
+  subirDocumento(archivo: File, casoId: number, categoriaId: number, demandadoId?: number) {
+    return this.documentosApi.subirDocumento(archivo, casoId, categoriaId, demandadoId);
+  }
+
+  descargarDocumento(id: number) {
+    return this.documentosApi.descargar(id);
+  }
+
+  verDocumento(id: number) {
+    return this.documentosApi.ver(id);
   }
 }

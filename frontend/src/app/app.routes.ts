@@ -87,6 +87,12 @@ const featureRoutes: Routes = [
     loadChildren: () => import('./features/documentos/documentos.routes').then((m) => m.routes),
   },
   {
+    path: 'categorias-documentos',
+    title: 'Categorías de documento',
+    loadChildren: () =>
+      import('./features/categorias-documentos/categorias-documentos.routes').then((m) => m.routes),
+  },
+  {
     path: 'auditoria',
     canActivate: [adminGuard],
     loadChildren: () => import('./features/auditoria/auditoria.routes').then((m) => m.routes),

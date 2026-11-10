@@ -91,24 +91,44 @@
           </aside>
         </div>
         <section class="card" aria-labelledby="group-heading">
-          <h2 id="group-heading">Crédito grupal</h2>
-          <label class="flag"
-            ><input
-              type="checkbox"
-              [checked]="groupMode()"
-              [disabled]="!groupAllowed()"
-              (change)="groupChanged($event)"
-            />Este expediente pertenece a un grupo de crédito</label
-          >
-          @if (!groupAllowed()) {
-            <p>
-              Su rol permite registrar expedientes individuales; no permite crear grupos nuevos.
-            </p>
+          <h2 id="group-heading">Grupo de crédito</h2>
+          <div class="group-options" role="radiogroup" aria-labelledby="group-heading">
+            <label class="flag"
+              ><input type="radio" name="group-choice" value="none"
+                [checked]="groupChoice() === 'none'"
+                (change)="setGroupChoice('none')" />Sin grupo</label
+            >
+            <label class="flag"
+              ><input type="radio" name="group-choice" value="existing"
+                [checked]="groupChoice() === 'existing'"
+                [disabled]="!groupLinkAllowed()"
+                (change)="setGroupChoice('existing')" />Vincular grupo existente</label
+            >
+            <label class="flag"
+              ><input type="radio" name="group-choice" value="new"
+                [checked]="groupChoice() === 'new'"
+                [disabled]="!groupAllowed()"
+                (change)="setGroupChoice('new')" />Crear grupo nuevo</label
+            >
+          </div>
+          @if (!groupLinkAllowed() && !groupAllowed()) {
+            <p class="hint">Su rol no permite vincular ni crear grupos.</p>
+          }
+          @if (groupChoice() === 'existing') {
+            <div class="field group-select">
+              <label for="existing-group">Grupo de crédito</label>
+              <select id="existing-group" [formControl]="existingGroupId">
+                <option [ngValue]="null">Seleccione un grupo</option>
+                @for (group of groups(); track group.id) {
+                  <option [ngValue]="group.id">
+                    {{ group.codigo }}{{ group.nombre ? ' · ' + group.nombre : '' }}
+                  </option>
+                }
+              </select>
+            </div>
           }
           @if (groupMode()) {
-            <p>
-              Se creará un grupo nuevo. No se pueden vincular grupos existentes en este registro.
-            </p>
+            <p class="hint">Se creará y vinculará un grupo nuevo en la misma operación.</p>
             <div class="form-grid">
               <app-form-field
                 [field]="{ key: 'codigo', label: 'Código del grupo', required: true, max: 30 }"
@@ -116,7 +136,7 @@
                 idPrefix="grupo-"
               />
               <app-form-field
-                [field]="{ key: 'nombre', label: 'Nombre del grupo', required: true, max: 150 }"
+                [field]="{ key: 'nombre', label: 'Nombre del grupo', max: 150 }"
                 [control]="grupo.controls.nombre"
                 idPrefix="grupo-"
               />

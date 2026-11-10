@@ -1,0 +1,136 @@
+:host {
+  display: block;
+  color: #00234b;
+}
+.page-header {
+  margin: 0 0 28px;
+}
+.breadcrumb {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: #526581;
+  font-size: 12px;
+}
+.breadcrumb a {
+  color: #00234b;
+}
+h1 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.2;
+}
+.page-header p {
+  margin: 10px 0 0;
+  color: #526581;
+  font-size: 14px;
+}
+.form-card {
+  max-width: 760px;
+  padding: 22px;
+  border: 1px solid #dbe5f2;
+  border-radius: 12px;
+  background: #fff;
+}
+h2 {
+  margin: 0 0 22px;
+  font-size: 20px;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #526581;
+  font-size: 13px;
+  font-weight: 600;
+}
+.full {
+  grid-column: 1 / -1;
+}
+input,
+select {
+  width: 100%;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid #dbe5f2;
+  border-radius: 7px;
+  background: #f5f7fb;
+  color: #00234b;
+  font: inherit;
+  font-weight: 400;
+}
+.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.checkbox input {
+  width: 18px;
+  min-height: 18px;
+}
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 26px;
+}
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid #00234b;
+  border-radius: 7px;
+  background: #fff;
+  color: #00234b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.primary {
+  background: #00234b;
+  color: #fff;
+}
+.primary:hover:not(:disabled) {
+  background: #173d68;
+}
+.secondary:hover {
+  background: #edf3fa;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #285e9a;
+  outline-offset: 2px;
+}
+@media (max-width: 650px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .full {
+    grid-column: auto;
+  }
+  h1 {
+    font-size: 26px;
+  }
+}

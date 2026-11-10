@@ -1,7 +1,7 @@
 ﻿import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   EMPTY,
   Observable,
@@ -9,12 +9,13 @@ import {
   catchError,
   defer,
   finalize,
+  forkJoin,
   map,
   of,
   switchMap,
 } from 'rxjs';
 import { ApiError } from '../../../core/http/api-error';
-import { CasoDto, DemandadoDto } from '../../../core/models/expediente-api';
+import { CasoDto, DemandadoDto, GrupoDto } from '../../../core/models/expediente-api';
 import { CasoActualizacion, DemandadoActualizacion } from '../../../core/models/edicion-api';
 import { FichaApi } from '../../../core/services/ficha-api';
 import { EdicionApi } from '../../../core/services/edicion-api';
@@ -44,6 +45,7 @@ export interface EditRecord {
   caso: CasoDto;
   person: DemandadoDto | null;
   catalogos: Catalogs | null;
+  grupos: GrupoDto[];
 }
 interface EditScope {
   params: ParamMap;
@@ -92,6 +94,13 @@ export class RecordEditor {
   readonly checking = signal(false);
   readonly server = signal<EditRecord | null>(null);
   readonly success = signal(false);
+  readonly groupChoice = signal<'none' | 'existing' | 'new'>('none');
+  readonly existingGroupId = new FormControl<number | null>(null);
+  readonly grupos = signal<GrupoDto[]>([]);
+  readonly grupo = new FormGroup({
+    codigo: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(30)] }),
+    nombre: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(150)] }),
+  });
   readonly caseForm = caseForm();
   readonly personForm = defendantForm();
   private readonly personValues = toSignal(
@@ -174,10 +183,13 @@ export class RecordEditor {
                   );
                   return EMPTY;
                 }
-                const catalogs: Observable<Catalogs | null> = person
-                  ? of(null)
-                  : this.catalogs.load(scope.global, scope.user.sucursalId);
-                return catalogs.pipe(map((catalogos) => ({ caso, person, catalogos })));
+                const catalogs = person
+                  ? of({ catalogos: null as Catalogs | null, grupos: [] as GrupoDto[] })
+                  : forkJoin({
+                      catalogos: this.catalogs.load(scope.global, scope.user.sucursalId),
+                      grupos: of([] as GrupoDto[]),
+                    });
+                return catalogs.pipe(map(({ catalogos, grupos }) => ({ caso, person, catalogos, grupos })));
               }),
               map((data) => ({ scope, data })),
               catchError((e: unknown) => {
@@ -207,6 +219,11 @@ export class RecordEditor {
       this.server.set(null);
       this.caseForm.reset();
       this.personForm.reset();
+      this.existingGroupId.reset();
+      this.grupo.reset();
+      this.grupo.disable();
+      this.groupChoice.set('none');
+      this.grupos.set([]);
       this.initialValues = '';
     });
   }
@@ -231,7 +248,14 @@ export class RecordEditor {
   }
   private populate(data: EditRecord) {
     if (data.person) fillPerson(this.personForm, data.person);
-    else fillCase(this.caseForm, data.caso);
+    else {
+      fillCase(this.caseForm, data.caso);
+      this.grupos.set(data.grupos);
+      this.groupChoice.set(data.caso.grupoId === null ? 'none' : 'existing');
+      this.existingGroupId.setValue(data.caso.grupoId);
+      this.grupo.reset();
+      this.grupo.disable();
+    }
     this.financial.set(false);
     this.initialValues = this.values();
     this.caseForm.markAsPristine();
@@ -239,7 +263,14 @@ export class RecordEditor {
   }
   private values() {
     return JSON.stringify(
-      this.individual ? this.personForm.getRawValue() : this.caseForm.getRawValue(),
+      this.individual
+        ? this.personForm.getRawValue()
+        : {
+            caso: this.caseForm.getRawValue(),
+            groupChoice: this.groupChoice(),
+            grupoId: this.existingGroupId.value,
+            grupo: this.grupo.getRawValue(),
+          },
     );
   }
   hasChanges() {
@@ -333,6 +364,25 @@ export class RecordEditor {
   control(field: Field): FormControl {
     return this.caseForm.controls[field.key as keyof typeof this.caseForm.controls];
   }
+  groupAllowed() {
+    return ['Admin', 'Asistente', 'Asesor legal'].includes(this.session.profile().rol);
+  }
+  setGroupChoice(choice: 'none' | 'existing' | 'new') {
+    if (this.blocked() || !this.groupAllowed()) return;
+    this.groupChoice.set(choice);
+    if (choice === 'existing' && !this.grupos().length) {
+      this.api.grupos().subscribe({
+        next: (groups) => this.grupos.set(groups),
+        error: (error: unknown) => this.error.set(this.message(error)),
+      });
+    }
+    this.existingGroupId.setValue(choice === 'existing' ? this.record()?.caso.grupoId ?? null : null);
+    if (choice === 'new') this.grupo.enable();
+    else {
+      this.grupo.reset();
+      this.grupo.disable();
+    }
+  }
   personControl(field: Field): FormControl {
     return this.personForm.controls[field.key as keyof typeof this.personForm.controls];
   }
@@ -357,7 +407,14 @@ export class RecordEditor {
     try {
       const payload = data.person
         ? personUpdate(this.personForm, data.person, this.financial())
-        : caseUpdate(this.caseForm, data.caso);
+        : caseUpdate(
+            this.caseForm,
+            data.caso,
+            this.groupChoice() === 'existing' ? this.existingGroupId.value : null,
+            this.groupChoice() === 'new'
+              ? { codigo: this.grupo.controls.codigo.value.trim(), nombre: this.grupo.controls.nombre.value.trim() || null }
+              : null,
+          );
       if (data.person && changesBases(payload as DemandadoActualizacion, data.person)) {
         if (
           !(await this.ask(

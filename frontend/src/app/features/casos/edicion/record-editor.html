@@ -107,6 +107,53 @@
                 />
               }
             </div>
+            <section class="group-editor" aria-labelledby="edit-group-heading">
+              <h3 id="edit-group-heading">Grupo de crédito</h3>
+              <div class="group-options" role="radiogroup" aria-labelledby="edit-group-heading">
+                <label class="flag"
+                  ><input type="radio" name="edit-group-choice" value="none"
+                    [checked]="groupChoice() === 'none'"
+                    (change)="setGroupChoice('none')" />Sin grupo</label
+                >
+                <label class="flag"
+                  ><input type="radio" name="edit-group-choice" value="existing"
+                    [checked]="groupChoice() === 'existing'"
+                    (change)="setGroupChoice('existing')" />Vincular grupo existente</label
+                >
+                <label class="flag"
+                  ><input type="radio" name="edit-group-choice" value="new"
+                    [checked]="groupChoice() === 'new'"
+                    (change)="setGroupChoice('new')" />Crear grupo nuevo</label
+                >
+              </div>
+              @if (groupChoice() === 'existing') {
+                <div class="field group-select">
+                  <label for="edit-existing-group">Grupo de crédito</label>
+                  <select id="edit-existing-group" [formControl]="existingGroupId">
+                    <option [ngValue]="null">Seleccione un grupo</option>
+                    @for (group of grupos(); track group.id) {
+                      <option [ngValue]="group.id">
+                        {{ group.codigo }}{{ group.nombre ? ' · ' + group.nombre : '' }}
+                      </option>
+                    }
+                  </select>
+                </div>
+              }
+              @if (groupChoice() === 'new') {
+                <div class="form-grid">
+                  <app-form-field
+                    [field]="{ key: 'codigo', label: 'Código del grupo', required: true, max: 30 }"
+                    [control]="grupo.controls.codigo"
+                    idPrefix="edit-group-"
+                  />
+                  <app-form-field
+                    [field]="{ key: 'nombre', label: 'Nombre del grupo', max: 150 }"
+                    [control]="grupo.controls.nombre"
+                    idPrefix="edit-group-"
+                  />
+                </div>
+              }
+            </section>
           }
         </section>
         <aside>

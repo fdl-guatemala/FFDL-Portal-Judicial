@@ -34,11 +34,21 @@ public class GrupoService {
 
     public List<GrupoDto> listar() {
         var alcance = acceso.lectura();
-        return repository.listarVisibles(alcance.admin(), alcance.global(), alcance.sucursalId())
-                .stream().map(this::toDto).toList();
+        var grupos = repository.listarVisibles(alcance.admin(), alcance.global(), alcance.sucursalId());
+        var ids = grupos.stream().map(Grupo::getId).toList();
+        var casos = ids.isEmpty() ? java.util.Map.<Integer, Integer>of() : repository.casosPorGrupos(ids).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        com.ffdl.webjudicial.grupos.repository.GrupoCasoProjection::getGrupoId,
+                        com.ffdl.webjudicial.grupos.repository.GrupoCasoProjection::getCasoId));
+        return grupos.stream().map(grupo -> toDto(grupo, casos.get(grupo.getId()))).toList();
     }
 
-    public GrupoDto obtener(Integer id) { return toDto(buscar(id, acceso.lectura())); }
+    public GrupoDto obtener(Integer id) {
+        var grupo = buscar(id, acceso.lectura());
+        var caso = repository.casosPorGrupos(List.of(id)).stream().findFirst()
+                .map(com.ffdl.webjudicial.grupos.repository.GrupoCasoProjection::getCasoId).orElse(null);
+        return toDto(grupo, caso);
+    }
 
     @Transactional
     public GrupoDto crear(GrupoDto dto) {
@@ -85,6 +95,10 @@ public class GrupoService {
     }
 
     private GrupoDto toDto(Grupo grupo) {
-        return new GrupoDto(grupo.getId(), grupo.getCodigo(), grupo.getNombre(), grupo.getVersion());
+        return toDto(grupo, null);
+    }
+
+    private GrupoDto toDto(Grupo grupo, Integer casoId) {
+        return new GrupoDto(grupo.getId(), grupo.getCodigo(), grupo.getNombre(), grupo.getVersion(), casoId);
     }
 }

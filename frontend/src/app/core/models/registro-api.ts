@@ -6,7 +6,7 @@ export type CasoNuevo = Omit<
 > & { correlativo?: number };
 export interface GrupoNuevo {
   codigo: string;
-  nombre: string;
+  nombre: string | null;
 }
 export interface DemandadoRegistro {
   nombre: string;
@@ -23,7 +23,8 @@ export interface DemandadoRegistro {
 // Creation payload deliberately excludes existing IDs, versions and derived amounts.
 export interface RegistroCompleto {
   caso: CasoNuevo;
-  grupo: GrupoNuevo | null;
+  grupoId?: number;
+  grupo?: GrupoNuevo | null;
   demandados: DemandadoRegistro[];
 }
 export interface RegistroRespuesta {
