@@ -1,0 +1,263 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: #15263e;
+}
+
+h2,
+h3 {
+  color: #00234b;
+}
+h2 {
+  font-size: 1.125rem;
+  margin: 0 0 14px;
+}
+h3 {
+  font-size: 1rem;
+  margin: 18px 0 8px;
+}
+
+.panel {
+  padding: 18px;
+  margin: 16px 0;
+  border: 1px solid #dce4ef;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.upload-controls,
+.preparation-actions,
+.dialog-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.preparation-actions {
+  margin-block: 12px;
+}
+
+a {
+  color: #00234b;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+a:focus-visible {
+  outline: 2px solid #00234b;
+  outline-offset: 3px;
+}
+
+.field,
+.filters label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.field label,
+.filters label {
+  font-weight: 600;
+}
+small {
+  color: #526581;
+}
+input,
+button,
+select {
+  font: inherit;
+}
+input[type='file'] {
+  max-width: 100%;
+}
+button,
+select,
+input::file-selector-button {
+  border: 1px solid #a2b0c2;
+  border-radius: 8px;
+  background: #fff;
+  color: #00234b;
+  padding: 8px 12px;
+  min-height: 36px;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.65;
+}
+button:not(:disabled):hover {
+  background: #fff5d7;
+}
+button.primary {
+  background: #00234b;
+  color: #fff;
+  border-color: #00234b;
+  font-weight: 700;
+}
+button.primary:not(:disabled):hover {
+  background: #113c68;
+}
+:where(button, input, select, .table-scroll):focus-visible {
+  outline: 3px solid #285993;
+  outline-offset: 2px;
+}
+
+.metrics,
+.fields,
+.filters {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+}
+.metrics {
+  margin: 0;
+}
+.review-metrics {
+  border-top: 1px solid #e0e6ef;
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.metrics div,
+.fields div {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: #f4f6fa;
+}
+.metrics dt {
+  color: #526581;
+  font-size: 0.875rem;
+}
+.metrics dd,
+.fields dt {
+  margin: 4px 0 0;
+  font-weight: 700;
+  color: #00234b;
+}
+
+.operations {
+  margin-top: 24px;
+}
+.filters {
+  margin-top: 0;
+}
+.filters select {
+  background: #f4f6fa;
+  width: 100%;
+}
+.table-scroll {
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #dce4ef;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+table {
+  width: 100%;
+  min-width: 800px;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+th,
+td {
+  padding: 12px;
+  text-align: left;
+  vertical-align: top;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+thead {
+  white-space: nowrap;
+  background: #eaf0f6;
+  color: #00234b;
+}
+tbody tr {
+  border-top: 1px solid #e0e6ef;
+}
+tbody tr:nth-child(even) {
+  background: #fafbfd;
+}
+tbody tr:hover,
+tbody tr:focus-within {
+  background: #fff9e7;
+}
+td button {
+  white-space: nowrap;
+}
+.compact,
+.issues {
+  margin: 0;
+  padding-inline-start: 17px;
+  overflow-wrap: anywhere;
+}
+.status {
+  white-space: nowrap;
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: #eaf0f6;
+}
+.status[data-validation='ELIGIBLE'] {
+  background: #e3f3ed;
+  color: #164d3d;
+}
+.status[data-validation='INVALID'],
+.error {
+  background: #fff1ee;
+  color: #822824;
+}
+.error,
+.notice {
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.notice {
+  background: #fff5d7;
+  color: #624300;
+}
+
+dialog {
+  width: min(760px, 92vw);
+  max-height: 85vh;
+  padding: 18px;
+  border: 1px solid #a2b0c2;
+  border-radius: 12px;
+  color: inherit;
+  background: #fff;
+}
+dialog::backdrop {
+  background: #00234b99;
+}
+.dialog-header {
+  justify-content: space-between;
+}
+.dialog-header h2 {
+  margin: 0;
+}
+.fields dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.fields dd span {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 600px) {
+  .panel {
+    padding: 12px;
+  }
+  .upload-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  dialog {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  tbody tr {
+    transition: background-color 140ms ease;
+  }
+}

@@ -1,0 +1,269 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: #00234b;
+  container-type: inline-size;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0 0 24px;
+}
+
+.card,
+.panel {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #dfe6ef;
+  border-radius: 11px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 130px;
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+
+.metric-label,
+.card small {
+  color: #526581;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.metric-count {
+  display: block;
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: -0.6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.card small {
+  margin-top: auto;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.panel {
+  margin: 0;
+  padding: 20px;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.branch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) max-content;
+  gap: 16px;
+  align-items: center;
+  min-height: 64px;
+  padding-block: 14px;
+  font-size: 13px;
+}
+
+.branch-name {
+  color: #172b47;
+  overflow-wrap: anywhere;
+}
+
+.branch-count {
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  height: 16px;
+  border-radius: 999px;
+  background: #eaf0f7;
+  overflow: hidden;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #6387ad;
+  transition: width 150ms ease;
+}
+
+.branch:first-child .bar {
+  background: #00234b;
+}
+
+.pending-list li + li {
+  border-top: 1px solid #e1e8f1;
+}
+
+.pending {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 88px;
+  padding: 14px 10px;
+  border-radius: 7px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+.pending:hover,
+.pending:focus-visible {
+  background: #edf3fa;
+}
+
+.pending:focus-visible {
+  outline: 2px solid #00234b;
+  outline-offset: -2px;
+}
+
+.pending-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pending strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pending small {
+  display: block;
+  color: #526581;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.pending-action {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.badge {
+  flex-shrink: 0;
+  min-width: 70px;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  background: #fff5d7;
+  color: #835300;
+}
+
+.badge.done {
+  background: #e2f4ee;
+  color: #166c56;
+}
+
+.notice {
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  border: 1px solid #dfe6ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #526581;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.loading {
+  border-left: 4px solid #00234b;
+}
+
+.error {
+  border-color: #8c2020;
+  background: #fff5f5;
+  color: #8c2020;
+}
+
+.error::before {
+  content: '⚠ ';
+}
+
+.empty {
+  margin: 16px 0 0;
+  background: #f8fafd;
+  border-style: dashed;
+  padding: 20px 16px;
+}
+
+@container (max-width: 900px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .panels {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@container (max-width: 480px) {
+  .card,
+  .panel {
+    padding: 16px;
+  }
+
+  .metric-count {
+    font-size: 28px;
+  }
+
+  .branch {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 10px 16px;
+  }
+
+  .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 12px;
+  }
+
+  .pending {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-inline: 8px;
+  }
+}
+
+@container (max-width: 300px) {
+  .metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pending,
+  .bar {
+    transition: none;
+  }
+}

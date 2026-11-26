@@ -4,6 +4,7 @@ import { Field, Option } from '../../core/models/prototype';
 @Component({
   selector: 'app-form-field',
   imports: [ReactiveFormsModule],
+  styleUrl: './form-field.scss',
   template: ` <div class="field">
     <label [for]="controlId()"
       >{{ field().label }}
@@ -32,7 +33,7 @@ import { Field, Option } from '../../core/models/prototype';
           [attr.aria-describedby]="invalid() ? controlId() + '-error' : null"
           [attr.aria-required]="field().required || null"
         >
-          <option [ngValue]="null">Sin seleccionar</option>
+          <option [ngValue]="null">{{ nullLabel() }}</option>
           @for (option of options(); track option.value) {
             <option [ngValue]="option.value">{{ option.label }}</option>
           }
@@ -45,6 +46,7 @@ import { Field, Option } from '../../core/models/prototype';
           [attr.aria-invalid]="invalid()"
           [attr.aria-describedby]="invalid() ? controlId() + '-error' : null"
           rows="3"
+          [attr.aria-required]="field().required || null"
         ></textarea>
       }
       @default {
@@ -71,18 +73,23 @@ import { Field, Option } from '../../core/models/prototype';
   </div>`,
 })
 export class FormField {
+  readonly nullLabel = input('Sin seleccionar');
   readonly field = input.required<Field>();
   readonly control = input.required<FormControl>();
   readonly options = input<Option[]>([]);
   readonly autocomplete = input<string | null>(null);
   readonly idPrefix = input('');
   readonly inputMode = input<string | null>(null);
+  readonly errorMessages = input<Record<string, string>>({});
   readonly controlId = computed(() => 'field-' + this.idPrefix() + this.field().key);
   invalid() {
     return this.control().invalid && this.control().touched;
   }
   errorText() {
     const e = this.control().errors;
+    for (const [key, message] of Object.entries(this.errorMessages())) {
+      if (e?.[key]) return message;
+    }
     if (e?.['required']) return 'Este campo es obligatorio.';
     if (e?.['email']) return 'Ingrese un correo válido.';
     if (e?.['maxlength']) return `Máximo ${this.field().max} caracteres.`;

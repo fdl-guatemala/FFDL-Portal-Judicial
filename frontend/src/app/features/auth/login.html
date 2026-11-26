@@ -23,7 +23,12 @@
       <app-message [text]="error()" [error]="true" />
       <app-message [text]="session.connectionError()" [error]="true" />
       @if (session.logoutPending()) {
-        <button type="button" (click)="session.retryLogout()">Reintentar cierre de sesión</button>
+        @if (!session.connectionError()) {
+          <p class="loading-status" role="status">Esperando confirmación del cierre de sesión.</p>
+        }
+        <button type="button" [disabled]="session.logoutInProgress()" (click)="session.retryLogout()">
+          Reintentar cierre de sesión
+        </button>
       }
       @if (session.connectionError() && !session.logoutPending()) {
         <button type="button" (click)="retryRecovery()" [disabled]="session.recovering()">
@@ -42,6 +47,7 @@
             }"
             [control]="form.controls.correo"
             autocomplete="username"
+            [errorMessages]="{ required: '⚠ Ingresa tu correo electrónico', email: '⚠ Ingresa un correo electrónico válido' }"
           />
           <app-form-field
             [field]="{
@@ -53,11 +59,13 @@
             }"
             [control]="form.controls.contrasena"
             autocomplete="current-password"
+            [errorMessages]="{ required: '⚠ Ingresa tu contraseña' }"
           />
           <label class="remember"
-            ><input type="checkbox" formControlName="mantenerSesion" />Mantener sesión
+            ><input type="checkbox" formControlName="mantenerSesion" aria-describedby="session-policy" />Mantener sesión
             iniciada</label
           >
+          <p class="session-policy" id="session-policy">Mantiene tu sesión durante un máximo de 7 días en este dispositivo.</p>
           <button type="submit" [disabled]="loading() || session.logoutPending()">
             {{ loading() ? 'Iniciando sesión…' : 'Iniciar sesión' }}
           </button>

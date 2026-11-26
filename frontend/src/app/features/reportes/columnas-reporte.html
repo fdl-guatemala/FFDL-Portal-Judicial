@@ -1,0 +1,94 @@
+<div class="paneles-columnas">
+  <details [open]="abiertos()">
+    <summary>Columnas disponibles</summary>
+    <div class="contenido-columnas">
+      <label class="busqueda">
+        Buscar columnas
+        <input
+          #busqueda
+          type="search"
+          [value]="consulta()"
+          (input)="consulta.set(busqueda.value)"
+        />
+      </label>
+      <div class="acciones-columnas">
+        <button
+          type="button"
+          [attr.aria-disabled]="seleccion().length === campos().length"
+          (click)="seleccionarTodas()"
+        >
+          Seleccionar todas
+        </button>
+        <button type="button" [attr.aria-disabled]="!seleccion().length" (click)="quitarTodas()">
+          Quitar todas
+        </button>
+      </div>
+      <fieldset class="disponibles">
+        <legend class="solo-lector">Columnas disponibles</legend>
+        @for (campo of disponibles(); track campo.clave) {
+          <label class="opcion">
+            <input
+              #columna
+              type="checkbox"
+              [checked]="seleccion().includes(campo.clave)"
+              (change)="alternar(campo.clave, columna.checked)"
+            />
+            {{ campo.etiqueta }}
+          </label>
+        } @empty {
+          <p class="nota" role="status">No hay columnas que coincidan con la búsqueda.</p>
+        }
+      </fieldset>
+    </div>
+  </details>
+  <details [open]="abiertos()">
+    <summary>Orden de exportación · {{ seleccion().length }}</summary>
+    <div class="contenido-columnas">
+      @if (ordenadas().length) {
+        <p class="nota" id="ayuda-orden">
+          Arrastre las columnas o use los botones para subirlas o bajarlas.
+        </p>
+        <ol #lista class="orden-columnas" aria-describedby="ayuda-orden">
+          @for (campo of ordenadas(); track campo.clave; let i = $index) {
+            <li [attr.data-columna]="campo.clave" [class.destino]="destino() === campo.clave">
+              <div class="fila-columna">
+                <span class="nombre-columna">
+                  <span
+                    class="asa"
+                    aria-hidden="true"
+                    (pointerdown)="iniciarArrastre($event, campo.clave, lista)"
+                    (pointermove)="actualizarArrastre($event)"
+                    (pointerup)="soltar($event)"
+                    (pointercancel)="cancelarArrastre()"
+                    (lostpointercapture)="cancelarArrastre()"
+                    >⠿</span
+                  >
+                  {{ campo.etiqueta }}
+                </span>
+                <button
+                  type="button"
+                  [attr.aria-disabled]="i === 0"
+                  [attr.aria-label]="'Subir columna ' + campo.etiqueta"
+                  (click)="moverConBoton(i, -1, $event)"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  [attr.aria-disabled]="$last"
+                  [attr.aria-label]="'Bajar columna ' + campo.etiqueta"
+                  (click)="moverConBoton(i, 1, $event)"
+                >
+                  ↓
+                </button>
+              </div>
+            </li>
+          }
+        </ol>
+      } @else {
+        <p class="nota">Seleccione al menos una columna.</p>
+      }
+    </div>
+  </details>
+</div>
+<p class="solo-lector" role="status">{{ anuncio() }}</p>

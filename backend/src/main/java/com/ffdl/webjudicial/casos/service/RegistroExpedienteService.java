@@ -30,6 +30,10 @@ public class RegistroExpedienteService {
     }
 
     public RegistroCompletoRespuesta registrar(RegistroCompletoDto dto) {
+        return registrar(dto,null);
+    }
+
+    public RegistroCompletoRespuesta registrar(RegistroCompletoDto dto, java.util.Set<String> presentes) {
         acceso.escritura();
         validar(dto);
         if (dto.caso().grupoId() != null || (dto.grupoId() != null && dto.grupo() != null))
@@ -38,11 +42,15 @@ public class RegistroExpedienteService {
             throw invalido("El caso individual requiere exactamente un demandado");
         }
         if (dto.grupo() != null) acceso.creacionGrupo();
-        var caso = dto.grupo() != null
+        var caso = presentes==null ? dto.grupo() != null
                 ? casos.crearConGrupoNuevo(dto.caso(), dto.grupo())
                 : dto.grupoId() == null
                     ? casos.crear(dto.caso())
-                    : casos.crearConGrupoExistente(dto.caso(), dto.grupoId());
+                    : casos.crearConGrupoExistente(dto.caso(), dto.grupoId())
+                : dto.grupo() != null
+                    ? casos.crearConGrupoNuevo(dto.caso(),dto.grupo(),presentes)
+                    : dto.grupoId()==null ? casos.crear(dto.caso(),presentes)
+                    : casos.crearConGrupoExistente(dto.caso(),dto.grupoId(),presentes);
         for (var demandado : dto.demandados()) demandados.crear(demandado.paraCaso(caso.id()));
         // La creacion de demandados puede provocar flush. Responder con versiones finales.
         caso = casos.obtener(caso.id());

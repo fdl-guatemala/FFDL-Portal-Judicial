@@ -1,0 +1,4 @@
+scenario,case_count,catalogs_resolved_all,catalogs_resolved_validated,ready_after_catalogs_alone_conditional,actual_READY
+UNAMBIGUOUS_ONLY,41,1,1,0,0
+VALIDATED_PRIORITY_REVIEWED,41,34,30,0,0
+ALL_LITERALS_REVIEWED,41,40,30,0,0

@@ -15,6 +15,11 @@ import { Loading } from '../../components/loading/loading';
   styleUrl: './usuario-form.scss',
 })
 export class UsuarioFormComponent {
+  private readonly rolesSucursal = new Set([
+    'Asistente',
+    'Asesor legal',
+    'Gerente de sucursal',
+  ]);
   readonly session = inject(Session);
   private readonly api = inject(UsuariosApi);
   private readonly sucursalesApi = inject(SucursalApi);
@@ -32,7 +37,10 @@ export class UsuarioFormComponent {
   readonly form = new FormGroup({
     nombre: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
     correo: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email, Validators.maxLength(150)] }),
-    contrasena: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(72)] }),
+    contrasena: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.minLength(1), Validators.maxLength(72)],
+    }),
     rolId: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
     sucursalId: new FormControl<number | null>(null),
     activo: new FormControl(true, { nonNullable: true }),
@@ -41,6 +49,7 @@ export class UsuarioFormComponent {
   readonly canEdit = computed(() => this.session.admin() && !this.session.readOnly());
 
   constructor() {
+    this.form.controls.rolId.valueChanges.subscribe(() => this.updateSucursalValidator());
     const userRequest = this.id === null ? of(null) : this.api.obtener(this.id);
     forkJoin({
       roles: this.api.roles(),
@@ -71,9 +80,17 @@ export class UsuarioFormComponent {
           this.form.controls.contrasena.addValidators(Validators.required);
           this.form.controls.contrasena.updateValueAndValidity();
         }
+        this.updateSucursalValidator();
         this.loading.set(false);
       });
     this.destroy.onDestroy(() => this.form.reset());
+  }
+
+  private updateSucursalValidator() {
+    const role = this.roles().find((item) => item.id === this.form.controls.rolId.value);
+    const control = this.form.controls.sucursalId;
+    control.setValidators(this.rolesSucursal.has(role?.nombre ?? '') ? [Validators.required] : []);
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   submit() {

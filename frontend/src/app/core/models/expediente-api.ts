@@ -7,11 +7,11 @@ export interface CasoDto {
   grupoId: number | null;
   noAsistenciaFinanciera: string | null;
   tipoGarantiaId: number | null;
-  fechaTrasladoJuridico: string;
+  fechaTrasladoJuridico: string | null;
   juzgado: string | null;
   juzgadoId?: number | null;
   noProceso?: string | null;
-  transaccion?: boolean;
+  transaccion?: boolean | null;
   noExpediente: string | null;
   oficialId: number | null;
   tipoJuicioId: number | null;
@@ -22,7 +22,7 @@ export interface CasoDto {
   oficiosEntregadosJuzgado: boolean;
   oficiosBancosPresentados: boolean;
   oficioSalarioPresentado: boolean;
-  cancelado: boolean;
+  cancelado: boolean | null;
   desistido: boolean;
   archivado: boolean;
   readonly actualizadoEn: string | null;

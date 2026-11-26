@@ -1,0 +1,325 @@
+@if (session.canVisit('/importaciones/excel-abogado')) {
+  <app-page-header
+    title="Excel del abogado"
+    breadcrumb="Portal judicial / Importaciones"
+    description="Preparación de archivos judiciales históricos."
+    [figma]="true"
+  />
+  <div class="import-layout">
+    <section class="import-panel" aria-labelledby="seleccion-titulo">
+      <h2 id="seleccion-titulo">Seleccionar archivo</h2>
+      <p id="excel-formato">Libros .xlsx o .xlsm de hasta 20 MiB.</p>
+      <label for="excel-abogado">Archivo histórico</label>
+      <input #selector id="excel-abogado" type="file" accept=".xlsx,.xlsm"
+        aria-describedby="excel-formato" [attr.aria-invalid]="!!error()" (change)="seleccionar($event)" />
+      <app-message [text]="error()" [error]="true" />
+      @if (validando()) {
+        <app-message text="Comprobando el tipo de archivo…" />
+      }
+      @if (archivo(); as datos) {
+        <dl class="file-details" aria-label="Archivo seleccionado" aria-live="polite">
+          <div><dt>Nombre</dt><dd>{{ datos.nombre }}</dd></div>
+          <div><dt>Tamaño</dt><dd>{{ datos.bytes | number }} bytes</dd></div>
+          <div><dt>Tipo</dt><dd>{{ datos.tipo }}</dd></div>
+        </dl>
+        <div class="import-controls">
+          <button type="button" class="import-action primary" [disabled]="analizando()"
+            (click)="analizar()">Analizar Excel</button>
+          <button type="button" class="import-action" (click)="limpiar()">
+            {{ analizando() ? 'Cancelar análisis' : 'Quitar archivo' }}
+          </button>
+        </div>
+      }
+      @if (analizando()) { <app-message text="Analizando el Excel…" /> }
+    </section>
+    <section class="import-panel" aria-labelledby="estructura-titulo">
+      <h2 id="estructura-titulo">Estructura del libro</h2>
+      <ul class="structure-list">
+        <li>Hoja de resumen con correlativo físico, número de expediente, sucursal y última gestión.</li>
+        <li>Fichas con una tabla de fecha y gestiones, descripción o acciones realizadas.</li>
+      </ul>
+      <p>El analizador histórico valida hojas, columnas y referencias en modo DRY-RUN.</p>
+    </section>
+  </div>
+  @if (resumen(); as datos) {
+    <section class="import-panel import-stages" aria-labelledby="analisis-titulo">
+      <h2 id="analisis-titulo">Análisis temporal actual</h2>
+      <p>DRY-RUN · {{ datos.fileName }} · Disponible hasta {{ datos.expiresAt | date:'dd/MM/yyyy HH:mm:ss':'-0600' }} (Guatemala)</p>
+      <dl class="conteos">
+        @for (item of conteos(); track item.etiqueta) {
+          <div><dt>{{ item.etiqueta }}</dt><dd>{{ item.cantidad | number }}</dd></div>
+        }
+      </dl>
+      <button type="button" class="import-action" [disabled]="actualizando()" (click)="actualizarResumen()">Actualizar resumen</button>
+    </section>
+    <section class="import-panel import-stages" aria-labelledby="resultados-titulo">
+      <h2 #tituloResultados id="resultados-titulo" tabindex="-1">Resultados del análisis</h2>
+      <div class="secciones" role="group" aria-label="Secciones del análisis">
+        @for (opcion of secciones; track opcion[0]) {
+          <button type="button" class="import-action" [attr.aria-pressed]="seccion() === opcion[0]"
+            (click)="cambiarSeccion(opcion[0])">{{ opcion[1] }}</button>
+        }
+      </div>
+      @if (expedienteEnRevision(); as numero) {
+        <div class="alcance-revision">
+          <p>Expediente {{ numero }} del análisis · Relaciones verificadas por H2A</p>
+          <button type="button" class="import-action" (click)="volverAExpedientes()">Volver a expedientes</button>
+          <button type="button" class="import-action" (click)="quitarExpediente()">Quitar filtro de expediente</button>
+        </div>
+      }
+      @if (seccion() !== 'correspondencias-agrupadas') {
+      <div class="filtros-revision">
+        <label for="filtro-revision">Filtrar resultados</label>
+        <select id="filtro-revision" #filtroRevision [value]="filtro()" (change)="cambiarFiltro(filtroRevision.value)">
+          <option value="">Todos</option>
+          @for (opcion of filtros[seccion()]; track opcion[0]) {
+            <option [value]="opcion[0]">{{ opcion[1] }}</option>
+          }
+        </select>
+      </div>
+      }
+      @if (seccion() === 'correspondencias-agrupadas') {
+        <p>Los grupos incluyen las apariciones visibles en este análisis con el mismo catálogo y valor exacto.</p>
+      }
+      @if (seccion() === 'referencias-catalogo' || seccion() === 'correspondencias-agrupadas') {
+        @if (datos.catalogSnapshot; as instantanea) {
+          <p>Catálogos judiciales consultados el {{ instantanea.queriedAt | date:'dd/MM/yyyy HH:mm:ss':'-0600' }} (Guatemala).
+            La comparación corresponde a ese momento. Una coincidencia literal requiere confirmar la equivalencia histórica.</p>
+        } @else {
+          <app-message text="Sin cotejar. Este análisis no dispone de una consulta de catálogos judiciales." />
+        }
+      }
+      @if (consultando()) { <app-message text="Cargando resultados…" /> }
+      <div [attr.aria-busy]="consultando()">
+        @if (resultado(); as filas) {
+          @if (!consultando()) {
+            @if (!filas.pagina.items.length) {
+              @if (expedienteEnRevision() && filas.tipo === 'incidencias' && !filtro()) {
+                <app-message text="No se detectaron incidencias asociadas a este expediente. Revise también las incidencias sin asociación determinada." />
+              } @else {
+                <app-message text="No hay resultados para esta consulta." />
+              }
+            } @else {
+              <p class="table-scroll-help" id="desplazar-resultados">Desplace la tabla para ver todas las columnas.</p>
+              <div class="result-table" tabindex="0" role="region" aria-label="Tabla de resultados" aria-describedby="desplazar-resultados">
+                @switch (filas.tipo) {
+                  @case ('correspondencias-agrupadas') {
+                    <table><caption class="sr-only">Correspondencias agrupadas</caption>
+                      <thead><tr><th scope="col">Catálogo</th><th scope="col">Valor original</th><th scope="col">Apariciones</th><th scope="col">Cotejo</th><th scope="col">Detalle</th></tr></thead>
+                      <tbody>
+                        @for (fila of filas.pagina.items; track fila.number) {
+                          <tr>
+                            <th scope="row">{{ catalogos[fila.catalog] }}</th>
+                            <td class="valor-original">{{ fila.original }}</td>
+                            <td>{{ fila.occurrences | number }}</td>
+                            <td>@for (estado of fila.comparisons; track estado) { <p>{{ comparaciones[estado] }}</p> }</td>
+                            <td><button type="button" class="import-action"
+                              [attr.aria-label]="'Revisar ' + catalogos[fila.catalog] + ' ' + fila.original"
+                              (click)="revisarGrupo(fila.number)">Revisar grupo</button></td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                  @case ('expedientes') {
+                    <table><caption class="sr-only">Expedientes</caption>
+                      <thead><tr><th scope="col">Expediente</th><th scope="col">Estado</th><th scope="col">Procedencia</th><th scope="col">Detalle</th></tr></thead>
+                      <tbody>
+                        @for (exp of filas.pagina.items; track exp.number) {
+                          <tr>
+                            <th scope="row">{{ exp.expediente?.original || 'Sin número' }}</th>
+                            <td>{{ estados[exp.status] }}
+                              @if (exp.possibleDuplicate) { <p>Posible duplicado</p> }
+                            </td>
+                            <td>{{ origen(exp.origin) }}</td>
+                            <td>
+                              <details>
+                                <summary>Revisar expediente {{ exp.number }}</summary>
+                                <dl class="file-details">
+                                  <div><dt>Correlativo</dt><dd>{{ exp.correlativo?.original || 'No disponible' }}</dd></div>
+                                  <div><dt>Sucursal</dt><dd>{{ exp.sucursal?.original || 'No disponible' }}</dd></div>
+                                  <div><dt>Proceso</dt><dd>{{ exp.proceso?.original || 'No disponible' }}</dd></div>
+                                  <div><dt>Asistencia financiera</dt><dd>{{ exp.asistenciaFinanciera?.original || 'No disponible' }}</dd></div>
+                                  <div><dt>Demandados</dt><dd>{{ exp.parties.join(', ') || 'Sin asociación verificada' }}</dd></div>
+                                  <div><dt>Actuaciones vinculadas</dt><dd>{{ exp.linkedActions | number }}</dd></div>
+                                </dl>
+                                @if (!exp.correlativo?.original || !exp.sucursal?.original) {
+                                  <p>Expediente incompleto. Revise su identificación en el archivo.</p>
+                                }
+                                @if (exp.partyStatus === 'REVIEW') { <p>Demandados pendientes de revisión manual.</p> }
+                                <ul class="structure-list">
+                                  @for (ref of exp.catalogs; track ref.catalog) {
+                                    <li>
+                                      <strong>{{ catalogos[ref.catalog] }} · {{ estados[ref.status] }}</strong>
+                                      <p>{{ ref.source?.original || 'Sin valor' }} · {{ motivo(ref.reason) }}</p>
+                                      <p>{{ comparaciones[ref.comparison.status] }}</p>
+                                      @if (ref.source; as celda) { <small>{{ origen(celda.origin) }}</small> }
+                                    </li>
+                                  }
+                                </ul>
+                                <div class="import-controls">
+                                  <button type="button" class="import-action" (click)="revisarRelacionado(exp.number, 'incidencias')">Incidencias asociadas</button>
+                                  <button type="button" class="import-action" (click)="revisarRelacionado(exp.number, 'actuaciones')">Actuaciones relacionadas</button>
+                                  <button type="button" class="import-action" (click)="revisarRelacionado(exp.number, 'referencias-catalogo')">Referencias de catálogo</button>
+                                </div>
+                              </details>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                  @case ('actuaciones') {
+                    <table><caption class="sr-only">Actuaciones</caption>
+                      <thead><tr><th scope="col">Fecha y actuación</th><th scope="col">Asociación</th><th scope="col">Procedencia</th></tr></thead>
+                      <tbody>
+                        @for (act of filas.pagina.items; track act.number) {
+                          <tr>
+                            <td><strong>{{ act.date || 'Sin fecha interpretada' }}</strong><p>{{ act.description || 'Sin descripción interpretada' }}</p></td>
+                            <td>{{ estados[act.status] }}
+                              @if (act.caseNumber !== null) {
+                                <p>{{ act.status === 'ASSOCIATED' ? 'Expediente' : 'Ficha del expediente' }} {{ act.caseNumber }} del análisis</p>
+                              } @else { <p>Asociación con expediente no determinada</p> }
+                              <p>{{ motivo(act.reason) }}</p>
+                            </td>
+                            <td>{{ origen(act.origin) }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                  @case ('incidencias') {
+                    <table><caption class="sr-only">Incidencias</caption>
+                      <thead><tr><th scope="col">Categoría y severidad</th><th scope="col">Motivo</th><th scope="col">Procedencia</th><th scope="col">Asociación</th></tr></thead>
+                      <tbody>
+                        @for (inc of filas.pagina.items; track $index) {
+                          <tr>
+                            <td><strong>{{ categorias[inc.category] }}</strong><p>{{ estados[inc.severity] }}</p></td>
+                            <td>{{ inc.description }} <p><small>{{ inc.code }}</small></p>
+                              @if (inc.reviewRequired) { <p>Requiere revisión</p> }
+                            </td>
+                            <td>{{ origen(inc.origin) }}</td>
+                            <td>
+                              @if (inc.caseNumber !== null) { <p>Expediente {{ inc.caseNumber }} del análisis</p> }
+                              @else { <p>Expediente no determinado</p> }
+                              @if (inc.actionNumber !== null) { <p>Actuación {{ inc.actionNumber }} del análisis</p> }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                  @case ('referencias-catalogo') {
+                    <table><caption class="sr-only">Referencias de catálogo</caption>
+                      <thead><tr><th scope="col">Catálogo</th><th scope="col">Valor original</th><th scope="col">Revisión y cotejo</th><th scope="col">Procedencia</th></tr></thead>
+                      <tbody>
+                        @for (fila of filas.pagina.items; track $index) {
+                          @let ref = fila.reference;
+                          <tr>
+                            <th scope="row">{{ catalogos[ref.catalog] }}</th>
+                            <td>{{ ref.source?.original || 'Sin valor' }}</td>
+                            <td>
+                              <strong>{{ comparaciones[ref.comparison.status] }}</strong>
+                              <p>{{ estados[ref.status] }} · {{ motivo(ref.reason) }}</p>
+                              @if (ref.comparison.status === 'MULTIPLE' && ref.comparison.exactMatch) { <p>Incluye una coincidencia literal.</p> }
+                              @if (ref.comparison.candidates.length) {
+                                <ul class="structure-list">
+                                  @for (nombre of ref.comparison.candidates; track $index) { <li>{{ nombre }}</li> }
+                                </ul>
+                                @if (ref.comparison.candidateCount > ref.comparison.candidates.length) {
+                                  <p>{{ ref.comparison.candidateCount | number }} candidatos en total</p>
+                                }
+                              }
+                            </td>
+                            <td>Expediente {{ fila.caseNumber }} del análisis
+                              @if (ref.source; as celda) { <p>{{ origen(celda.origin) }}</p> }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                }
+              </div>
+            }
+          }
+          <app-pagination [integrated]="true" [recordLabel]="filas.tipo === 'referencias-catalogo' ? 'referencias de catálogo' : filas.tipo === 'correspondencias-agrupadas' ? 'grupos' : filas.tipo" [total]="filas.pagina.total"
+            [page]="pagina()" [size]="tamano()" [sizes]="paginas"
+            (pageChange)="cambiarPagina($event)" (sizeChange)="cambiarTamano($event)" />
+        } @else if (!consultando() && error()) {
+          <button type="button" class="import-action" (click)="cargarPagina()">Reintentar consulta</button>
+        }
+      </div>
+    </section>
+    @if (seccion() === 'correspondencias-agrupadas') {
+      @if (consultandoGrupo()) { <app-message text="Verificando el grupo…" /> }
+      @if (grupo(); as detalle) {
+        <section class="import-panel import-stages" [attr.aria-busy]="consultandoGrupo()" aria-labelledby="grupo-titulo">
+          <h2 id="grupo-titulo">Revisión de {{ catalogos[detalle.group.catalog] }}</h2>
+          <p class="valor-original">{{ detalle.group.original }}</p>
+          <h3>Apariciones autorizadas</h3>
+          <p>{{ detalle.group.occurrences | number }} apariciones · {{ detalle.group.eligible | number }} disponibles para simular</p>
+          <ul class="structure-list">
+            @for (celda of detalle.cells; track celda.cellId) {
+              <li>
+                Expediente {{ celda.caseNumber }} del análisis · {{ celda.origin ? origen(celda.origin) : 'Referencia del resumen' }}
+                @if (celda.blockedReason; as bloqueo) { <p>{{ motivo(bloqueo) }}</p> }
+              </li>
+            }
+          </ul>
+          <h3>Candidatos del catálogo</h3>
+          @if (detalle.candidates.length) {
+            <ul class="structure-list">
+              @for (candidato of detalle.candidates; track candidato.id) {
+                <li>{{ candidato.name }} · ID {{ candidato.id }}</li>
+              }
+            </ul>
+          } @else { <p>Este cotejo no encontró candidatos verificables.</p> }
+          @if (detalle.selectableDestinationId !== null) {
+            <div class="filtros-revision">
+              <label for="destino-catalogo">Destino para la simulación</label>
+              <select id="destino-catalogo" #selectorDestino [disabled]="consultandoGrupo()"
+                [value]="destino() ?? ''" (change)="elegirDestino(selectorDestino.value)">
+                <option value="">Seleccione un destino</option>
+                @for (candidato of detalle.candidates; track candidato.id) {
+                  @if (candidato.id === detalle.selectableDestinationId) {
+                    <option [value]="candidato.id">{{ candidato.name }} · ID {{ candidato.id }}</option>
+                  }
+                }
+              </select>
+            </div>
+            <button type="button" class="import-action primary" [disabled]="destino() === null || consultandoGrupo()"
+              (click)="prepararSimulacion()">{{ detalle.decisionRegistry ? 'Preparar propuesta' : 'Preparar simulación' }}</button>
+          } @else { <app-message text="El grupo no dispone de un destino y celdas con evidencia suficiente para simular." /> }
+          @if (simulacion(); as propuesta) {
+            <h3>Vista previa de la decisión</h3>
+            <p>Destino propuesto: {{ propuesta.destino.name }} · ID {{ propuesta.destino.id }}</p>
+            <p>{{ propuesta.celdas.length | number }} celdas incluidas</p>
+            <ol class="structure-list">
+              @for (celda of propuesta.celdas; track celda.cellId) {
+                <li>Expediente {{ celda.caseNumber }} del análisis · {{ celda.origin ? origen(celda.origin) : 'Referencia del resumen' }}</li>
+              }
+            </ol>
+            @if (!detalle.decisionRegistry) {
+              <p>La decisión es una simulación. Para aplicarla se requiere acreditar la continuidad del catálogo y contar con un mecanismo de aprobación.</p>
+              <button type="button" class="import-action primary" [disabled]="consultandoGrupo() || simulada()"
+                (click)="confirmarSimulacion()">Confirmar simulación</button>
+              @if (simulada()) { <app-message text="Simulación completada. La decisión aún no puede aplicarse." /> }
+            }
+          }
+          @if (detalle.decisionRegistry) {
+            <app-registro-correspondencias [analisis]="datos.id" [grupo]="detalle" [propuesta]="propuestaRegistro()"
+              (perdidaAcceso)="manejarError($event)" />
+          }
+        </section>
+      }
+    }
+  }
+  <section class="import-panel import-stages" aria-labelledby="etapas-titulo">
+    <h2 id="etapas-titulo">Migración definitiva</h2>
+    <p>Bloqueada. Faltan correspondencias de catálogos, decisiones sobre registros y autorización para escribir.</p>
+    @if (session.canVisit('/importaciones/revision')) {
+      <a routerLink="/importaciones/revision" class="import-action">Consultar informes históricos locales</a>
+    }
+  </section>
+}

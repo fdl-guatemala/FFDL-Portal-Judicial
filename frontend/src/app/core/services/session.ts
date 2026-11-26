@@ -26,27 +26,32 @@ import { AuthApi } from './auth-api';
 import { ApiError } from '../http/api-error';
 import { globalScope, permittedDestination, readRecords, writeEntity } from './permissions';
 import { SucursalApi } from './sucursal-api';
+import { LEGACY_PREPARATION_ENABLED, LEGACY_PREVIEW_ENABLED } from './legacy-preview-pilot';
 
 const anonymous: Profile = { id: 0, nombre: '', rol: '', sucursalId: null };
 
 @Service()
 export class Session {
   private readonly api = inject(AuthApi);
+  private readonly legacyPreviewEnabled = inject(LEGACY_PREVIEW_ENABLED);
+  private readonly legacyPreparationEnabled = inject(LEGACY_PREPARATION_ENABLED);
   private readonly branches = inject(SucursalApi);
   private readonly router = inject(Router);
   private readonly identity = signal<UsuarioAutenticadoDto | null>(null);
+  private readonly historicalExcel = signal<boolean | undefined>(undefined);
   private readonly branchName = signal<string | null>(null);
   private readonly deadline = signal(0);
   private readonly cancel = new Subject<void>();
   private timer?: ReturnType<typeof setTimeout>;
   private generation = 0;
   private initialized = false;
-  private logoutRunning = false;
+  private readonly logoutRunning = signal(false);
   private restoration?: Observable<boolean>;
   private readonly channel =
     typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('ffdl-auth');
   readonly connectionError = signal('');
   readonly logoutPending = signal(false);
+  readonly logoutInProgress = this.logoutRunning.asReadonly();
   readonly recovering = signal(false);
   readonly user = this.identity.asReadonly();
   readonly preview = signal<VistaPrevia | null>(null);
@@ -186,6 +191,7 @@ export class Session {
     this.connectionError.set('');
     this.deadline.set(until);
     this.preview.set(response.vistaPrevia ?? null);
+    this.historicalExcel.set(response.historicalExcel);
     this.branchName.set(null);
     this.identity.set(response.usuario);
     clearTimeout(this.timer);
@@ -211,9 +217,30 @@ export class Session {
   }
 
   canVisit(url: string): boolean {
+    const path = url.split(/[?#]/, 1)[0];
+    if (path === '/reportes')
+      return this.reader() && !this.readOnly() && !this.contextChanging() &&
+        !this.logoutInProgress() && !this.logoutPending();
+    if (/^\/importaciones(?:\/(?:excel-abogado|revision))?$/.test(path)) {
+      const admin = this.user()?.rol === 'Admin';
+      const allowed = path === '/importaciones/revision' ? admin : (this.historicalExcel() ?? admin);
+      return allowed && this.authenticated() && !this.tokenExpired() && !this.readOnly() &&
+        !this.contextChanging() && !this.logoutInProgress() && !this.logoutPending();
+    }
+    if (/^\/legacy-financiero\/lotes(?:\/[^/]+)?$/.test(path)) {
+      return this.legacyPreparationEnabled && this.canVisit('/legacy-financiero') &&
+        !this.contextChanging() && !this.logoutInProgress() && !this.logoutPending();
+    }
+    if (path === '/legacy-financiero')
+      return (
+        this.legacyPreviewEnabled &&
+        this.authenticated() &&
+        !this.tokenExpired() &&
+        !this.readOnly() &&
+        this.user()?.rol === 'Admin'
+      );
     if (this.readOnly()) {
       // Solo pantallas conectadas a la API. No presentar mocks como evidencia de permisos.
-      const path = url.split(/[?#]/, 1)[0];
       if (
         !/^\/(dashboard|acceso-denegado|estados|oficiales|tipos-juicio|tipos-garantia|juzgados|casos(?:\/(?:registrados\/)?[1-9]\d*)?|demandados\/[1-9]\d*|actuaciones(?:\/[1-9]\d*)?)$/.test(
           path,
@@ -284,25 +311,31 @@ export class Session {
     if (this.generation === generation && this.user()) this.logout('expired');
   }
 
+  denyHistoricalExcel(): void {
+    this.historicalExcel.set(false);
+  }
+
   logout(reason?: 'expired'): void {
+    if (!reason && this.logoutPending()) return;
     this.clear();
     this.initialized = true;
+    if (!reason) this.pending(true);
     this.channel?.postMessage(reason ? 'expired' : 'logout');
     void this.router.navigate(['/login'], {
       replaceUrl: true,
       queryParams: reason ? { reason } : undefined,
     });
     if (reason) return; // El backend ya rechaza sesiones vencidas; no enviar logout tardio contra un login nuevo.
-    this.pending(true);
     this.retryLogout();
   }
 
   retryLogout(): void {
-    if (!this.logoutPending() || this.logoutRunning) return;
-    this.logoutRunning = true;
+    if (!this.logoutPending() || this.logoutRunning()) return;
+    this.logoutRunning.set(true);
+    this.connectionError.set('');
     this.api
       .logout()
-      .pipe(finalize(() => (this.logoutRunning = false)))
+      .pipe(finalize(() => this.logoutRunning.set(false)))
       .subscribe({
         next: () => {
           this.pending(false);
@@ -311,7 +344,7 @@ export class Session {
         },
         error: () =>
           this.connectionError.set(
-            'No se confirm? el cierre de sesi?n en el servidor. Reintente el cierre.',
+            'No se pudo confirmar el cierre de sesión en el servidor. Reintente el cierre.',
           ),
       });
   }
@@ -341,6 +374,7 @@ export class Session {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.identity.set(null);
+    this.historicalExcel.set(undefined);
     // Mantener la revision durante la peticion de transicion; /me la reemplaza.
     this.branchName.set(null);
     this.deadline.set(0);

@@ -1,0 +1,111 @@
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  Portal judicial <span aria-hidden="true">/</span> Sucursales
+</nav>
+
+<header class="page-header">
+  <div class="header-copy">
+    <h1 tabindex="-1">Sucursales</h1>
+    <p>Gestión de sedes operativas, cobertura y correlativos judiciales.</p>
+  </div>
+  <div class="header-actions">
+    @if (canEdit()) {
+      <button class="secondary" type="button" (click)="goCorrelativos()">Correlativos</button>
+      <a class="primary" routerLink="/sucursales/nuevo">+ Nueva sucursal</a>
+    }
+  </div>
+</header>
+
+@if (error()) {
+  <app-message [text]="error()" [error]="true" />
+}
+
+<section class="filter-card" aria-labelledby="filters-title">
+  <h2 id="filters-title" class="sr-only">Filtros de sucursales</h2>
+  <div class="filter-grid">
+    <label class="search-control">
+      <span>Buscar sucursal</span>
+      <input
+        type="search"
+        [value]="query()"
+        (input)="search($event)"
+        placeholder="Código o nombre…"
+      />
+    </label>
+    <button class="filter-button" type="button" (click)="applyFilters()">Filtrar</button>
+  </div>
+</section>
+
+<div class="results-toolbar">
+  <h2>Sucursales registradas</h2>
+  <span class="result-count" role="status">{{
+    loading()
+      ? 'Cargando…'
+      : filtered().length === 1
+        ? '1 resultado'
+        : filtered().length + ' resultados'
+  }}</span>
+</div>
+
+@if (loading()) {
+  <app-loading />
+} @else if (!filtered().length) {
+  <p class="empty" role="status">
+    {{ query() ? 'No hay resultados para la búsqueda.' : 'No hay sucursales registradas.' }}
+  </p>
+} @else {
+  <div class="listing-table">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Sucursales registradas">
+      <table>
+        <caption>Sucursales registradas</caption>
+        <thead>
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col">Nombre</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (branch of filtered(); track branch.id) {
+            <tr>
+              <td>{{ branch.codigo }}</td>
+              <td>{{ branch.nombre }}</td>
+              <td>
+                <div class="actions">
+                  @if (canEdit()) {
+                    <button class="secondary" type="button" (click)="edit(branch)">Editar</button>
+                    <button
+                      class="danger"
+                      type="button"
+                      [disabled]="saving()"
+                      (click)="askDelete(branch)"
+                    >
+                      Eliminar
+                    </button>
+                  } @else {
+                    <span class="readonly">Solo lectura</span>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
+<app-confirm-dialog
+  [styled]="true"
+  [danger]="true"
+  title="¿Eliminar sucursal?"
+  confirmLabel="Eliminar sucursal"
+  [message]="
+    pending()
+      ? 'Está por eliminar «' +
+        pending()!.nombre +
+        '». La operación puede fallar si existen expedientes o usuarios asociados.'
+      : ''
+  "
+  (confirmed)="remove()"
+  (closed)="cancelDelete()"
+/>

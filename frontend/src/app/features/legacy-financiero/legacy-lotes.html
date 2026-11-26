@@ -1,0 +1,168 @@
+<app-page-header
+  class="figma"
+  [title]="id() === null ? 'Mis lotes financieros' : 'Resumen del lote financiero'"
+  breadcrumb="Portal judicial / Administración / Importación financiera"
+  [figma]="true"
+  [actionsAside]="true"
+>
+  @if (id() === null) {
+    <a class="return" routerLink="/legacy-financiero">Volver a importación financiera</a>
+  } @else {
+    <a class="return" [routerLink]="rutaLotes">Volver a mis lotes financieros</a>
+  }
+</app-page-header>
+
+<div role="status" aria-atomic="true">
+  {{ loading() ? 'Cargando lotes financieros…' : '' }}
+</div>
+
+@if (error()) {
+  <section class="panel feedback">
+    <p role="alert">{{ error() }}</p>
+    @if (id() === null || esUuid(id())) {
+      <button type="button" (click)="load()">Reintentar consulta</button>
+    }
+  </section>
+}
+
+@if (pagina(); as result) {
+  @if (result.lotes.length) {
+    <section class="panel table-panel">
+      <p class="scroll-hint" id="legacy-lotes-scroll">
+        Deslice la tabla horizontalmente para ver todas las columnas.
+      </p>
+      <div
+        class="table-scroll"
+        role="region"
+        aria-label="Lotes financieros"
+        aria-describedby="legacy-lotes-scroll"
+        tabindex="0"
+      >
+        <table>
+          <caption class="visually-hidden">
+            Lotes financieros propios, del más reciente al más antiguo
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Fuente</th>
+              <th scope="col">Primer guardado</th>
+              <th scope="col">Vencimiento</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Filas</th>
+              <th scope="col">Versión del análisis</th>
+              <th scope="col">Resumen</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of result.lotes; track item.id) {
+              <tr>
+                <td>{{ item.fuente }}</td>
+                <td>{{ item.creadoEn | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>
+                  {{
+                    item.retenerHasta ? (item.retenerHasta | date: 'dd/MM/yyyy HH:mm') : 'Sin fecha'
+                  }}
+                </td>
+                <td>
+                  <span class="state" [class.current]="item.estado === 'VIGENTE'">{{
+                    estados[item.estado]
+                  }}</span>
+                </td>
+                <td>{{ item.analisis?.conteos?.totalFilas ?? '—' }}</td>
+                <td>
+                  @if (item.analisis; as analysis) {
+                    {{ analysis.numero }} · {{ analysis.versionLector }} /
+                    {{ analysis.versionReglas }}
+                  } @else {
+                    —
+                  }
+                </td>
+                <td>
+                  <a
+                    [routerLink]="[rutaLotes, item.id]"
+                    [attr.aria-label]="'Ver resumen del lote ' + item.id"
+                    >Ver resumen</a
+                  >
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination
+        [integrated]="true"
+        recordLabel="lotes"
+        [total]="result.total"
+        [page]="page()"
+        [size]="size()"
+        [sizes]="sizes"
+        (pageChange)="setPage($event)"
+        (sizeChange)="setSize($event)"
+      />
+    </section>
+  } @else {
+    <p class="panel feedback" role="status">No hay lotes financieros en esta página.</p>
+    @if (page() > 1) {
+      <button type="button" (click)="setPage(1)">Volver a la primera página</button>
+    }
+  }
+}
+
+@if (lote(); as item) {
+  <section class="panel metadata" aria-labelledby="lot-metadata">
+    <div class="section-title">
+      <h2 id="lot-metadata">Datos del lote</h2>
+      <span class="state" [class.current]="item.estado === 'VIGENTE'">{{
+        estados[item.estado]
+      }}</span>
+    </div>
+    <dl>
+      <div>
+        <dt>Identificador</dt>
+        <dd>{{ item.id }}</dd>
+      </div>
+      <div>
+        <dt>Fuente</dt>
+        <dd>{{ item.fuente }}</dd>
+      </div>
+      <div>
+        <dt>Primer guardado</dt>
+        <dd>{{ item.creadoEn | date: 'dd/MM/yyyy HH:mm' }}</dd>
+      </div>
+      <div>
+        <dt>Vencimiento</dt>
+        <dd>
+          {{ item.retenerHasta ? (item.retenerHasta | date: 'dd/MM/yyyy HH:mm') : 'Sin fecha' }}
+        </dd>
+      </div>
+    </dl>
+    @if (item.estado === 'EXPIRADO') {
+      <p>El lote venció. Su resumen financiero ya no está disponible.</p>
+    } @else if (item.estado === 'SIN_PLAZO') {
+      <p>La fecha de retención requiere regularización autorizada.</p>
+    }
+  </section>
+  @if (item.estado === 'VIGENTE' && item.retenerHasta && item.analisis; as analysis) {
+    <section class="panel metadata" aria-labelledby="lot-analysis">
+      <div class="section-title">
+        <h2 id="lot-analysis">Análisis {{ analysis.numero }}</h2>
+      </div>
+      <dl>
+        <div>
+          <dt>Versión del lector</dt>
+          <dd>{{ analysis.versionLector }}</dd>
+        </div>
+        <div>
+          <dt>Versión de las reglas</dt>
+          <dd>{{ analysis.versionReglas }}</dd>
+        </div>
+        @for (conteo of conteos; track conteo[0]) {
+          <div>
+            <dt>{{ conteo[1] }}</dt>
+            <dd>{{ analysis.conteos[conteo[0]] }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+  }
+}

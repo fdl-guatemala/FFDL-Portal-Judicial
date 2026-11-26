@@ -83,7 +83,8 @@ Respetar también frontend/AGENTS.md.
 - La identificación lógica es sucursal + correlativo.
 - Un correlativo puede repetirse en distintas sucursales.
 - No puede repetirse dentro de una misma sucursal.
-- La fecha de traslado jurídico es obligatoria.
+- La fecha de traslado jurídico es opcional; conservar fechas válidas y admitir
+  NULL si está ausente, sin generar fechas ni sustituirla por la de presentación.
 - Conservar las relaciones entre casos, demandados,
   grupos, actuaciones y documentos.
 

@@ -36,6 +36,19 @@ describe('Registro completo de expedientes', () => {
     vi.spyOn(fixture.componentInstance.discardDialog(), 'open').mockImplementation(() => undefined);
     return { fixture, form: fixture.componentInstance };
   }
+  it('envía fecha de traslado null al registrar sin ella y conserva presentación', () => {
+    const { form } = setup();
+    fillRegistration(form);
+    form.caso.controls.fechaTrasladoJuridico.setValue('');
+    form.caso.controls.fechaPresentacionDemanda.setValue('2026-11-10');
+    form.requestReview();
+    expect(form.review()?.caso.fechaTrasladoJuridico).toBeNull();
+    form.save();
+    const request = http.expectOne('/api/casos/registro-completo');
+    expect(request.request.body.caso.fechaTrasladoJuridico).toBeNull();
+    expect(request.request.body.caso.fechaPresentacionDemanda).toBe('2026-11-10');
+    request.flush({ ...registrationFixture, caso: { ...registrationFixture.caso, fechaTrasladoJuridico: null } });
+  });
   it('registra un individual en una sola solicitud sin IDs, versiones ni derivados', () => {
     const { form, fixture } = setup();
     fillRegistration(form);
@@ -51,7 +64,7 @@ describe('Registro completo de expedientes', () => {
     expect(request.request.body.demandados[0]).toEqual({
       nombre: 'Persona real',
       montoDemanda: 638,
-      costasProcesales: 500,
+      costasProcesales: null,
       capital: 100,
       gastosAdministrativos: 20,
       mora: 5,
@@ -97,7 +110,7 @@ describe('Registro completo de expedientes', () => {
     expect(request.request.body.demandados[1].capital).toBe(10.05);
     expect(request.request.body.demandados[0].capital).toBe(100);
     const response = structuredClone(registrationFixture);
-    response.grupo = { id: 20, codigo: 'GR-1', nombre: 'Grupo nuevo', version: 0 };
+    response.grupo = { id: 20, codigo: 'GR-1', nombre: 'Grupo nuevo', version: 0, casoId: null };
     response.caso.grupoId = 20;
     response.demandados.push({
       ...response.demandados[0],
@@ -171,7 +184,7 @@ describe('Registro completo de expedientes', () => {
     expect(form.review()).toBeNull();
     form.grupo.patchValue({ codigo: 'X', nombre: ' ' });
     form.requestReview();
-    expect(form.review()).toBeNull();
+    expect(form.review()).not.toBeNull();
   });
   it('confirma antes de quitar demandados y conserva los datos al cancelar', () => {
     const { form } = setup();

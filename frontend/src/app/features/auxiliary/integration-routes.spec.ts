@@ -14,8 +14,9 @@ import { RegistroCatalogos } from '../../core/services/registro-catalogos';
 import { CasosConsultaApi } from '../../core/services/casos-consulta-api';
 import { CaseSummary } from '../casos/case-summary';
 import { catalogueFixture, registrationFixture } from '../casos/registro/registro.testing';
+import { SucursalesListComponent } from '../sucursales/sucursales-list';
 
-const modules = ['documentos', 'grupos', 'usuarios', 'roles', 'sucursales'];
+const modules = ['documentos', 'roles'];
 const catalogues = ['estados', 'oficiales', 'tipos-juicio', 'tipos-garantia'];
 const pendingUrls = [
   ...modules.flatMap((module) =>
@@ -23,10 +24,14 @@ const pendingUrls = [
   ),
   '/demandados',
   '/demandados/nuevo',
-  '/auditoria',
-  '/auditoria/2147483647',
-  '/panel-control',
 ];
+const flushPanelRequests = (http: HttpTestingController) => {
+  http.expectOne('/api/casos').flush([]);
+  http.expectOne('/api/demandados').flush([]);
+  http.expectOne('/api/actuaciones').flush([]);
+  http.expectOne('/api/documentos').flush([]);
+  http.match('/api/sucursales').forEach((request) => request.flush([]));
+};
 
 describe('Bloque 1: navegación sin simulación operativa', () => {
   beforeEach(() =>
@@ -52,6 +57,17 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
     } finally {
       TestBed.resetTestingModule();
     }
+  });
+
+  it('renderiza sucursales con su componente real y no como integración', async () => {
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl('/sucursales', SucursalesListComponent);
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/sucursales')
+      .flush([{ id: 1, codigo: '901', nombre: 'Central' }]);
+    h.detectChanges();
+    expect(h.routeNativeElement?.textContent).toContain('Sucursales');
+    expect(h.routeNativeElement?.textContent).not.toContain('Funcionalidad en integración');
   });
 
   for (const url of pendingUrls) {
@@ -217,7 +233,7 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
     const session = TestBed.inject(TestSession);
     session.profile.set({ ...session.profile(), rol: 'Asistente', sucursalId: null });
     const h = await RouterTestingHarness.create();
-    for (const url of ['/panel-control', '/actuaciones', '/documentos', '/demandados', '/grupos']) {
+    for (const url of ['/usuarios', '/auditoria']) {
       await h.navigateByUrl(url);
       expect(TestBed.inject(Router).url).toBe('/acceso-denegado');
     }
@@ -235,59 +251,39 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
   });
   it('actualiza el título entre destinos pendientes sin mostrar datos ni IDs de URL', async () => {
     const h = await RouterTestingHarness.create();
-    await h.navigateByUrl('/grupos/1/editar');
-    expect(h.routeNativeElement?.querySelector('h1')?.textContent).toBe('Grupos');
+    await h.navigateByUrl('/roles/1/editar');
+    expect(h.routeNativeElement?.querySelector('h1')?.textContent).toBe('Roles');
     await h.navigateByUrl('/documentos/2');
     expect(h.routeNativeElement?.querySelector('h1')?.textContent).toBe('Documentos');
     expect(h.routeNativeElement?.querySelectorAll('a[href*="/2"]')).toHaveLength(0);
   });
-  it('el panel no muestra cantidades y sus accesos rápidos conducen a operaciones reales', async () => {
+  it('el panel muestra indicadores reales provenientes de la API', async () => {
     const h = await RouterTestingHarness.create();
     await h.navigateByUrl('/panel-control');
-    expect(h.routeNativeElement?.textContent).toContain(
-      'Los indicadores del panel aún no están disponibles',
-    );
-    expect(h.routeNativeElement?.querySelector('dl,table,.metrics')).toBeNull();
-    expect(h.routeNativeElement?.querySelector('a[href="/actuaciones/nuevo"]')).toBeNull();
-    expect(h.routeNativeElement?.querySelector('a[href="/casos"]')).toBeTruthy();
-    TestBed.inject(HttpTestingController).expectNone(() => true);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/casos').flush([registrationFixture.caso]);
+    http.expectOne('/api/demandados').flush(registrationFixture.demandados);
+    http.expectOne('/api/actuaciones').flush([]);
+    http.expectOne('/api/documentos').flush([]);
+    http.expectOne('/api/sucursales').flush([{ id: 1, codigo: 'CEN', nombre: 'Central' }]);
+    await h.fixture.whenStable();
+    expect(h.routeNativeElement?.querySelector('h1')?.textContent).toContain('Panel de control');
+    expect(h.routeNativeElement?.textContent).toContain('Total autorizado');
+    expect(h.routeNativeElement?.textContent).toContain('Actividad reciente por sucursal');
+    expect(h.routeNativeElement?.textContent).toContain('Pendientes de seguimiento');
+    expect(h.routeNativeElement?.querySelectorAll('.metrics .card')).toHaveLength(4);
   });
 
-  it('los enlaces del menú hacia demandados, actuaciones y documentos seleccionan un caso real', async () => {
-    TestBed.overrideProvider(CasosConsultaApi, {
-      useValue: {
-        load: () =>
-          of({
-            casos: [registrationFixture.caso],
-            demandados: registrationFixture.demandados,
-            grupos: [],
-            catalogos: catalogueFixture,
-          }),
-      },
-    });
+  it('el menú omite enlaces contextuales que requieren seleccionar expediente', async () => {
     const fixture = TestBed.createComponent(App),
       router = TestBed.inject(Router);
     await router.navigateByUrl('/panel-control');
     await fixture.whenStable();
-    for (const label of [
-      'Demandados por expediente',
-      'Actuaciones por expediente',
-      'Documentos por expediente',
-    ]) {
-      const link = [
-        ...(fixture.nativeElement.querySelectorAll(
-          'app-sidebar a',
-        ) as NodeListOf<HTMLAnchorElement>),
-      ].find((a) => a.textContent?.trim() === label)!;
-      expect(link.getAttribute('href')).toBe('/casos');
-      link.click();
-      await fixture.whenStable();
-      expect(router.url).toBe('/casos');
-      expect(fixture.nativeElement.querySelector('app-case-summary table')).toBeTruthy();
-    }
-    expect(
-      fixture.nativeElement.querySelector('app-sidebar a[href="/actuaciones/nuevo"]'),
-    ).toBeNull();
+    flushPanelRequests(TestBed.inject(HttpTestingController));
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('app-sidebar')?.textContent).not.toContain('DESDE EXPEDIENTES');
+    for (const text of ['Demandados por expediente', 'Actuaciones por expediente', 'Documentos por expediente'])
+      expect(fixture.nativeElement.querySelector('app-sidebar')?.textContent).not.toContain(text);
     expect(fixture.nativeElement.querySelector('.mock-notice')).toBeNull();
   });
   it('los enlaces de módulos pendientes del menú abren el aviso sin inicializar mocks', async () => {
@@ -295,13 +291,10 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
       router = TestBed.inject(Router);
     await router.navigateByUrl('/panel-control');
     await fixture.whenStable();
+    flushPanelRequests(TestBed.inject(HttpTestingController));
+    await fixture.whenStable();
     const targets = [
-      '/panel-control',
-      '/grupos',
       '/usuarios',
-      '/roles',
-      '/sucursales',
-      '/auditoria',
     ];
     for (const target of targets) {
       const link: HTMLAnchorElement = fixture.nativeElement.querySelector(
@@ -311,9 +304,11 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
       link.click();
       await fixture.whenStable();
       expect(router.url).toBe(target);
-      expect(fixture.nativeElement.querySelector('#integration-title')?.textContent).toBe(
-        'Funcionalidad en integración',
-      );
+      expect(fixture.nativeElement.querySelector('app-sidebar a[href="/usuarios"]')?.textContent?.trim()).toBe('Usuarios y roles');
+      const http = TestBed.inject(HttpTestingController);
+      http.match('/api/usuarios').forEach((request) => request.flush([]));
+      http.match('/api/roles').forEach((request) => request.flush([]));
+      http.match('/api/sucursales').forEach((request) => request.flush([]));
     }
   });
   it('el menú conserva la visibilidad por rol y no ofrece registros concretos', async () => {
@@ -321,13 +316,15 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
       session = TestBed.inject(TestSession);
     await TestBed.inject(Router).navigateByUrl('/panel-control');
     await fixture.whenStable();
+    flushPanelRequests(TestBed.inject(HttpTestingController));
+    await fixture.whenStable();
     for (const rol of readers) {
       session.profile.set({ ...session.profile(), rol, sucursalId: rol === 'Admin' ? null : 1 });
       fixture.detectChanges();
       const sidebar: HTMLElement = fixture.nativeElement.querySelector('app-sidebar');
       expect(!!sidebar.querySelector('a[href="/usuarios"]'), rol).toBe(rol === 'Admin');
       expect(!!sidebar.querySelector('a[href="/auditoria"]'), rol).toBe(rol === 'Admin');
-      expect(sidebar.querySelectorAll('a[href="/casos"]').length).toBe(4);
+      expect(sidebar.querySelectorAll('a[href="/casos"]').length).toBe(1);
       expect(
         [...sidebar.querySelectorAll('a')].some((a) => /\/\d+/.test(a.getAttribute('href') ?? '')),
       ).toBe(false);
@@ -335,7 +332,7 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
   });
   it('conserva la consulta HTTP real al salir del aviso hacia expedientes', async () => {
     const h = await RouterTestingHarness.create();
-    await h.navigateByUrl('/grupos/1/editar');
+    await h.navigateByUrl('/roles/1/editar');
     await h.navigateByUrl('/casos', CaseSummary);
     const http = TestBed.inject(HttpTestingController);
     http.expectOne('/api/casos').flush([registrationFixture.caso]);

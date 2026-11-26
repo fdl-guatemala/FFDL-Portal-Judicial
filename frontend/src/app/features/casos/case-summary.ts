@@ -164,10 +164,15 @@ export class CaseSummary {
       : this.source().filter(
           (r) =>
             (!this.branch() || String(r['sucursalId']) === this.branch()) &&
-            (!this.stateFilter() || String(r['estadoId']) === this.stateFilter()) &&
+            (!this.stateFilter() || (this.stateFilter() === 'unknown'
+              ? r['estadoId'] == null : String(r['estadoId']) === this.stateFilter())) &&
             (!this.trial() || String(r['tipoJuicioId']) === this.trial()) &&
-            (!this.from() || String(r['fechaTrasladoJuridico']) >= this.from()) &&
-            (!this.to() || String(r['fechaTrasladoJuridico']) <= this.to()) &&
+            (!this.from() ||
+              (r['fechaTrasladoJuridico'] != null &&
+                String(r['fechaTrasladoJuridico']) >= this.from())) &&
+            (!this.to() ||
+              (r['fechaTrasladoJuridico'] != null &&
+                String(r['fechaTrasladoJuridico']) <= this.to())) &&
             ['correlativo', 'noExpediente', 'noAsistenciaFinanciera', 'demandados'].some((key) =>
               String(r[key] ?? '')
                 .toLocaleLowerCase('es-GT')

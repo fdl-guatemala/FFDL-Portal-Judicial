@@ -1,0 +1,750 @@
+package com.ffdl.webjudicial.historico;
+
+import static com.ffdl.webjudicial.historico.HistoricalPreviewPostgresTests.remember;
+import static com.ffdl.webjudicial.historico.HistoricalPreviewPostgresTests.send;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.ffdl.webjudicial.WebjudicialApplication;
+import com.ffdl.webjudicial.historico.controller.HistoricalPreviewController;
+import com.ffdl.webjudicial.historico.service.HistoricalBranchScope.*;
+import com.ffdl.webjudicial.historico.service.HistoricalDecisionContinuity;
+import com.ffdl.webjudicial.historico.dto.HistoricalPlanningInputs;
+import com.ffdl.webjudicial.support.IsolatedPostgresInitializer;
+import com.github.dockerjava.api.model.ExposedPort;
+import com.github.dockerjava.api.model.PortBinding;
+import com.github.dockerjava.api.model.Ports;
+import java.io.ByteArrayOutputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+import org.postgresql.ds.PGSimpleDataSource;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.MountableFile;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@EnabledIfEnvironmentVariable(named = "FFDL_IMPORTACIONES7A_TEST", matches = "true")
+class HistoricalDecisionRegistryPostgresTests {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String PATH = HistoricalPreviewController.PATH;
+    @TempDir Path temporary;
+
+    @Test
+    void registraSoloConEvidenciaAlcanceYAuditoriaEnPostgres17Desechable() throws Exception {
+        String base = "importaciones7a_" + UUID.randomUUID().toString().substring(24);
+        String password = UUID.randomUUID().toString();
+        try (var pg = new PostgreSQLContainer("postgres:17-alpine").withDatabaseName(base)
+                .withUsername("fixture7a").withPassword(password).withReuse(false)
+                .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withPortBindings(
+                        new PortBinding(Ports.Binding.bindIp("127.0.0.1"), ExposedPort.tcp(5432))))) {
+            pg.start();
+            assertThat(pg.getHost()).isIn("localhost", "127.0.0.1");
+            assertThat(pg.getMappedPort(5432)).isNotIn(5432, 5433);
+            assertThat(pg.getContainerInfo().getNetworkSettings().getPorts().getBindings().get(ExposedPort.tcp(5432)))
+                    .allSatisfy(binding -> assertThat(binding.getHostIp()).isEqualTo("127.0.0.1"));
+            String jdbc = "jdbc:postgresql://127.0.0.1:" + pg.getMappedPort(5432) + "/" + base;
+            var fixture = new JdbcTemplate(source(jdbc, pg.getUsername(), password));
+            assertThat(fixture.queryForObject("select current_database() || ':' || (current_setting('server_version_num')::int / 10000)",
+                    String.class)).isEqualTo(base + ":17");
+            setup(pg, fixture, password);
+            String judicial = dump(pg, base);
+            var generation = temporary.resolve("generation.txt");
+            String anchored = fixture.queryForObject("select datname || '|' || oid || '|' from pg_database where datname=current_database()", String.class)
+                    + UUID.randomUUID();
+            Files.writeString(generation, anchored);
+            boolean migrationLab = "true".equals(System.getenv("FFDL_IMPORTACIONES7B_TEST"));
+            if (migrationLab) setupMigration(pg, fixture, anchored.substring(anchored.lastIndexOf('|') + 1));
+            var pendingKey = temporary.resolve("pending-key.txt");
+            byte[] keyBytes = new byte[32];
+            new java.security.SecureRandom().nextBytes(keyBytes);
+            Files.writeString(pendingKey, Base64.getEncoder().encodeToString(keyBytes));
+            byte[] workbook = book(migrationLab);
+            var mappings = List.of(new Mapping("Alfa", 901, "A"), new Mapping("Beta", 902, "B"));
+            var manifest = new Manifest(List.of(new AuthorizedFile(
+                    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(workbook)), "Resumen", mappings)));
+            var config = Path.of(WebjudicialApplication.class.getProtectionDomain().getCodeSource().getLocation().toURI())
+                    .resolve("application.properties").toUri();
+            var app = new SpringApplicationBuilder(WebjudicialApplication.class).registerShutdownHook(false).build();
+            app.setInitializers(app.getInitializers().stream().filter(item -> !(item instanceof IsolatedPostgresInitializer)).toList());
+            try (var context = app.run("--spring.config.location=" + config, "--server.address=127.0.0.1", "--server.port=0",
+                    "--spring.datasource.url=" + jdbc, "--spring.datasource.username=historical7a_app",
+                    "--spring.datasource.password=" + password, "--spring.sql.init.mode=never", "--spring.flyway.enabled=false",
+                    "--spring.jpa.hibernate.ddl-auto=validate", "--app.security.bootstrap.enabled=false", "--app.dev.seed.enabled=false",
+                    "--spring.devtools.restart.enabled=false", "--spring.profiles.active=historical-decisions-lab",
+                    "--historico.preview.branch-scope.enabled=true", "--historico.preview.catalog-comparison.enabled=true",
+                    "--historico.decisions.enabled=true", "--historico.decisions.generation-file=" + generation,
+                    "--historico.migration.lab-enabled=" + migrationLab,
+                    "--historico.migration.pending-key-file=" + pendingKey,
+                    "--historico.preview.branch-scope.manifest=" + JSON.writeValueAsString(manifest),
+                    "--app.security.session.local-http=false", "--server.servlet.session.cookie.name=__Host-FFDL-SESSION",
+                    "--server.servlet.session.cookie.secure=true", "--app.documentos.storage-path=" + temporary.resolve("documentos"));
+                 var http = HttpClient.newHttpClient()) {
+                var server = URI.create("http://127.0.0.1:" + ((WebServerApplicationContext) context).getWebServer().getPort());
+                var admin = actor(http, server, "admin", password, workbook);
+                var assistant = actor(http, server, "asistente", password, workbook);
+                var lawyer = actor(http, server, "asesor", password, workbook);
+                var beta = actor(http, server, "beta", password, workbook);
+                if (migrationLab)
+                    exerciseMigration(pg, fixture, jdbc, password, base, generation, anchored, pendingKey,
+                            http, server, admin, assistant, beta, workbook);
+                else exercise(pg, fixture, jdbc, password, base, generation, anchored, http, server, admin, assistant, lawyer, beta);
+            }
+            if (!migrationLab) assertThat(dump(pg, base)).isEqualTo(judicial);
+        }
+    }
+
+    private record Actor(Map<String, String> cookies, String path) {}
+
+    private void exercise(PostgreSQLContainer pg, JdbcTemplate fixture, String jdbc, String password, String base,
+                          Path generation, String anchored, HttpClient http, URI server, Actor admin,
+                          Actor assistant, Actor lawyer, Actor beta) throws Exception {
+        var details = get(http, server, assistant, "/1");
+        assertThat(details.path("decisionRegistry").asBoolean()).isTrue();
+        assertThat(details.path("cells").size()).isEqualTo(2);
+        var proposal = command("PROPOSE", null, details);
+        var noCsrf = new LinkedHashMap<>(assistant.cookies());
+        noCsrf.remove("__Host-XSRF-TOKEN");
+        post(http, server, new Actor(noCsrf, assistant.path()), 1, proposal, 403);
+        var invalid = new LinkedHashMap<>(proposal);
+        invalid.put("reason", " ");
+        post(http, server, assistant, 1, invalid, 400);
+        invalid = new LinkedHashMap<>(proposal);
+        invalid.put("cellIds", List.of("199:juzgados"));
+        post(http, server, assistant, 1, invalid, 404);
+
+        var draft = post(http, server, assistant, 1, proposal, 200);
+        assertThat(draft.path("state").asString()).isEqualTo("PROPOSED");
+        assertThat(post(http, server, assistant, 1, proposal, 200)).isEqualTo(draft);
+        post(http, server, admin, 1, command("PROPOSE", null, get(http, server, admin, "/1")), 409);
+        assertThat(get(http, server, admin, "/1/decisiones").size()).isOne();
+        assertThat(get(http, server, beta, "/1/decisiones").size()).isZero();
+        assertThat(get(http, server, beta, "/1/decisiones?page=1").size()).isZero();
+        post(http, server, beta, 1, command("APPROVE", draft, get(http, server, beta, "/1")), 404);
+
+        var approval = command("APPROVE", draft, details);
+        try {
+            fixture.execute("alter table public.auditoria add constraint synthetic_failure check(accion <> 'APPROVED')");
+            post(http, server, assistant, 1, approval, 503);
+            assertThat(fixture.queryForObject("select estado from historico7a.propuesta", String.class)).isEqualTo("PROPOSED");
+            assertThat(fixture.queryForObject("select count(*) from historico7a.evento", Integer.class)).isOne();
+        } finally { fixture.execute("alter table public.auditoria drop constraint synthetic_failure"); }
+
+        var otherApproval = command("APPROVE", draft, get(http, server, lawyer, "/1"));
+        try (var executors = Executors.newFixedThreadPool(2)) {
+            var first = executors.submit(() -> submit(http, server, assistant, 1, approval));
+            var second = executors.submit(() -> submit(http, server, lawyer, 1, otherApproval));
+            assertThat(List.of(first.get(15, TimeUnit.SECONDS).statusCode(), second.get(15, TimeUnit.SECONDS).statusCode()))
+                    .containsExactlyInAnyOrder(200, 409);
+        }
+        var approved = get(http, server, assistant, "/1/decisiones").get(0);
+        assertThat(approved.path("events").size()).isEqualTo(2);
+        assertThat(approved.path("applicable").asBoolean()).isTrue();
+        assertThat(fixture.queryForObject("select count(*) from public.auditoria where accion='APPROVED'", Integer.class)).isOne();
+
+        String restored = "importaciones7a_" + UUID.randomUUID().toString().substring(24);
+        docker(pg, "pg_dump", "-U", pg.getUsername(), "-Fc", "-f", "/tmp/i7a.dump", base);
+        docker(pg, "createdb", "-U", pg.getUsername(), restored);
+        docker(pg, "pg_restore", "-U", pg.getUsername(), "--exit-on-error", "-d", restored, "/tmp/i7a.dump");
+        var restoredSource = source(jdbc.substring(0, jdbc.lastIndexOf('/') + 1) + restored, "historical7a_app", password);
+        var restoredContinuity = new HistoricalDecisionContinuity(restoredSource, generation.toString());
+        assertThat(restoredContinuity.laboratory()).isTrue();
+        assertThat(restoredContinuity.stamp()).isNull();
+        assertThat(new JdbcTemplate(restoredSource).queryForObject("select estado from historico7a.propuesta", String.class)).isEqualTo("APPROVED");
+
+        Files.delete(generation);
+        assertThat(get(http, server, assistant, "/1/decisiones").get(0).path("applicable").asBoolean()).isFalse();
+        assertThat(post(http, server, assistant, 1, command("REVOKE", approved, details), 200)
+                .path("state").asString()).isEqualTo("REVOKED");
+        Files.writeString(generation, anchored);
+        var secondDraft = post(http, server, assistant, 1, command("PROPOSE", null, details), 200);
+        assertThat(post(http, server, assistant, 1, command("REJECT", secondDraft, details), 200)
+                .path("state").asString()).isEqualTo("REJECTED");
+
+        var secondDetails = get(http, server, assistant, "/2");
+        var pending = post(http, server, assistant, 2, command("PROPOSE", null, secondDetails), 200);
+        fixture.update("update public.juzgados set nombre='Nombre temporal' where id=5");
+        fixture.update("update public.juzgados set nombre='Juzgado Alfa' where id=5");
+        post(http, server, assistant, 2, command("APPROVE", pending, secondDetails), 409);
+        try {
+            fixture.update("update public.usuarios set activo=false where correo='asistente@example.test'");
+            post(http, server, assistant, 2, command("REJECT", pending, secondDetails), 401);
+        } finally { fixture.update("update public.usuarios set activo=true where correo='asistente@example.test'"); }
+        assertThat(fixture.queryForObject("select count(*) from historico7a.evento", Integer.class))
+                .isEqualTo(fixture.queryForObject("select count(*) from public.auditoria where tabla='historico7a.propuesta'", Integer.class));
+    }
+
+    private void exerciseMigration(PostgreSQLContainer pg, JdbcTemplate fixture, String jdbc, String password, String base,
+                                   Path generation, String anchored, Path pendingKey, HttpClient http, URI server,
+                                   Actor admin, Actor assistant, Actor beta,
+                                   byte[] workbook) throws Exception {
+        String migration = "/migracion-laboratorio";
+        var forbidden = send(http, server, analysis(assistant) + migration, assistant.cookies(), null, null);
+        assertThat(forbidden.statusCode()).isEqualTo(403);
+        var first = migrationPlan(http, server, admin);
+        assertThat(first.path("units").get(0).path("blockers").valueStream().map(JsonNode::asString))
+                .contains("CATALOG_APPROVAL_REQUIRED:juzgados");
+        assertThat(first.path("exclusions").valueStream().map(item -> item.path("reason").asString()))
+                .contains("ASSOCIATION_UNVERIFIED");
+        var details = get(http, server, admin, "/1");
+        var proposal = post(http, server, admin, 1, command("PROPOSE", null, details), 200);
+        post(http, server, admin, 1, command("APPROVE", proposal, details), 200);
+        var actions = JSON.readTree(send(http, server, analysis(admin) + "/actuaciones", admin.cookies(), null, null).body()).path("items");
+        var action = actions.valueStream().filter(row -> row.path("caseNumber").asInt() == 1 &&
+                row.path("status").asString().equals("ASSOCIATED")).findFirst().orElseThrow();
+        String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(workbook));
+        String key = HistoricalPlanningInputs.hash(sha + ":action:" + action.path("origin").path("sheet").asInt() +
+                ":" + action.path("origin").path("row").asInt());
+        fixture.update("""
+                insert into historico7b.autoria(origen,autor_id,evidencia)
+                select ?,id,? from public.usuarios where correo='asesor@example.test'
+                """, key, HistoricalPlanningInputs.hash("evidencia-sintetica"));
+        var ready = migrationPlan(http, server, admin);
+        assertThat(ready.path("units").valueStream().map(row -> row.path("status").asString()))
+                .as(ready.path("units").toString())
+                .containsExactly("READY", "READY", "BLOCKED", "BLOCKED");
+        assertThat(ready.path("units").get(0).path("actions").size()).isOne();
+        assertThat(ready.path("actionsToImport").asInt()).isOne();
+        assertThat(ready.path("actionsToPreserve").asInt()).isEqualTo(4);
+        assertThat(ready.path("blockers").size()).isZero();
+        assertThat(ready.path("units").get(2).path("blockers").valueStream().map(JsonNode::asString))
+                .contains("PARTY_OR_AMOUNTS_UNVERIFIED", "JUDICIAL_FLAG_UNVERIFIED:con_lugar");
+        var request = migrationRequest(ready);
+        migrationPost(http, server, admin, request, 403);
+        fixture.update("""
+                insert into historico7b.permiso(actor_id,generacion,vigente)
+                select u.id,g.valor,true from public.usuarios u cross join historico7b.generacion g
+                where u.correo in ('admin@example.test','admin2@example.test')
+                """);
+        String savedKey = Files.readString(pendingKey);
+        Files.delete(pendingKey);
+        try {
+            var blocked = migrationPlan(http, server, admin);
+            assertThat(blocked.path("blockers").valueStream().map(JsonNode::asString))
+                    .containsExactly("MIGRATION_PENDING_EVIDENCE_UNAVAILABLE");
+            assertThat(migrationPost(http, server, admin, request, 409).path("code").asString())
+                    .isEqualTo("MIGRATION_PENDING_EVIDENCE_UNAVAILABLE");
+            assertThat(count(fixture, "public.casos")).isOne();
+        } finally { Files.writeString(pendingKey, savedKey); }
+        fixture.update("insert into public.casos(sucursal_id,correlativo,no_expediente) values (901,101,'SINT-1')");
+        try {
+            var collision = migrationPlan(http, server, admin);
+            assertThat(collision.path("units").get(0).path("blockers").valueStream().map(JsonNode::asString))
+                    .contains("CORRELATIVE_CONFLICT", "CASE_IDENTIFIER_CONFLICT");
+            migrationPost(http, server, admin, request, 409);
+        } finally { fixture.update("delete from public.casos where correlativo=101 and no_expediente='SINT-1'"); }
+
+        fixture.execute("alter table public.demandados add constraint synthetic_party_failure check(nombre <> 'Persona Beta')");
+        try {
+            var failed = migrationRequest(ready);
+            assertThat(migrationPost(http, server, admin, failed, 503).path("code").asString())
+                    .isEqualTo("MIGRATION_ROLLED_BACK");
+            assertThat(migrationReceipt(http, server, admin, failed, 200).path("status").asString()).isEqualTo("FAILED");
+            assertThat(count(fixture, "public.casos")).isOne();
+            assertThat(count(fixture, "historico7b.caso_importado")).isZero();
+        } finally { fixture.execute("alter table public.demandados drop constraint synthetic_party_failure"); }
+        fixture.execute("alter table public.auditoria add constraint synthetic_import_failure check(accion <> 'IMPORTAR_H2B')");
+        try {
+            migrationPost(http, server, admin, migrationRequest(ready), 503);
+            assertThat(count(fixture, "public.casos")).isOne();
+            assertThat(count(fixture, "historico7b.actuacion_importada")).isZero();
+            assertThat(count(fixture, "historico7b.actuacion_pendiente")).isZero();
+        } finally { fixture.execute("alter table public.auditoria drop constraint synthetic_import_failure"); }
+        fixture.execute("alter table historico7b.actuacion_pendiente add constraint synthetic_pending_failure check(motivo <> 'AUTHOR_UNKNOWN')");
+        try {
+            assertThat(migrationPost(http, server, admin, migrationRequest(ready), 503).path("code").asString())
+                    .isEqualTo("MIGRATION_ROLLED_BACK");
+            assertThat(count(fixture, "public.casos")).isOne();
+            assertThat(count(fixture, "historico7b.actuacion_importada")).isZero();
+            assertThat(count(fixture, "historico7b.actuacion_pendiente")).isZero();
+            assertThat(fixture.queryForObject("select count(*) from public.auditoria where accion='IMPORTAR_H2B'", Integer.class)).isZero();
+        } finally { fixture.execute("alter table historico7b.actuacion_pendiente drop constraint synthetic_pending_failure"); }
+        fixture.execute("""
+                create function historico7b.prueba_commit() returns trigger language plpgsql as
+                $$ begin raise exception using errcode='23514', message='Fallo sintetico al confirmar'; end $$;
+                create constraint trigger prueba_commit after insert on public.auditoria
+                  deferrable initially deferred for each row when (new.accion='IMPORTAR_H2B')
+                  execute function historico7b.prueba_commit();
+                """);
+        try {
+            var unconfirmed = migrationRequest(ready);
+            assertThat(migrationPost(http, server, admin, unconfirmed, 503).path("code").asString())
+                    .isEqualTo("MIGRATION_RESULT_UNCONFIRMED");
+            migrationReceipt(http, server, admin, unconfirmed, 404);
+            assertThat(count(fixture, "historico7b.caso_importado")).isZero();
+        } finally { fixture.execute("drop trigger prueba_commit on public.auditoria"); }
+
+        fixture.execute("""
+                create function historico7b.prueba_espera() returns trigger language plpgsql as
+                $$ begin perform pg_sleep(1.3); return new; end $$;
+                create trigger prueba_espera before insert on public.casos for each row execute function historico7b.prueba_espera();
+                """);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var running = executor.submit(() -> migrationPost(http, server, admin, migrationRequest(ready), 409));
+            assertWaiting(fixture);
+            fixture.execute("""
+                    set lock_timeout='100ms';
+                    do $$ begin
+                      begin
+                        update historico7b.permiso set vigente=false;
+                        raise exception 'Revocacion sin coordinacion';
+                      exception when lock_not_available then null; end;
+                      begin
+                        update historico7b.generacion set abierta=false;
+                        raise exception 'Cierre sin coordinacion';
+                      exception when lock_not_available then null; end;
+                      begin
+                        update public.usuarios set activo=false where correo='admin@example.test';
+                        raise exception 'Desactivacion sin coordinacion';
+                      exception when lock_not_available then null; end;
+                      begin
+                        update public.juzgados set nombre='Cambio concurrente' where id=5;
+                        raise exception 'Cambio de catalogo sin coordinacion';
+                      exception when lock_not_available then null; end;
+                    end $$;
+                    """);
+            Files.writeString(generation, anchored.substring(0, anchored.lastIndexOf('|') + 1) + UUID.randomUUID());
+            assertThat(running.get(15, TimeUnit.SECONDS).path("code").asString()).isEqualTo("MIGRATION_CONTINUITY_CHANGED");
+            assertThat(count(fixture, "historico7b.caso_importado")).isZero();
+        } finally {
+            Files.writeString(generation, anchored);
+            fixture.execute("drop trigger prueba_espera on public.casos");
+        }
+        fixture.update("update historico7b.permiso set vigente=false");
+        migrationPost(http, server, admin, migrationRequest(ready), 403);
+        fixture.update("update historico7b.permiso set vigente=true");
+
+        try (var blocker = fixture.getDataSource().getConnection()) {
+            blocker.setAutoCommit(false);
+            try (var statement = blocker.createStatement()) {
+                statement.execute("lock table public.casos in share row exclusive mode");
+                assertThat(migrationPost(http, server, admin, migrationRequest(ready), 409).path("code").asString())
+                        .isEqualTo("MIGRATION_CONFLICT");
+            } finally { blocker.rollback(); }
+        }
+
+        var admin2 = actor(http, server, "admin2", password, workbook);
+        var otherRequest = migrationRequest(migrationPlan(http, server, admin2));
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var one = executor.submit(() -> migrationSend(http, server, admin, request));
+            var two = executor.submit(() -> migrationSend(http, server, admin2, otherRequest));
+            var a = one.get(15, TimeUnit.SECONDS);
+            var b = two.get(15, TimeUnit.SECONDS);
+            assertThat(List.of(a.statusCode(), b.statusCode())).as(a.body() + b.body()).containsExactlyInAnyOrder(200, 409);
+            Actor winner = a.statusCode() == 200 ? admin : admin2;
+            var successful = a.statusCode() == 200 ? request : otherRequest;
+            var receipt = JSON.readTree(a.statusCode() == 200 ? a.body() : b.body());
+            assertThat(receipt.path("actionsImported").asInt()).isOne();
+            assertThat(receipt.path("actionsPending").asInt()).isEqualTo(4);
+            assertThat(migrationPost(http, server, winner, successful, 200)).isEqualTo(receipt);
+            fixture.update("update historico7b.permiso set vigente=false");
+            try {
+                assertThat(migrationReceipt(http, server, winner, successful, 200)).isEqualTo(receipt);
+                migrationReceipt(http, server, winner == admin ? admin2 : admin, successful, 404);
+                migrationReceipt(http, server, assistant, successful, 403);
+            } finally { fixture.update("update historico7b.permiso set vigente=true"); }
+            Files.writeString(generation, anchored.substring(0, anchored.lastIndexOf('|') + 1) + UUID.randomUUID());
+            try {
+                assertThat(migrationReceipt(http, server, winner, successful, 409).path("code").asString())
+                        .isEqualTo("MIGRATION_RECEIPT_CONTINUITY_UNVERIFIED");
+            } finally { Files.writeString(generation, anchored); }
+        }
+        assertThat(count(fixture, "historico7b.caso_importado")).isEqualTo(2);
+        assertThat(count(fixture, "historico7b.demandado_importado")).isEqualTo(2);
+        assertThat(count(fixture, "historico7b.actuacion_importada")).isOne();
+        verifyPending(fixture, http, server, admin, assistant, beta, pendingKey, sha);
+        assertThat(fixture.queryForObject("""
+                select count(*) from historico7b.actuacion_importada h join public.actuaciones a on a.id=h.actuacion_id
+                  join historico7b.caso_importado c on c.origen=h.caso_origen and c.caso_id=a.caso_id
+                  join public.usuarios u on u.id=a.usuario_id where u.correo='asesor@example.test'
+                """, Integer.class)).isOne();
+        assertThat(fixture.queryForObject("select count(*) from public.casos where correlativo in (101,102) and no_expediente <> no_proceso and demanda_presentada and estado_id is null and grupo_id is null",
+                Integer.class)).isEqualTo(2);
+        assertThat(migrationPlan(http, server, admin).path("units").valueStream().map(row -> row.path("status").asString()))
+                .containsExactly("ALREADY_IMPORTED", "ALREADY_IMPORTED", "BLOCKED", "BLOCKED");
+        assertThat(migrationPlan(http, server, admin).path("actionsAlreadyPending").asInt()).isEqualTo(4);
+        String restored = "importaciones7a_" + UUID.randomUUID().toString().substring(24);
+        docker(pg, "pg_dump", "-U", pg.getUsername(), "-Fc", "-f", "/tmp/i7b.dump", base);
+        docker(pg, "createdb", "-U", pg.getUsername(), restored);
+        docker(pg, "pg_restore", "-U", pg.getUsername(), "--exit-on-error", "-d", restored, "/tmp/i7b.dump");
+        assertThat(new HistoricalDecisionContinuity(source(jdbc.substring(0, jdbc.lastIndexOf('/') + 1) + restored,
+                "historical7a_app", password), generation.toString()).stamp()).isNull();
+
+        var variant = get(http, server, admin, "/2");
+        var variantProposal = post(http, server, admin, 2, command("PROPOSE", null, variant), 200);
+        var variantApproval = post(http, server, admin, 2, command("APPROVE", variantProposal, variant), 200);
+        var variantPlan = migrationPlan(http, server, admin);
+        assertThat(variantPlan.path("units").get(3).path("status").asString()).isEqualTo("READY");
+        fixture.execute("update public.juzgados set nombre='Nombre temporal' where id=5");
+        fixture.execute("update public.juzgados set nombre='Juzgado Alfa' where id=5");
+        migrationPost(http, server, admin, migrationRequest(variantPlan), 409);
+        assertThat(migrationPlan(http, server, admin).path("units").get(3).path("blockers").valueStream().map(JsonNode::asString))
+                .contains("CATALOG_APPROVAL_REQUIRED:juzgados");
+        post(http, server, admin, 2, command("REVOKE", variantApproval, variant), 200);
+        post(http, server, admin, 1, command("REVOKE", get(http, server, admin, "/1/decisiones").get(0), details), 200);
+        assertThat(count(fixture, "public.casos")).isEqualTo(3);
+        verifyCommitRace(fixture, password, generation, anchored, http, server, workbook);
+    }
+
+    private static void verifyPending(JdbcTemplate fixture, HttpClient http, URI server, Actor admin,
+                                      Actor assistant, Actor beta, Path key, String sha) throws Exception {
+        String route = PATH + "/migracion-laboratorio/actuaciones-pendientes";
+        var all = pendingRequest(http, server, admin, route, 200);
+        assertThat(all.size()).isEqualTo(4);
+        var orphan = all.valueStream().filter(item -> item.path("reason").asString().equals("ASSOCIATION_UNVERIFIED"))
+                .findFirst().orElseThrow();
+        assertThat(orphan.path("caseId").isNull()).isTrue();
+        assertThat(orphan.path("sha256").asString()).isEqualTo(sha);
+        var orphanDetail = pendingRequest(http, server, admin, route + "/" + orphan.path("id").asString(), 200);
+        assertThat(orphanDetail.path("source").path("identityEvidence").valueStream()
+                .map(cell -> cell.path("original").path("text").asString()))
+                .contains("SIN-COTEJO-01", "Por acreditar");
+        assertThat(fixture.queryForObject("""
+                select count(*) from historico7b.actuacion_pendiente where
+                sucursal_id is null and caso_origen is null and motivo='ASSOCIATION_UNVERIFIED'
+                """, Integer.class)).isOne();
+        var alfa = pendingRequest(http, server, assistant, route, 200);
+        var betas = pendingRequest(http, server, beta, route, 200);
+        assertThat(alfa.size()).isEqualTo(2);
+        assertThat(betas.size()).isOne();
+        assertThat(alfa.valueStream()).allSatisfy(row -> {
+            assertThat(row.path("sha256").isNull()).isTrue();
+            assertThat(row.path("sheet").isNull()).isTrue();
+        });
+        pendingRequest(http, server, beta, route + "/" + alfa.get(0).path("id").asString(), 404);
+        pendingRequest(http, server, assistant, route + "/" + orphan.path("id").asString(), 404);
+        var protectedRow = alfa.valueStream().filter(item -> item.path("reason").asString().equals("AUTHOR_UNKNOWN"))
+                .findFirst().orElseThrow();
+        String detailRoute = route + "/" + protectedRow.path("id").asString();
+        var detail = pendingRequest(http, server, admin, detailRoute, 200);
+        assertThat(detail.path("source").path("description").path("text").asString())
+                .isEqualTo("  Actuación sintética pendiente de autoría  ");
+        assertThat(detail.path("source").path("date").path("text").asString()).isEqualTo("2020-11-20");
+        var formula = alfa.valueStream().filter(item -> item.path("reason").asString().equals("SOURCE_CONTENT_UNVERIFIED"))
+                .findFirst().orElseThrow();
+        var formulaPath = route + "/" + formula.path("id").asString();
+        assertThat(pendingRequest(http, server, admin, formulaPath, 200).path("source").path("date").path("text").asString())
+                .isEqualTo("DATE(2020,11,21)");
+        assertThat(pendingRequest(http, server, assistant, formulaPath, 200).path("source").path("date").path("text").isNull()).isTrue();
+        assertThat(fixture.queryForObject("""
+                select count(*) from historico7b.actuacion_pendiente where
+                position(convert_to('pendiente de autoría','UTF8') in contenido)>0
+                """, Integer.class)).isZero();
+        String saved = Files.readString(key);
+        Files.delete(key);
+        try { pendingRequest(http, server, admin, detailRoute, 409); }
+        finally { Files.writeString(key, saved); }
+        assertThat(pendingRequest(http, server, admin, detailRoute, 200)).isEqualTo(detail);
+        UUID id = UUID.fromString(protectedRow.path("id").asString());
+        byte[] encrypted = fixture.queryForObject("select contenido from historico7b.actuacion_pendiente where referencia=?",
+                byte[].class, id);
+        byte[] corrupted = encrypted.clone();
+        corrupted[0] ^= 1;
+        fixture.update("update historico7b.actuacion_pendiente set contenido=? where referencia=?", corrupted, id);
+        try {
+            pendingRequest(http, server, admin, detailRoute, 409);
+            assertThat(migrationPlan(http, server, admin).path("blockers").valueStream().map(JsonNode::asString))
+                    .contains("MIGRATION_PENDING_EVIDENCE_UNAVAILABLE");
+        } finally { fixture.update("update historico7b.actuacion_pendiente set contenido=? where referencia=?", encrypted, id); }
+    }
+
+    private static JsonNode pendingRequest(HttpClient http, URI server, Actor actor, String route, int status) throws Exception {
+        var response = send(http, server, route, actor.cookies(), null, null);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+        assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
+        return JSON.readTree(response.body());
+    }
+
+    private void verifyCommitRace(JdbcTemplate fixture, String password, Path generation, String anchored,
+                                  HttpClient http, URI server, byte[] workbook) throws Exception {
+        var actor = actor(http, server, "admin", password, workbook);
+        var detail = get(http, server, actor, "/2");
+        var proposal = post(http, server, actor, 2, command("PROPOSE", null, detail), 200);
+        post(http, server, actor, 2, command("APPROVE", proposal, detail), 200);
+        var request = migrationRequest(migrationPlan(http, server, actor));
+        fixture.execute("""
+                create function historico7b.prueba_commit_pausa() returns trigger language plpgsql as
+                $$ begin perform pg_sleep(2.5); return new; end $$;
+                create constraint trigger prueba_commit_pausa after insert on public.auditoria
+                  deferrable initially deferred for each row when (new.accion='IMPORTAR_H2B')
+                  execute function historico7b.prueba_commit_pausa();
+                """);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var writing = executor.submit(() -> migrationPost(http, server, actor, request, 200));
+            assertWaiting(fixture);
+            var logout = executor.submit(() -> send(http, server, "/api/auth/logout", actor.cookies(), "application/json", new byte[0]));
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> logout.get(250, TimeUnit.MILLISECONDS))
+                    .isInstanceOf(TimeoutException.class);
+            // An out-of-band file change bypasses the PostgreSQL close/drain protocol.
+            Files.writeString(generation, anchored.substring(0, anchored.lastIndexOf('|') + 1) + UUID.randomUUID());
+            assertThat(writing.get(15, TimeUnit.SECONDS).path("status").asString()).isEqualTo("COMPLETED");
+            assertThat(logout.get(15, TimeUnit.SECONDS).statusCode()).isEqualTo(204);
+            migrationReceipt(http, server, actor, request, 401);
+            assertThat(count(fixture, "historico7b.caso_importado")).isEqualTo(3);
+        } finally {
+            Files.writeString(generation, anchored);
+            fixture.execute("drop trigger prueba_commit_pausa on public.auditoria");
+        }
+    }
+
+    private static void assertWaiting(JdbcTemplate fixture) throws InterruptedException {
+        for (int attempt = 0; attempt < 60; attempt++) {
+            if (Boolean.TRUE.equals(fixture.queryForObject("""
+                    select exists(select 1 from pg_stat_activity where usename='historical7a_app' and wait_event='PgSleep')
+                    """, Boolean.class))) return;
+            Thread.sleep(40);
+        }
+        throw new AssertionError("La transaccion no alcanzo la insercion");
+    }
+
+    private static int count(JdbcTemplate fixture, String table) {
+        return fixture.queryForObject("select count(*) from " + table, Integer.class);
+    }
+
+    private static String analysis(Actor actor) {
+        return actor.path().replace("/correspondencias-agrupadas", "");
+    }
+
+    private static JsonNode migrationPlan(HttpClient http, URI server, Actor actor) throws Exception {
+        var response = send(http, server, analysis(actor) + "/migracion-laboratorio", actor.cookies(), null, null);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return JSON.readTree(response.body());
+    }
+
+    private static Map<String,Object> migrationRequest(JsonNode plan) {
+        return Map.of("requestId", UUID.randomUUID(), "planId", plan.path("id").asString(),
+                "sha256", plan.path("sha256").asString(), "confirmed", true);
+    }
+
+    private static java.net.http.HttpResponse<String> migrationSend(HttpClient http, URI server, Actor actor,
+                                                                     Map<String,Object> request) throws Exception {
+        return send(http, server, analysis(actor) + "/migracion-laboratorio", actor.cookies(), "application/json",
+                JSON.writeValueAsBytes(request));
+    }
+
+    private static JsonNode migrationPost(HttpClient http, URI server, Actor actor, Map<String,Object> request, int status) throws Exception {
+        var response = migrationSend(http, server, actor, request);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+        return JSON.readTree(response.body());
+    }
+
+    private static JsonNode migrationReceipt(HttpClient http, URI server, Actor actor, Map<String,Object> request, int status) throws Exception {
+        var response = send(http, server, PATH + "/migracion-laboratorio/recibos/" + request.get("requestId"),
+                actor.cookies(), null, null);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+        return JSON.readTree(response.body());
+    }
+
+    private void setup(PostgreSQLContainer pg, JdbcTemplate sql, String password) throws Exception {
+        String ddl = Files.readString(Path.of("../database/DB_judicial.sql"))
+                .replace("juzgado varchar(150),", "juzgado varchar(150), juzgado_id int REFERENCES juzgados(id), no_proceso varchar(50), transaccion boolean,")
+                .replace("cancelado boolean not null default false,", "cancelado boolean,")
+                .replace("demanda_presentada boolean not null default false,", "demanda_presentada boolean not null default true,")
+                .replace("costas_procesales numeric(12,2) not null default 0", "costas_procesales numeric(12,2) not null default 500.00");
+        var ddlFile = temporary.resolve("schema.sql");
+        Files.writeString(ddlFile, """
+                CREATE TABLE juzgados(id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,nombre varchar(150) NOT NULL UNIQUE);
+                """ + ddl + """
+                CREATE TABLE correlativos_sucursal(sucursal_id int PRIMARY KEY REFERENCES sucursales(id),siguiente bigint NOT NULL DEFAULT 351);
+                """);
+        install(pg, ddlFile);
+        sql.execute("create role historical7a_app login password '" + password + "'");
+        sql.update("insert into public.sucursales(id,codigo,nombre) overriding system value values (901,'A','Alfa'),(902,'B','Beta')");
+        sql.update("insert into public.juzgados(id,nombre) overriding system value values (5,'Juzgado Alfa')");
+        String hash = new BCryptPasswordEncoder().encode(password);
+        for (var person : List.of(List.of("admin", "Admin", 901), List.of("asistente", "Asistente", 901),
+                List.of("asesor", "Asesor legal", 901), List.of("beta", "Asesor legal", 902), List.of("admin2", "Admin", 901))) {
+            sql.update("""
+                    insert into public.usuarios(nombre,correo,contrasena_hash,rol_id,sucursal_id)
+                    select ?,?,?,id,? from public.roles where nombre=?
+                    """, person.get(0), person.get(0) + "@example.test", hash, person.get(2), person.get(1));
+        }
+        sql.update("insert into public.casos(sucursal_id,correlativo) values (901,1)");
+        sql.update("insert into public.demandados(caso_id,nombre) select id,'Persona sintetica' from public.casos");
+        sql.update("insert into public.actuaciones(caso_id,fecha,descripcion,usuario_id) select c.id, CURRENT_DATE,'Actuacion sintetica',u.id from public.casos c cross join public.usuarios u");
+        install(pg, Path.of("../database/proposals/013_importaciones_registro_laboratorio.sql"));
+        sql.execute("""
+                grant select on public.usuarios, public.roles, public.sucursales, public.juzgados, public.estados,
+                    public.oficiales, public.tipos_juicio, public.tipos_garantia to historical7a_app;
+                grant update(nombre) on public.usuarios to historical7a_app;
+                grant insert, select on public.auditoria to historical7a_app;
+                grant usage on schema historico7a to historical7a_app;
+                grant execute on function historico7a.bloquear(text) to historical7a_app;
+                grant select on all tables in schema historico7a to historical7a_app;
+                grant insert on historico7a.propuesta, historico7a.celda, historico7a.evento to historical7a_app;
+                grant update(estado,version) on historico7a.propuesta to historical7a_app;
+                """);
+    }
+
+    private static byte[] book(boolean migrationLab) throws Exception {
+        return HistoricalPreviewHttpTests.book(false, workbook -> {
+            var summary = workbook.getSheetAt(0);
+            summary.getRow(0).createCell(5).setCellValue("Juzgado");
+            for (int row = 1; row <= 4; row++) {
+                var item = row <= 2 ? summary.getRow(row) : summary.createRow(row);
+                if (row > 2) {
+                    item.createCell(0).setCellValue("00" + row);
+                    item.createCell(1).setCellValue("SINT-" + row);
+                    item.createCell(2);
+                }
+                item.getCell(2).setCellValue(row == 2 ? "Beta" : "Alfa");
+                item.createCell(5).setCellValue(row == 4 ? "Juzgádo Alfa" : "Juzgado Alfa");
+                if (migrationLab) {
+                    item.getCell(0).setCellValue("00" + (100 + row));
+                    if (row != 3) item.getCell(4, org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK)
+                            .setCellValue(row == 1 ? "Persona Alfa" : row == 2 ? "Persona Beta" : "Persona Gamma");
+                    String[] headers = {"Capital", "Gastos Adminitrativos", "Mora", "Gastos de Cobranza",
+                            "Costas Procesales", "Edictos", "Tota a Cobrar", "No. de Proceso", "Demanda Presentada",
+                            "Con Lugar", "Oficios Entregados por Juzgado", "Oficios de Bancos Presentado",
+                            "Oficio de Salario Presentado", "Desistido", "Archivado"};
+                    for (int col = 0; col < headers.length; col++)
+                        summary.getRow(0).getCell(col + 6, org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK)
+                                .setCellValue(headers[col]);
+                    int[] amounts = {100, 10, 5, 4, 3, 2, 124};
+                    for (int i = 0; i < amounts.length; i++) item.createCell(i + 6).setCellValue(amounts[i]);
+                    item.createCell(13).setCellValue("PRO-0" + row);
+                    for (int col = 14; col <= 20; col++) item.createCell(col).setCellValue(false);
+                    item.getCell(14).setCellValue("X");
+                    if (row == 3) item.getCell(15).setCellValue("X");
+                }
+            }
+            if (migrationLab) {
+                var ficha = workbook.getSheetAt(1);
+                var withoutAuthor = ficha.createRow(2);
+                withoutAuthor.createCell(0).setCellValue("2020-11-20");
+                withoutAuthor.createCell(1).setCellValue("  Actuación sintética pendiente de autoría  ");
+                var formulaDate = ficha.createRow(3);
+                formulaDate.createCell(0).setCellFormula("DATE(2020,11,21)");
+                formulaDate.createCell(1).setCellValue("Fecha sintética en fórmula");
+                var orphan = workbook.createSheet("Ficha sin vínculo");
+                orphan.createRow(0).createCell(0).setCellValue("No. de expediente");
+                orphan.getRow(0).createCell(1).setCellValue("Sucursal");
+                orphan.createRow(1).createCell(0).setCellValue("SIN-COTEJO-01");
+                orphan.getRow(1).createCell(1).setCellValue("Por acreditar");
+                orphan.createRow(2).createCell(0).setCellValue("Fecha");
+                orphan.getRow(2).createCell(1).setCellValue("Gestiones");
+                orphan.createRow(3).createCell(0).setCellValue("2020-11-19");
+                orphan.getRow(3).createCell(1).setCellValue("Actuación sintética huérfana");
+            }
+        });
+    }
+
+    private static void setupMigration(PostgreSQLContainer pg, JdbcTemplate fixture, String generation) throws Exception {
+        install(pg, Path.of("../database/proposals/014_importaciones_motor_h2b_laboratorio.sql"));
+        install(pg, Path.of("../database/proposals/015_importaciones_actuaciones_pendientes_laboratorio.sql"));
+        fixture.update("insert into public.correlativos_sucursal(sucursal_id,siguiente) values (901,351),(902,351)");
+        fixture.update("insert into historico7b.generacion(valor,abierta) values (?::uuid,true)", generation);
+        fixture.execute("""
+                grant usage on schema historico7b to historical7a_app;
+                grant execute on function historico7b.cercar(int) to historical7a_app;
+                grant select on historico7b.permiso, historico7b.generacion, historico7b.autoria, historico7b.ejecucion,
+                    historico7b.caso_importado, historico7b.demandado_importado, historico7b.actuacion_importada,
+                    historico7b.actuacion_pendiente to historical7a_app;
+                grant insert on historico7b.ejecucion, historico7b.caso_importado, historico7b.demandado_importado,
+                    historico7b.actuacion_importada, historico7b.actuacion_pendiente to historical7a_app;
+                grant select, insert on public.casos, public.demandados, public.actuaciones to historical7a_app;
+                grant select on public.correlativos_sucursal to historical7a_app;
+                """);
+    }
+
+    private static Map<String, Object> command(String operation, JsonNode existing, JsonNode detail) {
+        var cells = detail.path("cells").valueStream().filter(cell -> cell.path("blockedReason").isNull())
+                .map(cell -> cell.path("cellId").asString()).toList();
+        var result = new LinkedHashMap<String, Object>(Map.of("operation", operation, "requestId", UUID.randomUUID(),
+                "destinationId", detail.path("selectableDestinationId").asInt(), "cellIds", cells, "confirmed", true,
+                "reason", "Motivo sintetico"));
+        if (existing != null) {
+            result.put("proposalId", existing.path("id").asString());
+            result.put("version", existing.path("version").asInt());
+        }
+        return result;
+    }
+
+    private static Actor actor(HttpClient http, URI server, String name, String password, byte[] bytes) throws Exception {
+        var cookies = new LinkedHashMap<String, String>();
+        remember(send(http, server, "/api/auth/csrf", cookies, null, null), cookies);
+        var login = send(http, server, "/api/auth/login", cookies, "application/json",
+                JSON.writeValueAsBytes(Map.of("correo", name + "@example.test", "contrasena", password)));
+        assertThat(login.statusCode()).as(login.body()).isEqualTo(200);
+        remember(login, cookies);
+        var content = new ByteArrayOutputStream();
+        content.write("--i7a\r\nContent-Disposition: form-data; name=\"file\"; filename=\"laboratorio.xlsx\"\r\n\r\n".getBytes(StandardCharsets.UTF_8));
+        content.write(bytes);
+        content.write("\r\n--i7a--\r\n".getBytes(StandardCharsets.UTF_8));
+        var response = send(http, server, PATH, cookies, "multipart/form-data; boundary=i7a", content.toByteArray());
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+        return new Actor(cookies, PATH + "/" + JSON.readTree(response.body()).path("id").asString() + "/correspondencias-agrupadas");
+    }
+
+    private static JsonNode get(HttpClient http, URI server, Actor actor, String suffix) throws Exception {
+        var response = send(http, server, actor.path() + suffix, actor.cookies(), null, null);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
+        return JSON.readTree(response.body());
+    }
+
+    private static java.net.http.HttpResponse<String> submit(HttpClient http, URI server, Actor actor,
+                                                            int group, Map<String, Object> body) throws Exception {
+        return send(http, server, actor.path() + "/" + group + "/decisiones", actor.cookies(), "application/json", JSON.writeValueAsBytes(body));
+    }
+
+    private static JsonNode post(HttpClient http, URI server, Actor actor, int group, Map<String, Object> body, int status) throws Exception {
+        var response = submit(http, server, actor, group, body);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+        return JSON.readTree(response.body());
+    }
+
+    private static PGSimpleDataSource source(String jdbc, String user, String password) {
+        var source = new PGSimpleDataSource();
+        source.setURL(jdbc);
+        source.setUser(user);
+        source.setPassword(password);
+        return source;
+    }
+
+    private static void install(PostgreSQLContainer pg, Path sql) throws Exception {
+        pg.copyFileToContainer(MountableFile.forHostPath(sql.toAbsolutePath()), "/tmp/i7a-install.sql");
+        docker(pg, "psql", "-U", pg.getUsername(), "-d", pg.getDatabaseName(), "-X", "-v", "ON_ERROR_STOP=1", "-f", "/tmp/i7a-install.sql");
+    }
+
+    private static String dump(PostgreSQLContainer pg, String base) throws Exception {
+        String dump = docker(pg, "pg_dump", "-U", pg.getUsername(), "--schema=public",
+                "-T", "public.auditoria", "-T", "public.auditoria_id_seq", base);
+        var output = new ArrayList<String>();
+        var tuples = new ArrayList<String>();
+        boolean inCopy = false;
+        for (var line : dump.lines().toList()) {
+            if (line.matches("^\\\\(?:un)?restrict .*")) continue;
+            if (inCopy && !line.equals("\\.")) {
+                tuples.add(line);
+                continue;
+            }
+            if (inCopy) {
+                tuples.sort(Comparator.naturalOrder());
+                output.addAll(tuples);
+                tuples.clear();
+            }
+            output.add(line);
+            inCopy = line.startsWith("COPY ") && line.endsWith("FROM stdin;");
+        }
+        return String.join("\n", output);
+    }
+
+    private static String docker(PostgreSQLContainer pg, String... command) throws Exception {
+        var result = pg.execInContainer(command);
+        assertThat(result.getExitCode()).as(result.getStderr()).isZero();
+        return result.getStdout();
+    }
+}

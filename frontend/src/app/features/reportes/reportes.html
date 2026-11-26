@@ -1,0 +1,347 @@
+<app-page-header
+  breadcrumb="Portal judicial / Reportes"
+  title="Reportes"
+  description="Configure las hojas y revise los datos antes de generar el archivo Excel."
+  [figma]="true"
+/>
+
+@if (cargandoCatalogo()) {
+  <app-loading />
+} @else if (errorCatalogo()) {
+  <app-message [text]="errorCatalogo()" [error]="true" />
+  <button type="button" (click)="cargar()">Volver a consultar</button>
+} @else if (catalogo(); as catalogo) {
+  <section class="card" aria-labelledby="titulo-hojas">
+    <h2 id="titulo-hojas">Hojas del libro</h2>
+    <fieldset class="entidades">
+      <legend>Entidades disponibles</legend>
+      @for (entidad of catalogo.entidades; track entidad.clave) {
+        <label class="check">
+          <input
+            #seleccion
+            type="checkbox"
+            [checked]="!!hojaPorEntidad(entidad.clave)"
+            (change)="alternar(entidad, seleccion.checked)"
+          />
+          {{ entidad.etiqueta }}
+        </label>
+      }
+    </fieldset>
+    @if (hojas().length) {
+      <ol class="hojas" aria-label="Orden de las hojas">
+        @for (item of hojas(); track item.entidad.clave; let i = $index) {
+          <li [class.activa]="item.entidad.clave === activa()">
+            <button
+              type="button"
+              class="selector"
+              [attr.aria-pressed]="item.entidad.clave === activa()"
+              aria-controls="configuracion-hoja"
+              (click)="activa.set(item.entidad.clave)"
+            >
+              {{ item.entidad.etiqueta }}
+            </button>
+            <button
+              type="button"
+              [disabled]="i === 0"
+              [attr.aria-label]="'Mover hoja ' + item.entidad.etiqueta + ' antes'"
+              (click)="moverHoja(i, -1)"
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              [disabled]="i === hojas().length - 1"
+              [attr.aria-label]="'Mover hoja ' + item.entidad.etiqueta + ' después'"
+              (click)="moverHoja(i, 1)"
+            >
+              →
+            </button>
+          </li>
+        }
+      </ol>
+    } @else {
+      <p class="nota">Seleccione una entidad para agregar su primera hoja.</p>
+    }
+  </section>
+
+  @if (hoja(); as hoja) {
+    <section id="configuracion-hoja" class="card" aria-labelledby="titulo-configuracion">
+      <h2 id="titulo-configuracion">Configurar {{ hoja.entidad.etiqueta }}</h2>
+      @for (clave of [hoja.entidad.clave]; track clave) {
+        <app-columnas-reporte
+          [campos]="hoja.entidad.columnas"
+          [seleccion]="hoja.columnas"
+          (seleccionChange)="cambiarColumnas(hoja, $event)"
+        />
+      }
+      @if (!hoja.columnas.length) {
+        <p class="nota">Seleccione al menos una columna.</p>
+      }
+
+      <fieldset>
+        <legend>Filtros</legend>
+        @for (filtro of hoja.filtros; track $index; let i = $index) {
+          @let columna = campo(hoja, filtro.campo);
+          <div class="criterio filtro">
+            <label
+              >Columna del filtro {{ i + 1 }}
+              <select #campoFiltro (change)="cambiarFiltro(hoja, i, { campo: campoFiltro.value })">
+                @for (opcion of hoja.entidad.columnas; track opcion.clave) {
+                  @if (opcion.operadores.length) {
+                    <option [value]="opcion.clave" [selected]="opcion.clave === filtro.campo">
+                      {{ opcion.etiqueta }}
+                    </option>
+                  }
+                }
+              </select>
+            </label>
+            <label
+              >Condición
+              <select
+                #operadorFiltro
+                (change)="cambiarFiltro(hoja, i, { operador: operadorFiltro.value })"
+              >
+                @for (operador of columna?.operadores ?? []; track operador) {
+                  <option [value]="operador" [selected]="operador === filtro.operador">
+                    {{ operadores[operador] ?? operador }}
+                  </option>
+                }
+              </select>
+            </label>
+            <label
+              >Valor del filtro {{ i + 1 }}
+              @if (columna?.tipo === 'BOOLEANO') {
+                <select
+                  #valorBooleano
+                  required
+                  (change)="cambiarFiltro(hoja, i, { valor: valorBooleano.value })"
+                >
+                  <option value="" [selected]="!filtro.valor">Seleccione…</option>
+                  <option value="true" [selected]="filtro.valor === 'true'">Sí</option>
+                  <option value="false" [selected]="filtro.valor === 'false'">No</option>
+                </select>
+              } @else {
+                <input
+                  #valorFiltro
+                  required
+                  [type]="tipoEntrada(columna)"
+                  [value]="filtro.valor"
+                  maxlength="255"
+                  autocomplete="off"
+                  [attr.step]="
+                    columna?.tipo === 'DECIMAL'
+                      ? 'any'
+                      : columna?.tipo === 'FECHA_HORA'
+                        ? '1'
+                        : null
+                  "
+                  (input)="cambiarFiltro(hoja, i, { valor: valorFiltro.value })"
+                />
+              }
+            </label>
+            <button
+              type="button"
+              [attr.aria-label]="'Quitar filtro ' + (i + 1)"
+              (click)="quitarFiltro(hoja, i)"
+            >
+              Quitar
+            </button>
+          </div>
+        }
+        <button
+          type="button"
+          [disabled]="hoja.filtros.length >= catalogo.filtrosMaximos"
+          (click)="agregarFiltro(hoja)"
+        >
+          Añadir filtro
+        </button>
+      </fieldset>
+
+      <fieldset>
+        <legend>Ordenamiento</legend>
+        @for (criterio of hoja.orden; track criterio.campo; let i = $index) {
+          <div class="criterio orden">
+            <label
+              >Columna del criterio {{ i + 1 }}
+              <select #campoOrden (change)="cambiarOrden(hoja, i, { campo: campoOrden.value })">
+                @for (opcion of disponiblesOrden(hoja, criterio.campo); track opcion.clave) {
+                  <option [value]="opcion.clave" [selected]="opcion.clave === criterio.campo">
+                    {{ opcion.etiqueta }}
+                  </option>
+                }
+              </select>
+            </label>
+            <label
+              >Sentido
+              <select
+                #direccion
+                (change)="
+                  cambiarOrden(hoja, i, { direccion: direccion.value === 'desc' ? 'desc' : 'asc' })
+                "
+              >
+                <option value="asc" [selected]="criterio.direccion === 'asc'">Ascendente</option>
+                <option value="desc" [selected]="criterio.direccion === 'desc'">Descendente</option>
+              </select>
+            </label>
+            <div class="acciones">
+              <button
+                type="button"
+                [disabled]="i === 0"
+                [attr.aria-label]="'Subir criterio ' + (i + 1)"
+                (click)="moverOrden(hoja, i, -1)"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                [disabled]="i === hoja.orden.length - 1"
+                [attr.aria-label]="'Bajar criterio ' + (i + 1)"
+                (click)="moverOrden(hoja, i, 1)"
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                [attr.aria-label]="'Quitar criterio ' + (i + 1)"
+                (click)="quitarOrden(hoja, i)"
+              >
+                Quitar
+              </button>
+            </div>
+          </div>
+        }
+        <button
+          type="button"
+          [disabled]="
+            hoja.orden.length >= catalogo.ordenamientosMaximos || !disponiblesOrden(hoja).length
+          "
+          (click)="agregarOrden(hoja)"
+        >
+          Añadir criterio
+        </button>
+      </fieldset>
+      @if (hoja.filtros.length && !editable(hoja) && hoja.columnas.length) {
+        <p class="nota">Complete los filtros con valores válidos para consultar o exportar.</p>
+      }
+    </section>
+
+    <section class="vista" aria-labelledby="titulo-vista" [attr.aria-busy]="hoja.cargando">
+      <div class="resultados">
+        <h2 id="titulo-vista">Vista previa · {{ hoja.entidad.etiqueta }}</h2>
+        <button
+          class="primario"
+          type="button"
+          [disabled]="hoja.cargando || !editable(hoja)"
+          (click)="consultar(hoja.entidad.clave)"
+        >
+          Consultar vista previa
+        </button>
+      </div>
+      @if (hoja.cargando) {
+        <app-loading />
+      } @else if (hoja.error) {
+        <app-message [text]="hoja.error" [error]="true" />
+      } @else if (hoja.vista; as vista) {
+        @if (!vista.filas.length) {
+          <p class="vacio" role="status">No hay registros para esta configuración.</p>
+        } @else {
+          @let indices = columnasVista(vista.columnas);
+          @if (desplazamiento.disponible()) {
+            <p class="ayuda-desplazamiento" id="ayuda-vista">
+              <span aria-hidden="true">↔</span> Desplace la tabla para ver más columnas.
+            </p>
+          }
+          <div
+            class="tabla"
+            appDesplazamientoTabla
+            #desplazamiento="desplazamientoTabla"
+            role="region"
+            aria-label="Resultados de la hoja"
+            [attr.aria-describedby]="desplazamiento.disponible() ? 'ayuda-vista' : null"
+            tabindex="0"
+          >
+            <table aria-labelledby="titulo-vista">
+              <thead>
+                <tr>
+                  @for (indice of indices; track indice) {
+                    @let columna = vista.columnas[indice];
+                    <th scope="col" [class.fija]="columna.clave === 'correlativo'">
+                      {{ columna.etiqueta }}
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (fila of vista.filas; track $index) {
+                  <tr>
+                    @for (indice of indices; track indice) {
+                      @let columna = vista.columnas[indice];
+                      <td
+                        [class.fija]="columna.clave === 'correlativo'"
+                        [class.fecha]="columna.tipo === 'FECHA' || columna.tipo === 'FECHA_HORA'"
+                      >
+                        {{ valorCelda(fila[indice], columna.tipo) }}
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+      @if (hoja.vista?.total; as total) {
+        <app-pagination
+          [page]="hoja.pagina + 1"
+          [size]="hoja.tamano"
+          [total]="total"
+          [integrated]="true"
+          [sizes]="tamanos()"
+          recordLabel="registros"
+          (pageChange)="consultar(hoja.entidad.clave, $event - 1)"
+          (sizeChange)="consultar(hoja.entidad.clave, 0, $event)"
+        />
+      }
+    </section>
+  }
+
+  @if (hojas().length) {
+    <section class="card descarga" aria-labelledby="titulo-descarga">
+      <h2 id="titulo-descarga">Descargar Excel</h2>
+      <div class="descarga-form">
+        <label
+          >Nombre local del archivo
+          <input
+            #nombreLocal
+            type="text"
+            maxlength="100"
+            autocomplete="off"
+            [placeholder]="archivo()"
+            [value]="nombre()"
+            aria-describedby="nombre-final"
+            (input)="cambiarNombre(nombreLocal.value)"
+          />
+        </label>
+        <button class="primario" type="button" [disabled]="!puedeExportar()" (click)="exportar()">
+          {{ exportando() ? 'Generando Excel…' : 'Descargar Excel' }}
+        </button>
+      </div>
+      <p id="nombre-final" class="nota">Se usará {{ archivo() }}</p>
+      <details class="limites">
+        <summary>Límites de exportación</summary>
+        <p class="nota">
+          {{ catalogo.limites.filasPorHoja | number }} filas por hoja,
+          {{ catalogo.limites.filasPorLibro | number }} por libro,
+          {{ catalogo.limites.celdas | number }} celdas y
+          {{ catalogo.limites.bytesSalida / 1048576 | number: '1.0-2' }} MiB. Los archivos generados
+          no se almacenan en webJudicial.
+        </p>
+      </details>
+      @if (exportando()) {
+        <p role="status">Generando el archivo Excel…</p>
+      }
+      <app-message [text]="estadoDescarga()" />
+      <app-message [text]="errorDescarga()" [error]="true" />
+    </section>
+  }
+}

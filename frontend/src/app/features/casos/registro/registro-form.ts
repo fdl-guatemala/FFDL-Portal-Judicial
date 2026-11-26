@@ -1,5 +1,5 @@
 import { FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
-import { montoCalculado } from './importe-calculado';
+import { costasProcesalesCalculadas, montoCalculado } from './importe-calculado';
 import { Field } from '../../../core/models/prototype';
 import { CasoNuevo, DemandadoRegistro } from '../../../core/models/registro-api';
 
@@ -40,7 +40,12 @@ const date: ValidatorFn = (control) => {
     : { date: true };
 };
 
-export function caseForm() {
+export function caseForm(editing = false) {
+  const historicalFlag = () => new FormControl<boolean | null>(false, {
+    nonNullable: true,
+    validators: [(control) => typeof control.value === 'boolean' || (editing && control.value === null)
+      ? null : { boolean: true }],
+  });
   return new FormGroup({
     sucursalId: reference(true),
     correlativo: reference(),
@@ -48,12 +53,12 @@ export function caseForm() {
     tipoGarantiaId: reference(),
     fechaTrasladoJuridico: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, date],
+      validators: [date],
     }),
     juzgado: text(150),
     juzgadoId: reference(),
     noProceso: text(50),
-    transaccion: new FormControl(false, { nonNullable: true }),
+    transaccion: historicalFlag(),
     noExpediente: text(50),
     oficialId: reference(),
     tipoJuicioId: reference(),
@@ -64,7 +69,7 @@ export function caseForm() {
     oficiosEntregadosJuzgado: new FormControl(false, { nonNullable: true }),
     oficiosBancosPresentados: new FormControl(false, { nonNullable: true }),
     oficioSalarioPresentado: new FormControl(false, { nonNullable: true }),
-    cancelado: new FormControl(false, { nonNullable: true }),
+    cancelado: historicalFlag(),
     desistido: new FormControl(false, { nonNullable: true }),
     archivado: new FormControl(false, { nonNullable: true }),
   });
@@ -73,7 +78,7 @@ export function defendantForm() {
   return new FormGroup({
     nombre: text(150, true),
     montoDemanda: amount(false),
-    costasProcesales: new FormControl('500.00', {
+    costasProcesales: new FormControl('', {
       nonNullable: true,
       validators: [money, Validators.required],
     }),
@@ -96,7 +101,7 @@ export const defendantFields: Field[] = [
     ['mora', 'Mora'],
     ['gastosCobranza', 'Gastos de cobranza'],
     ['edictos', 'Edictos'],
-    ['costasProcesales', 'Costas procesales'],
+    ['costasProcesales', 'Costas procesales (automático, editable)'],
   ].map(([key, label]) => ({ key, label, required: true })),
   { key: 'referenciaOrigen', label: 'Referencia de origen', max: 150 },
 ];
@@ -113,13 +118,18 @@ export function optionalText(value: string): string | null {
   return value.trim() || null;
 }
 export function defendantPayload(form: DefendantForm): DemandadoRegistro {
+  if (!form.controls.costasProcesales.dirty) {
+    form.controls.costasProcesales.setValue(costasProcesalesCalculadas(form.getRawValue()), {
+      emitEvent: false,
+    });
+  }
   if (form.invalid) throw new Error('Revise los datos del demandado.');
   const value = form.getRawValue();
   // Transport conversion only, after lexical validation. No arithmetic, rounding or derived amounts.
   return {
     nombre: value.nombre.trim(),
     montoDemanda: montoCalculado(value) ? Number(montoCalculado(value)) : null,
-    costasProcesales: Number(value.costasProcesales),
+    costasProcesales: form.controls.costasProcesales.dirty ? Number(value.costasProcesales) : null,
     capital: Number(value.capital),
     gastosAdministrativos: Number(value.gastosAdministrativos),
     mora: Number(value.mora),
@@ -139,6 +149,7 @@ export function casePayload(form: ReturnType<typeof caseForm>, sucursalId: numbe
     juzgado: optionalText(value.juzgado),
     noExpediente: optionalText(value.noExpediente),
     noProceso: optionalText(value.noProceso),
+    fechaTrasladoJuridico: optionalText(value.fechaTrasladoJuridico),
     fechaPresentacionDemanda: optionalText(value.fechaPresentacionDemanda),
   };
 }

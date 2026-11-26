@@ -1,0 +1,48 @@
+@if (session.canVisit('/importaciones/revision')) {
+  <app-page-header title="Revisión de migración" breadcrumb="Portal judicial / Importaciones"
+    description="Revise los resúmenes locales de la migración histórica." [figma]="true" />
+  <section class="import-panel" aria-labelledby="resumen-titulo">
+    <h2 id="resumen-titulo">Resumen DRY-RUN</h2>
+    <p id="resumen-formato">Abra un resumen .txt de H2A.9 o H2A.10, o el informe de causas agrupadas .csv.</p>
+    <label for="resumen-historico">Informe local</label>
+    <input #selector id="resumen-historico" type="file" accept=".txt,.csv" aria-describedby="resumen-formato"
+      [attr.aria-invalid]="!!error()" (change)="abrir($event)" />
+    <app-message [text]="error()" [error]="true" />
+    @if (leyendo()) {
+      <app-message text="Leyendo el resumen…" />
+    } @else if (resumen(); as informe) {
+      <div class="report-result">
+        <h3>{{ informe.etapa }}</h3>
+        @if (informe.captura) {
+          <p>Captura histórica del catálogo {{ informe.captura | date:'dd/MM/yyyy HH:mm':'UTC' }} UTC.</p>
+        } @else {
+          <p>Casos afectados por causa. Un caso puede aparecer en varias filas.</p>
+        }
+        @if (informe.indicadores.length) {
+        <table>
+          <caption class="sr-only">Indicadores del resumen seleccionado</caption>
+          <thead><tr><th scope="col">Indicador</th><th scope="col">Cantidad</th></tr></thead>
+          <tbody>
+            @for (indicador of informe.indicadores; track indicador.etiqueta) {
+              <tr><th scope="row">{{ indicador.etiqueta }}</th><td>{{ indicador.cantidad | number }}</td></tr>
+            }
+          </tbody>
+        </table>
+        } @else {
+          <app-message text="El informe no contiene causas de catálogo o duplicados reconocidas." />
+        }
+        <button type="button" class="import-action" (click)="limpiar()">Quitar informe</button>
+      </div>
+    } @else if (!error()) {
+      <app-message text="No hay un resumen abierto. Seleccione un informe local para ver sus resultados." />
+    }
+  </section>
+  <section class="import-panel import-stages" aria-labelledby="revision-pendiente">
+    <h2 id="revision-pendiente">Revisión pendiente</h2>
+    <dl class="stage-list">
+      <div><dt>Expedientes y duplicados</dt><dd>El detalle por expediente requiere el análisis histórico. Los resúmenes agregados carecen de un desglose de posibles duplicados.</dd></div>
+      <div><dt>Catálogos</dt><dd>Juzgados, oficiales, tipos de juicio y tipos de garantía requieren confirmar el valor de origen, la correspondencia o propuesta y su evidencia de aprobación. Los estados de origen desconocidos requieren revisión.</dd></div>
+      <div><dt>Migración definitiva</dt><dd>H2B permanece bloqueada. Los resultados del archivo local son históricos. Las decisiones, sus evidencias y la autorización de escritura se validarán por separado.</dd></div>
+    </dl>
+  </section>
+}

@@ -1,0 +1,12 @@
+scenario,conditional_case_candidates,assumptions
+"ACTUAL_SIN_CAMBIOS","0","Estado_incondicional_REVIEW_y_reservas_globales_vigentes"
+"RESOLVER_SOLO_TECHNICAL_GATE","0","Resto_de_categorias_sigue_pendiente_no_es_promocion_real"
+"RESOLVER_SOLO_CATALOG_REVIEW","0","Resto_de_categorias_sigue_pendiente_no_es_promocion_real"
+"RESOLVER_SOLO_STATE_FLAGS_POLICY","0","Resto_de_categorias_sigue_pendiente_no_es_promocion_real"
+"RESOLVER_SOLO_OPTIONAL_HISTORICAL_DATE","0","Resto_de_categorias_sigue_pendiente_no_es_promocion_real"
+"RESOLVER_SOLO_SPECIFIC_DATA","0","Resto_de_categorias_sigue_pendiente_no_es_promocion_real"
+"RESOLVER_TECNICA_CATALOGOS_Y_FLAGS","5","Aun_pendientes_fechas_historicas_y_datos_locales"
+"MAS_REVISION_DE_FECHA_HISTORICA_OPCIONAL","34","Candidatos_condicionados_a_aprobaciones_no_listos_actuales"
+"SI_ADEMAS_TODOS_LOS_MULTIPLES_REQUIEREN_GRUPO_SIN_CODIGO","25","Hipotesis_condicional_no_nueva_regla_de_validacion"
+"SI_SE_EXIGE_HISTORIAL_LOCAL_COMPLETO","30","Excluye_casos_con_actuaciones_locales_invalidas_no_fichas_huerfanas_ajenas"
+"RESOLVER_TODAS_LAS_CATEGORIAS_DE_CASO","41","Techo_condicionado_no_prueba_persistencia_ni_resuelve_acciones_ambiguas"

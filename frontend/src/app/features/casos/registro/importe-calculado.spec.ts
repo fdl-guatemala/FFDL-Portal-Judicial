@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { DemandadoForm } from './demandado-form';
-import { montoCalculado } from './importe-calculado';
+import { costasProcesalesCalculadas, montoCalculado } from './importe-calculado';
 import { caseForm, defendantForm, defendantPayload, casePayload } from './registro-form';
 import { feature } from '../casos.config';
 const conceptos = {
@@ -39,9 +39,34 @@ describe('Reglas de presentación del registro', () => {
       expect(montoCalculado({ ...conceptos, capital: value })).toBe('');
     expect(montoCalculado({ ...conceptos, capital: '9999999999.99' })).toBe('');
   });
+  it('calcula las costas sobre saldo con mínimo de 500 y redondeo a dos decimales', () => {
+    expect(
+      costasProcesalesCalculadas({
+        capital: '4999.99',
+        gastosAdministrativos: '0',
+        mora: '0',
+      }),
+    ).toBe('500.00');
+    expect(
+      costasProcesalesCalculadas({
+        capital: '5000',
+        gastosAdministrativos: '0',
+        mora: '0',
+      }),
+    ).toBe('500.00');
+    expect(
+      costasProcesalesCalculadas({
+        capital: '5000.05',
+        gastosAdministrativos: '0',
+        mora: '0',
+      }),
+    ).toBe('500.01');
+    expect(costasProcesalesCalculadas({ capital: '', gastosAdministrativos: '0', mora: '0' })).toBe(
+      '',
+    );
+  });
   it('costas 500 iniciales, total sin ingreso manual y origen oculto', () => {
     const form = defendantForm();
-    expect(form.controls.costasProcesales.value).toBe('500.00');
     form.patchValue({ ...conceptos, nombre: 'Persona', montoDemanda: '1', origenDatos: 'FOXPRO' });
     const fixture = TestBed.createComponent(DemandadoForm);
     fixture.componentRef.setInput('form', form);
@@ -51,8 +76,11 @@ describe('Reglas de presentación del registro', () => {
       '#prueba-monto-calculado',
     ) as HTMLInputElement;
     expect(calculated.readOnly).toBe(true);
-    expect(calculated.value).toBe('6500.00');
+    expect(form.controls.costasProcesales.value).toBe('570.00');
+    expect(calculated.value).toBe('6570.00');
+    expect(defendantPayload(form).costasProcesales).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Origen de datos');
+    form.controls.costasProcesales.markAsDirty();
     form.controls.costasProcesales.setValue('750');
     fixture.detectChanges();
     expect(calculated.value).toBe('6750.00');

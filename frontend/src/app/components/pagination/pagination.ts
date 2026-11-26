@@ -11,7 +11,7 @@ import { Component, computed, input, model } from '@angular/core';
           <label
             >Por página<select [value]="size()" (change)="resize($event)">
               @for (n of sizes(); track n) {
-                <option [value]="n">{{ n }}</option>
+                <option [value]="n" [selected]="n === size()">{{ n }}</option>
               }
             </select></label
           >
@@ -34,7 +34,7 @@ import { Component, computed, input, model } from '@angular/core';
           >Por página
           <select [value]="size()" (change)="resize($event)">
             @for (n of sizes(); track n) {
-              <option [value]="n">{{ n }}</option>
+              <option [value]="n" [selected]="n === size()">{{ n }}</option>
             }
           </select></label
         >

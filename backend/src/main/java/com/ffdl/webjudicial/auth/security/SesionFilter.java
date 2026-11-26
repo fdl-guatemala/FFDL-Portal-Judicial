@@ -20,8 +20,16 @@ public class SesionFilter extends OncePerRequestFilter {
     private final SesionCookies cookies;
     private final SecurityErrors errors;
     private final VistaPreviaService vistaPrevia;
+    private final boolean coordinateHistoricalImport;
+
     public SesionFilter(SesionService sesiones, SesionCookies cookies, SecurityErrors errors, VistaPreviaService vistaPrevia) {
+        this(sesiones, cookies, errors, vistaPrevia, false);
+    }
+
+    public SesionFilter(SesionService sesiones, SesionCookies cookies, SecurityErrors errors,
+                        VistaPreviaService vistaPrevia, boolean coordinateHistoricalImport) {
         this.sesiones = sesiones; this.cookies = cookies; this.errors = errors; this.vistaPrevia = vistaPrevia;
+        this.coordinateHistoricalImport = coordinateHistoricalImport;
     }
     @Override protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
@@ -32,7 +40,7 @@ public class SesionFilter extends OncePerRequestFilter {
         var session = request.getSession(false);
         // Una transicion espera a las peticiones anteriores de esta sesion, incluso escrituras.
         // El contexto no puede cambiar mientras una consulta se esta autorizando/ejecutando.
-        if (vistaPrevia.habilitada() && session != null) {
+        if (session != null && (vistaPrevia.habilitada() || coordinateHistoricalImport)) {
             synchronized (session) { procesar(request, response, chain); }
         } else procesar(request, response, chain);
     }

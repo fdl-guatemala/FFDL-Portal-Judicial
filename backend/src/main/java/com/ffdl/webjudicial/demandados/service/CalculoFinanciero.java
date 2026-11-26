@@ -30,13 +30,16 @@ public final class CalculoFinanciero {
 
     public static Resultado calcular(BigDecimal capital, BigDecimal administrativos, BigDecimal mora,
                                      BigDecimal cobranza, BigDecimal edictos) {
-        return calcular(capital, administrativos, mora, cobranza, edictos, COSTAS_INICIALES);
+        return calcular(capital, administrativos, mora, cobranza, edictos, null);
     }
 
     public static Resultado calcular(BigDecimal capital, BigDecimal administrativos, BigDecimal mora,
                                      BigDecimal cobranza, BigDecimal edictos, BigDecimal costasIngresadas) {
         BigDecimal saldo = base(capital).add(base(administrativos)).add(base(mora));
-        BigDecimal costas = base(costasIngresadas);
+        BigDecimal costas = costasIngresadas == null
+                ? saldo.multiply(new BigDecimal("0.10")).setScale(2, RoundingMode.HALF_UP)
+                        .max(COSTAS_INICIALES)
+                : base(costasIngresadas);
         BigDecimal total = total(saldo, cobranza, costas, edictos);
         validar(saldo);
         validar(costas);

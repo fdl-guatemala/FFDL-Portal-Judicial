@@ -11,7 +11,6 @@ import { Session } from '../../core/services/session';
 import { Loading } from '../../components/loading/loading';
 import { Message } from '../../components/message/message';
 import { Pagination } from '../../components/pagination/pagination';
-import { CatalogosHeader } from '../catalogos/catalogos-header';
 
 interface TipoJuicioDto {
   id: number;
@@ -24,7 +23,7 @@ interface ReadState {
 }
 
 @Component({
-  imports: [CatalogoAcciones, Loading, Message, Pagination, CatalogosHeader],
+  imports: [CatalogoAcciones, Loading, Message, Pagination],
   templateUrl: './tipos-juicio-page.html',
   styleUrl: './tipos-juicio-page.scss',
 })

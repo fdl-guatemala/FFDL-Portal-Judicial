@@ -29,7 +29,8 @@ body {
   margin: 0 0 16px;
 }
 .login-panel .field {
-  margin-bottom: 32px;
+  margin-bottom: 12px;
+  min-height: 104px;
 }
 .login-panel .field label {
   color: #526581;
@@ -37,11 +38,33 @@ body {
   margin-bottom: 6px;
 }
 .login-panel .field input {
-  border: 1px solid #dfe6ef;
+  border: 1px solid #8494aa;
   border-radius: 7px;
-  min-height: 41px;
-  font-size: 14px;
+  min-height: 46px;
+  font-size: 16px;
   color: #172b47;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.login-panel .field input:hover:not(:disabled) { border-color: #526581; }
+.login-panel .field input:focus-visible { outline: 3px solid #184878; outline-offset: 2px; }
+.login-panel .field input[aria-invalid='true'] { border: 2px solid #8c2020; }
+.login-panel .field input:disabled { background: #f4f6fa; color: #526581; cursor: wait; }
+.login-panel .message {
+  border: 1px solid #8494aa;
+  border-left: 4px solid #00234b;
+  border-radius: 8px;
+  background: #f4f6fa;
+  color: #00234b;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  animation: login-message-in 150ms ease;
+}
+.login-panel .message[role='alert'] { border-color: #8c2020; color: #8c2020; background: #fff5f5; }
+.login-panel .message[role='alert']::before { content: '⚠ '; }
+@keyframes login-message-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .login-panel .field input { transition: none; }
+  .login-panel .message { animation: none; }
 }
 .login-panel .field small {
   color: #8c2020;
@@ -94,6 +117,13 @@ button {
 }
 button:disabled {
   cursor: default;
+}
+h1:focus,
+h1:focus-visible,
+[tabindex='-1']:focus,
+[tabindex='-1']:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 :focus-visible {
   outline: 3px solid #184878;

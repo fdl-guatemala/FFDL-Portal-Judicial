@@ -6,7 +6,7 @@ describe('Contratos de respuesta de expedientes', () => {
     expectTypeOf<CasoDto['version']>().toEqualTypeOf<number>();
     expectTypeOf<DemandadoDto['version']>().toEqualTypeOf<number>();
     expectTypeOf<GrupoDto['version']>().toEqualTypeOf<number>();
-    expectTypeOf<CasoDto['fechaTrasladoJuridico']>().toEqualTypeOf<string>();
+    expectTypeOf<CasoDto['fechaTrasladoJuridico']>().toEqualTypeOf<string | null>();
     expectTypeOf<Extract<keyof GrupoDto, 'sucursalId'>>().toEqualTypeOf<never>();
   });
 

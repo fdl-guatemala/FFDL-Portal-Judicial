@@ -1,0 +1,7 @@
+catalog,existing_count,nullable_fk
+sucursales,3,false
+estados,4,true
+juzgados,0,true
+tipos_juicio,0,true
+tipos_garantia,0,true
+oficiales,0,true

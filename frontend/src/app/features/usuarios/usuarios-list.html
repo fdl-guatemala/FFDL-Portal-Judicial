@@ -17,6 +17,28 @@
   <app-message [text]="error()" [error]="true" />
 }
 
+<nav #sectionTabs class="section-tabs" [class.roles-active]="activeTab() === 'roles'" aria-label="Administración">
+  <button
+    class="tab"
+    [class.active]="activeTab() === 'usuarios'"
+    type="button"
+    [attr.aria-current]="activeTab() === 'usuarios' ? 'page' : null"
+    (click)="animateTabIndicator('usuarios'); selectTab('usuarios')"
+  >
+    Usuarios
+  </button>
+  <button
+    class="tab"
+    [class.active]="activeTab() === 'roles'"
+    type="button"
+    [attr.aria-current]="activeTab() === 'roles' ? 'page' : null"
+    (click)="animateTabIndicator('roles'); selectTab('roles')"
+  >
+    Roles y permisos
+  </button>
+</nav>
+
+@if (activeTab() === 'usuarios') {
 <section class="filter-card" aria-labelledby="filters-title">
   <h2 id="filters-title" class="sr-only">Filtros de usuarios</h2>
   <div class="filter-grid">
@@ -31,7 +53,7 @@
     </label>
     <label>
       <span>Rol</span>
-      <select [value]="roleFilter()" (change)="roleFilter.set(value($event))">
+      <select [value]="roleFilter()" (change)="roleFilter.set(value($event)); page.set(1)">
         <option value="">Todos</option>
         @for (role of roleOptions(); track role[0]) {
           <option [value]="role[0]">{{ role[1] }}</option>
@@ -40,7 +62,7 @@
     </label>
     <label>
       <span>Sucursal</span>
-      <select [value]="branchFilter()" (change)="branchFilter.set(value($event))">
+      <select [value]="branchFilter()" (change)="branchFilter.set(value($event)); page.set(1)">
         <option value="">Todas</option>
         <option value="global">Global</option>
         @for (branch of sucursales(); track branch.id) {
@@ -48,14 +70,8 @@
         }
       </select>
     </label>
-    <button class="filter-button" type="button" (click)="applyFilters()">Filtrar</button>
   </div>
 </section>
-
-<nav class="section-tabs" aria-label="Administración">
-  <span class="tab active" aria-current="page">Usuarios</span>
-  <a class="tab" routerLink="/roles">Roles y permisos</a>
-</nav>
 
 <div class="results-toolbar">
   <h2>Usuarios registrados</h2>
@@ -140,6 +156,31 @@
 <p class="administration-note">
   La administración de usuarios y roles requiere autorización. Las contraseñas no se muestran.
 </p>
+} @else {
+<section class="roles-panel" aria-labelledby="roles-title">
+  <div class="results-toolbar">
+    <h2 id="roles-title">Roles y permisos</h2>
+    <span class="result-count" role="status">{{ roleViews().length }} roles</span>
+  </div>
+  @if (rolesLoading()) {
+    <app-loading />
+  } @else if (rolesError()) {
+    <app-message [text]="rolesError()" [error]="true" />
+  } @else {
+    <div class="role-list">
+      @for (role of roleViews(); track role.id) {
+        <article class="role-card">
+          <div>
+            <h3>{{ role.nombre }}</h3>
+            <p>{{ role.descripcion }}</p>
+          </div>
+          <span class="scope-badge">{{ role.alcance }}</span>
+        </article>
+      }
+    </div>
+  }
+</section>
+}
 
 <app-confirm-dialog
   [styled]="true"

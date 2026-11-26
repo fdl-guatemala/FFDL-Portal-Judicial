@@ -99,6 +99,16 @@ describe('Recarga de rutas con recuperación de sesión pendiente', () => {
       if (rol === 'Asistente')
         http.expectOne('/api/sucursales/7').flush({ id: 7, nombre: 'Sucursal autorizada' });
       await navigation;
+      if (url.startsWith('/panel-control')) {
+        for (const endpoint of ['casos', 'demandados', 'actuaciones', 'documentos', 'sucursales']) {
+          http.expectOne('/api/' + endpoint).flush([]);
+        }
+      }
+      if (url === '/usuarios') {
+        http.expectOne('/api/sucursales').flush([]);
+        http.expectOne('/api/roles').flush([]);
+        http.expectOne('/api/usuarios').flush([]);
+      }
       if (url.startsWith('/casos/'))
         http.expectOne('/api/casos/80').flush({}, { status: 404, statusText: 'Not found' });
       expect(router.url).toBe(url);
@@ -190,6 +200,9 @@ describe('Recarga de rutas con recuperación de sesión pendiente', () => {
     expect(router.url.startsWith('/login?')).toBe(true);
     retry.flush(response());
     await harness.fixture.whenStable();
+    for (const endpoint of ['casos', 'demandados', 'actuaciones', 'documentos', 'sucursales']) {
+      http.expectOne('/api/' + endpoint).flush([]);
+    }
     expect(router.url).toBe(url);
     expect(session.connectionError()).toBe('');
     http.expectNone('/api/auth/me');
@@ -215,5 +228,8 @@ describe('Recarga de rutas con recuperación de sesión pendiente', () => {
     http.expectOne('/api/auth/me').flush(response());
     await navigation;
     expect(router.url).toBe(url);
+    for (const endpoint of ['casos', 'demandados', 'actuaciones', 'documentos', 'sucursales']) {
+      http.expectOne('/api/' + endpoint).flush([]);
+    }
   });
 });

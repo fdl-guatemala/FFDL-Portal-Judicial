@@ -9,7 +9,6 @@ import { Session } from '../../core/services/session';
 import { Loading } from '../../components/loading/loading';
 import { Message } from '../../components/message/message';
 import { Pagination } from '../../components/pagination/pagination';
-import { CatalogosHeader } from '../catalogos/catalogos-header';
 import { CatalogoAcciones } from '../catalogos/catalogo-acciones';
 import { CatalogoListadoEstado } from '../catalogos/catalogo-listado-estado';
 
@@ -17,12 +16,9 @@ interface CategoriaDocumentoDto { id: number; nombre: string; }
 interface ReadState { loading: boolean; data: CategoriaDocumentoDto[] | null; error: string; }
 
 @Component({
-  imports: [CatalogoAcciones, Loading, Message, Pagination, CatalogosHeader],
+  imports: [CatalogoAcciones, Loading, Message, Pagination],
   styleUrl: './categorias-documentos-page.scss',
   template: `
-    <app-catalogos-header active="/categorias-documentos"
-      [canCreate]="session.canWrite('categorias-documentos', true)"
-      createPath="/categorias-documentos/nuevo" />
     @if (notice()) { <p role="status">{{ notice() }}</p> }
     <section class="filter-card" aria-labelledby="filters-title">
       <h2 id="filters-title">Buscar categorías de documento</h2>

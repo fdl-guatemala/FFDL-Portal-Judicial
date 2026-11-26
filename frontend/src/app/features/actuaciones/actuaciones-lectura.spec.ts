@@ -141,6 +141,24 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     expect(router.url).toBe('/actuaciones?casoId=80&orden=fecha-asc');
     http.expectNone(() => true);
   });
+  it('conserva descripciones extensas, saltos de línea e identificadores largos sin alterar enlaces', async () => {
+    const description = 'Descripción extensa de una actuación judicial. '.repeat(30) + '\nSegunda línea.';
+    const identifier = 'JUD-IDENTIFICADOR-EXTENSO-2026-0000000000000000001';
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/actuaciones', ActuacionesList);
+    flushList([{ ...actuacion(), descripcion: description }], [{ ...caso, noExpediente: identifier }]);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const root = harness.routeNativeElement!;
+    expect(root.querySelector('td.description')?.textContent).toBe(description);
+    expect(root.textContent).toContain(identifier);
+    expect(root.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-05');
+    expect(root.querySelector('.scope-badge')?.textContent?.trim()).toBe('General');
+    expect(page.rows()[0].actuacion.descripcion).toBe(description);
+    expect([...root.querySelectorAll<HTMLAnchorElement>('tbody a')].map((link) => link.pathname))
+      .toEqual(['/casos/registrados/80', '/actuaciones/30', '/actuaciones/30/editar']);
+    http.expectNone(() => true);
+  });
   it('usa enlaces independientes para expediente, consulta y edición conservando el retorno', async () => {
     const { harness } = await list('/actuaciones?q=memorial&size=25&page=1');
     const row = harness.routeNativeElement!.querySelector('.actuation-row')!;

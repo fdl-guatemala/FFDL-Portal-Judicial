@@ -71,6 +71,39 @@ describe('Edición real 3F (HTTP simulado)', () => {
     if (individual) http.expectOne('/api/demandados/90').flush(defendant);
     http.expectOne('/api/casos/80').flush(caso);
   }
+  it('conserva NULL al abrir y guardar y ofrece tres opciones accesibles para cada marca', async () => {
+    const { form, fixture } = setup();
+    const historical = { ...caso, cancelado: null, transaccion: null, estadoId: null };
+    http.expectOne('/api/casos/80').flush(historical);
+    fixture.detectChanges();
+    for (const key of ['cancelado', 'transaccion'] as const) {
+      expect(form.caseForm.controls[key].value).toBeNull();
+      const select = fixture.nativeElement.querySelector('#edit-' + key) as HTMLSelectElement;
+      expect(Array.from(select.options).map(o => o.text)).toEqual(['Sin información', 'Sí', 'No']);
+      expect(select.selectedOptions[0].text).toBe('Sin información');
+      expect(fixture.nativeElement.querySelector('label[for="edit-' + key + '"]')).toBeTruthy();
+    }
+    expect(form.serverCaseValue(historical, 'estadoId')).toBe('Sin información');
+    form.caseForm.controls.noProceso.setValue('CAMBIO-SINTETICO');
+    await form.requestSave();
+    const req = http.expectOne('/api/casos/80');
+    expect(req.request.body.cancelado).toBeNull();
+    expect(req.request.body.transaccion).toBeNull();
+    expect(req.request.body.estadoId).toBeNull();
+    expect(req.request.body.version).toBe(caso.version);
+    req.flush({ ...historical, noProceso: 'CAMBIO-SINTETICO', version: caso.version + 1 });
+  });
+  it('edita un expediente con traslado null y envía null si permanece ausente', async () => {
+    const { form } = setup();
+    http.expectOne('/api/casos/80').flush({ ...caso, fechaTrasladoJuridico: null });
+    expect(form.caseForm.controls.fechaTrasladoJuridico.value).toBe('');
+    form.caseForm.controls.noProceso.setValue('CAMBIO-SINTETICO');
+    await form.requestSave();
+    const request = http.expectOne('/api/casos/80');
+    expect(request.request.body.fechaTrasladoJuridico).toBeNull();
+    expect(request.request.body.version).toBe(caso.version);
+    request.flush({ ...caso, fechaTrasladoJuridico: null, noProceso: 'CAMBIO-SINTETICO', version: caso.version + 1 });
+  });
   function enable(form: RecordEditor) {
     form.toggleFinancial({ target: { checked: true } } as unknown as Event);
   }
@@ -276,7 +309,8 @@ describe('Edición real 3F (HTTP simulado)', () => {
         .flush({ error: 'DETALLE_INTERNO' }, { status, statusText: 'Error' });
       expect(form.personForm.controls.nombre.value).toBe('Local');
       expect(form.record()?.person?.version).toBe(7);
-      expect(form.error()).not.toContain('DETALLE_INTERNO');
+      if (status < 409) expect(form.error()).toContain('DETALLE_INTERNO');
+      else expect(form.error()).toBeTruthy();
       expect(form.submitting()).toBe(false);
       http.expectNone((r) => r.method === 'PUT');
       if (status === 409) {
@@ -419,7 +453,7 @@ describe('Edición real 3F (HTTP simulado)', () => {
     load();
     await form.requestSave();
     http.expectNone((r) => r.method === 'PUT');
-    form.caseForm.controls.fechaTrasladoJuridico.setValue('');
+    form.caseForm.controls.fechaTrasladoJuridico.setValue('2026-02-30');
     await form.requestSave();
     expect(form.error()).toBeTruthy();
     http.expectNone((r) => r.method === 'PUT');

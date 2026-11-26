@@ -39,7 +39,8 @@ export function fillCase(form: ReturnType<typeof caseForm>, original: CasoDto) {
     noExpediente: original.noExpediente ?? '',
     noProceso: original.noProceso ?? '',
     juzgadoId: original.juzgadoId ?? null,
-    transaccion: original.transaccion ?? false,
+    transaccion: original.transaccion ?? null,
+    fechaTrasladoJuridico: original.fechaTrasladoJuridico ?? '',
     fechaPresentacionDemanda: original.fechaPresentacionDemanda ?? '',
   });
   form.controls.sucursalId.disable();

@@ -229,7 +229,7 @@ export class ExpedientesTable {
       .toLocaleLowerCase('es-GT');
     if (state === 'en proceso') return 'process';
     if (state === 'presentada') return 'presented';
-    if (state === 'cancelado' || row['estadoId'] === null) return 'cancelled';
+    if (state === 'cancelado') return 'cancelled';
     return 'other';
   }
   open(row: Row, event: Event) {
@@ -255,6 +255,7 @@ export class ExpedientesTable {
   display(row: Row, field: Field): string {
     const value =
       field.key === 'demandados' ? (row['demandadosResumen'] ?? row[field.key]) : row[field.key];
+    if (value == null && ['cancelado', 'transaccion', 'estadoId'].includes(field.key)) return 'Sin información';
     if (value === null || value === undefined || value === '') return 'Sin dato';
     if (typeof value === 'boolean') return value ? 'Sí' : 'No';
     if (field.key === 'totalACobrar' && typeof value === 'number') {

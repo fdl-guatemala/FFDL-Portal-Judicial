@@ -47,7 +47,7 @@ public class Caso {
     @JoinColumn(name = "tipo_garantia_id")
     private TipoGarantia tipoGarantia;
 
-    @Column(name = "fecha_traslado_juridico", nullable = false)
+    @Column(name = "fecha_traslado_juridico")
     private LocalDate fechaTrasladoJuridico;
 
     @Column(length = 150)
@@ -60,15 +60,15 @@ public class Caso {
     @Column(name = "no_proceso", length = 50)
     private String noProceso;
 
-    @Column(nullable = false)
-    private boolean transaccion;
+    @Column
+    private Boolean transaccion = false;
 
     public com.ffdl.webjudicial.juzgados.entity.Juzgado getJuzgadoCatalogo() { return juzgadoCatalogo; }
     public void setJuzgadoCatalogo(com.ffdl.webjudicial.juzgados.entity.Juzgado valor) { juzgadoCatalogo=valor; }
     public String getNoProceso() { return noProceso; }
     public void setNoProceso(String valor) { noProceso=valor; }
-    public boolean isTransaccion() { return transaccion; }
-    public void setTransaccion(boolean valor) { transaccion=valor; }
+    public Boolean isTransaccion() { return transaccion; }
+    public void setTransaccion(Boolean valor) { transaccion=valor; }
 
     @Column(name = "no_expediente", length = 50)
     private String noExpediente;
@@ -103,8 +103,8 @@ public class Caso {
     @Column(name = "oficio_salario_presentado", nullable = false)
     private boolean oficioSalarioPresentado;
 
-    @Column(nullable = false)
-    private boolean cancelado;
+    @Column
+    private Boolean cancelado = false;
 
     @Column(nullable = false)
     private boolean desistido;
@@ -159,8 +159,8 @@ public class Caso {
     public void setOficiosBancosPresentados(boolean oficiosBancosPresentados) { this.oficiosBancosPresentados = oficiosBancosPresentados; }
     public boolean isOficioSalarioPresentado() { return oficioSalarioPresentado; }
     public void setOficioSalarioPresentado(boolean oficioSalarioPresentado) { this.oficioSalarioPresentado = oficioSalarioPresentado; }
-    public boolean isCancelado() { return cancelado; }
-    public void setCancelado(boolean cancelado) { this.cancelado = cancelado; }
+    public Boolean isCancelado() { return cancelado; }
+    public void setCancelado(Boolean cancelado) { this.cancelado = cancelado; }
     public boolean isDesistido() { return desistido; }
     public void setDesistido(boolean desistido) { this.desistido = desistido; }
     public boolean isArchivado() { return archivado; }

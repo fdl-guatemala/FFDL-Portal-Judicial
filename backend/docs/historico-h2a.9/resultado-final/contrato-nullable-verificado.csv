@@ -1,0 +1,4 @@
+table,column,nullable,default
+casos,cancelado,true,NONE
+casos,transaccion,true,NONE
+casos,estado_id,true,NONE

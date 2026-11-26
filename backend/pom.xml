@@ -30,6 +30,12 @@
 		<java.version>25</java.version>
 	</properties>
 	<dependencies>
+		<!-- Lectura XLSX legacy; no integra persistencia. -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>6.0.0</version>
+		</dependency>
 		<dependency>
 			<groupId>org.testcontainers</groupId>
 			<artifactId>testcontainers-postgresql</artifactId>
@@ -121,6 +127,9 @@
 					<include>migrations/001_versiones.sql</include>
 					<include>migrations/002_versiones_actuaciones_documentos_usuarios.sql</include>
 					<include>migrations/003_solicitudes_presentacion.sql</include>
+						<include>migrations/007_fecha_traslado_opcional.sql</include>
+						<include>migrations/008_marcas_historicas_nullable.sql</include>
+						<include>migrations/012_auditoria_exportaciones_reportes.sql</include>
 				</includes>
 			</testResource>
 		</testResources>

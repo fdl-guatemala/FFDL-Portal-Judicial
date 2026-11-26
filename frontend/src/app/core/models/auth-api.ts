@@ -18,6 +18,7 @@ export interface LoginResponse {
   persistente: boolean;
   usuario: UsuarioAutenticadoDto;
   vistaPrevia?: VistaPrevia;
+  historicalExcel?: boolean;
 }
 
 export interface VistaPrevia {

@@ -69,6 +69,33 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     fixture.detectChanges();
     return fixture;
   }
+  it('filtra estado desconocido sin confundir NULL con otro catálogo', () => {
+    const f = mount();
+    http.expectOne('/api/casos').flush([...casos, { ...caso, id: 82, estadoId: null }]);
+    for (const [path, body] of catalogues) http.expectOne('/api/' + path).flush(body);
+    http.expectOne('/api/demandados').flush(people);
+    http.expectOne('/api/grupos').flush(groups);
+    f.componentInstance.stateFilter.set('unknown');
+    expect(f.componentInstance.filtered().map(r => r.id)).toEqual([82]);
+    f.componentInstance.stateFilter.set('1');
+    expect(f.componentInstance.filtered().map(r => r.id)).toEqual([80]);
+  });
+  it('incluye fechas nulas sin filtro y las excluye al aplicar límites de fecha', () => {
+    const f = mount();
+    http.expectOne('/api/casos').flush([...casos, { ...caso, id: 82, fechaTrasladoJuridico: null }]);
+    for (const [path, body] of catalogues) http.expectOne('/api/' + path).flush(body);
+    http.expectOne('/api/demandados').flush(people);
+    http.expectOne('/api/grupos').flush(groups);
+    const component = f.componentInstance;
+    expect(component.filtered().map((r) => r.id)).toContain(82);
+    component.from.set('2026-10-01');
+    expect(component.filtered().map((r) => r.id)).not.toContain(82);
+    component.from.set('');
+    component.to.set('2026-12-31');
+    expect(component.filtered().map((r) => r.id)).not.toContain(82);
+    component.to.set('');
+    expect(component.filtered().map((r) => r.id)).toContain(82);
+  });
   function flush(empty = false) {
     http.expectOne('/api/casos').flush(empty ? [] : casos);
     for (const [path, body] of catalogues) http.expectOne('/api/' + path).flush(body);

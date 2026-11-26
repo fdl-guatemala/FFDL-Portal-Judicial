@@ -35,7 +35,8 @@ describe('Catálogo real de Juzgados', () => {
     fixture.componentInstance.query.set('Civil');
     fixture.detectChanges();
     expect(fixture.componentInstance.filtered()).toHaveLength(1);
-    expect(fixture.nativeElement.querySelector('a[href="/juzgados/nuevo"]')).toBeTruthy();
+    // Creation now belongs to the persistent shell (covered by catalogos-shell.spec).
+    expect(fixture.nativeElement.querySelector('app-catalogos-header')).toBeNull();
     expect(fixture.nativeElement.querySelector('a[href*="editar"]')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Eliminar');
   });

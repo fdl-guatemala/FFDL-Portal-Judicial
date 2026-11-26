@@ -70,7 +70,11 @@ export class Login {
             error instanceof ApiError
               ? error.status === 401
                 ? 'Correo o contraseña incorrectos.'
-                : error.message
+                : error.status === 0
+                  ? 'No se pudo conectar. Comprueba tu conexión e intenta nuevamente.'
+                  : error.status === 403
+                    ? 'No fue posible iniciar sesión. Verifica tus credenciales e intenta nuevamente.'
+                    : 'No fue posible iniciar sesión. Intenta nuevamente más tarde.'
               : 'No fue posible iniciar sesión. Intente nuevamente.',
           ),
       });

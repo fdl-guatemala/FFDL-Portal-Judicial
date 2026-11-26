@@ -16,9 +16,19 @@ const messages: Record<number, string> = {
 export class ApiError extends Error {
   readonly status: number;
   constructor(readonly response: HttpErrorResponse) {
-    super(messages[response.status] ?? 'No se pudo completar la solicitud.');
+    super(ApiError.backendMessage(response) ?? messages[response.status] ?? 'No se pudo completar la solicitud.');
     this.name = 'ApiError';
     this.status = response.status;
+  }
+
+  private static backendMessage(response: HttpErrorResponse): string | null {
+    if (typeof response.error === 'string' && response.error.trim()) return response.error.trim();
+    if (!response.error || typeof response.error !== 'object') return null;
+    for (const key of ['message', 'detail', 'error']) {
+      const value = (response.error as Record<string, unknown>)[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return null;
   }
 }
 

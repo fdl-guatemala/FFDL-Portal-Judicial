@@ -50,6 +50,14 @@
               ],
               "outputHashing": "all"
             },
+            "legacy-lab": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.legacy-lab.ts"
+                }
+              ]
+            },
             "development": {
               "fileReplacements": [
                 {

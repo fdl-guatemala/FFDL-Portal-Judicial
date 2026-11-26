@@ -9,6 +9,7 @@ import com.ffdl.webjudicial.sucursales.repository.SucursalRepository;
 import jakarta.servlet.http.*;
 import java.util.*;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,9 +25,13 @@ public class VistaPreviaService {
     private final VistaPreviaConfig config;
     private final RolRepository roles;
     private final SucursalRepository sucursales;
-    public VistaPreviaService(VistaPreviaConfig config, RolRepository roles, SucursalRepository sucursales) {
+    private final ApplicationEventPublisher events;
+    public VistaPreviaService(VistaPreviaConfig config, RolRepository roles, SucursalRepository sucursales,
+                              ApplicationEventPublisher events) {
         this.config = config; this.roles = roles; this.sucursales = sucursales;
+        this.events = events;
     }
+    public record ContextoCambiado(String sessionId) {}
     public boolean habilitada() { return config.enabled(); }
     public VistaPreviaDto estado(HttpSession session) {
         if (session == null) return VistaPreviaDto.inactiva(false, "0");
@@ -70,6 +75,7 @@ public class VistaPreviaService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sucursal de vista previa invalida");
         var vista = new VistaPreviaDto(true, true, rol.getId(), rol.getNombre(), sucursalId, UUID.randomUUID().toString());
         request.getSession(false).setAttribute(ESTADO, new Estado(sesion.usuario().id(), vista));
+        events.publishEvent(new ContextoCambiado(request.getSession(false).getId()));
         registrar("CAMBIAR", sesion.usuario().id(), vista);
     }
     public void salir(SesionResponse sesion, HttpServletRequest request) {
@@ -78,6 +84,7 @@ public class VistaPreviaService {
         exigirRevision(request, vista);
         request.getSession(false).setAttribute(ESTADO, new Estado(sesion.usuario().id(),
                 VistaPreviaDto.inactiva(true, UUID.randomUUID().toString())));
+        events.publishEvent(new ContextoCambiado(request.getSession(false).getId()));
         registrar("VOLVER", sesion.usuario().id(), vista);
     }
     public void logout(HttpSession session) {

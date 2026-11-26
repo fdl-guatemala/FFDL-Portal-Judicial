@@ -130,6 +130,14 @@ class DemandadoServiceTests {
     }
 
     @Test
+    void creacionCalculaCostasCuandoNoSeIndican() {
+        var creado = service.crear(new DemandadoDto(null, 10, "Prueba", null, new BigDecimal("5000.10"),
+                BigDecimal.ZERO, BigDecimal.ZERO, null, BigDecimal.ZERO, null, BigDecimal.ZERO, null, null, null));
+        assertThat(creado.saldoSistema()).isEqualByComparingTo("5000.10");
+        assertThat(creado.costasProcesales()).isEqualByComparingTo("500.01");
+    }
+
+    @Test
     void edicionNoFinancieraConservaHistoricoYComparaSinEscala() {
         demandado.setCapital(new BigDecimal("100.00"));
         demandado.setSaldoSistema(new BigDecimal("777.00"));

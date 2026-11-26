@@ -1,0 +1,98 @@
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a routerLink="/auditoria">Auditoría</a>
+  <span aria-hidden="true">/</span>
+  Detalle
+</nav>
+
+<header class="page-header">
+  <div class="header-copy">
+    <h1 tabindex="-1">Detalle de auditoría</h1>
+    <p>Consulta del registro histórico y sus valores asociados.</p>
+  </div>
+</header>
+
+<a class="back-link" routerLink="/auditoria">Volver al historial</a>
+
+@if (loading()) {
+  <app-loading />
+} @else if (error()) {
+  <app-message [text]="error()" [error]="true" />
+} @else if (entry(); as audit) {
+  <section class="detail-card" aria-labelledby="details-title">
+    <h2 id="details-title">Operación registrada</h2>
+    <dl class="details">
+      <div>
+        <dt>Fecha/Hora</dt>
+        <dd>{{ audit.fecha | date: 'dd/MM/yyyy HH:mm' }}</dd>
+      </div>
+      <div>
+        <dt>Usuario ID</dt>
+        <dd>{{ audit.usuarioId }}</dd>
+      </div>
+      <div>
+        <dt>Tabla</dt>
+        <dd>{{ audit.tabla }}</dd>
+      </div>
+      <div>
+        <dt>Acción</dt>
+        <dd>{{ audit.accion }}</dd>
+      </div>
+      <div>
+        <dt>Registro ID</dt>
+        <dd>{{ audit.registroId }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="detail-card changes" aria-labelledby="changes-title">
+    <h2 id="changes-title">Cambios registrados</h2>
+    <label class="changes-control">
+      <input #changesControl type="checkbox" [checked]="onlyChanges()"
+        (change)="onlyChanges.set(changesControl.checked)" />
+      Solo cambios
+    </label>
+    <p class="comparison-notice">{{ comparison()?.notice }}</p>
+    <p role="status">{{ visibleChanges().length }} campos mostrados</p>
+    @for (change of visibleChanges(); track change.path) {
+      <article class="change" [attr.aria-label]="change.path + ': ' + change.kind">
+        <div class="field-name">
+          <h3>{{ change.path }}</h3>
+          <span class="change-kind">{{ change.kind }}</span>
+        </div>
+        <dl class="change-values">
+          <div [class.removed-value]="change.removed">
+            <dt>Valor anterior · {{ change.previous.type }}</dt>
+            <dd>{{ change.previous.text }}</dd>
+          </div>
+          <div [class.new-value]="change.green">
+            <dt>Valor nuevo · {{ change.next.type }}</dt>
+            <dd>{{ change.next.text }}</dd>
+          </div>
+        </dl>
+      </article>
+    } @empty {
+      <p> {{ comparison()?.rows?.length ? 'No se identificaron diferencias en los valores comparados.'
+        : 'No hay una comparación disponible. Puede consultar los datos originales.' }} </p>
+    }
+  </section>
+
+  <details class="detail-card original" (toggle)="toggleOriginal($event)">
+    <summary>Mostrar información completa</summary>
+    <p>Contenido original recibido de Auditoría. Los campos ausentes no prueban una eliminación.
+      Los números se muestran sin redondear; las fechas conservan su representación registrada.</p>
+    @if (showOriginal()) {
+      <div class="values-grid">
+        <section class="value-card" aria-labelledby="previous-title">
+          <h2 id="previous-title">Valor anterior</h2>
+          <pre>{{ audit.valorAnterior | json }}</pre>
+        </section>
+        <section class="value-card" aria-labelledby="new-title">
+          <h2 id="new-title">Valor nuevo</h2>
+          <pre>{{ audit.valorNuevo | json }}</pre>
+        </section>
+      </div>
+    }
+  </details>
+} @else {
+  <app-message text="Registro de auditoría no encontrado." [error]="true" />
+}

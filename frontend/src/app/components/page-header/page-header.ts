@@ -23,6 +23,11 @@ import { Component, input } from '@angular/core';
       font-weight: 700;
       line-height: 43px;
     }
+    h1[tabindex='-1']:focus,
+    h1[tabindex='-1']:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
     :host(.figma) .description {
       margin: 3px 0 0;
       color: #617187;

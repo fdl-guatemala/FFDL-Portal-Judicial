@@ -1,0 +1,6 @@
+catalog,existing_records,source_raw_proposals,source_literal_groups,source_formula_or_ambiguous,nullable_when_absent
+juzgados,0,29,23,1,true
+tipos_juicio,0,4,3,0,true
+tipos_garantia,0,2,2,0,true
+oficiales,0,10,5,1,true
+estados,4,0,0,0,true

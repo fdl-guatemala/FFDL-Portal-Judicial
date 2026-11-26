@@ -14,7 +14,7 @@ public record CasoDto(
         @Positive Integer grupoId,
         @Size(max = 50) String noAsistenciaFinanciera,
         @Positive Integer tipoGarantiaId,
-        @NotNull LocalDate fechaTrasladoJuridico,
+        LocalDate fechaTrasladoJuridico,
         @JsonProperty(access = JsonProperty.Access.READ_ONLY) @Size(max = 150) String juzgado,
         @Size(max = 50) String noExpediente,
         @Positive Integer oficialId,

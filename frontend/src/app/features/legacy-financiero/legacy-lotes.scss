@@ -1,0 +1,140 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: #00234b;
+}
+
+.return {
+  display: inline-block;
+  padding-block: 4px;
+}
+
+a,
+button {
+  color: #00234b;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+button {
+  padding: 8px 12px;
+  border: 1px solid #a2b0c2;
+  border-radius: 7px;
+  background: #fff;
+}
+
+:is(a, button, .table-scroll):focus-visible {
+  outline: 2px solid #00234b;
+  outline-offset: 2px;
+}
+
+.panel {
+  margin: 12px 0;
+  border: 1px solid #dbe5f2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  border-radius: 11px 11px 0 0;
+}
+
+.scroll-hint {
+  display: none;
+  margin: 0;
+  padding: 8px 12px;
+  color: #526581;
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 945px) {
+  .scroll-hint {
+    display: block;
+  }
+}
+
+table {
+  width: 100%;
+  min-width: 710px;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 12px;
+  border: 0;
+  border-bottom: 1px solid #e0e6ef;
+}
+
+th {
+  background: #e7eff6;
+}
+tbody tr:nth-child(even) {
+  background: #f4f6fa;
+}
+tbody tr:is(:hover, :focus-within) {
+  background: #fff5d7;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.state {
+  display: inline-block;
+  border-radius: 99px;
+  padding: 4px 10px;
+  background: #fff5d7;
+  color: #674700;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.state.current {
+  color: #005a4c;
+  background: #e1f4ed;
+}
+
+.metadata,
+.feedback {
+  padding: 16px 20px;
+}
+
+.section-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e0e6ef;
+}
+
+h2 {
+  font-size: 1.125rem;
+  margin: 0;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 16px;
+}
+
+dt {
+  color: #526581;
+  font-size: 0.875rem;
+}
+dd {
+  margin: 3px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

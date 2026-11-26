@@ -1,0 +1,316 @@
+<app-page-header
+  class="figma"
+  title="Importación financiera"
+  breadcrumb="Portal judicial / Administración"
+  description="Analice un archivo Excel y revise las operaciones detectadas."
+  [figma]="true"
+/>
+
+@if (preparationAllowed()) {
+  <div class="preparation-actions">
+    @if (!saving()) {
+      <a [routerLink]="rutaLotes">Mis lotes financieros</a>
+    }
+    @if (canSave() && !receipt()) {
+      <button class="primary" type="button" [disabled]="saving()" (click)="offerSave()">
+        {{ saveError() ? 'Reintentar guardado' : 'Guardar en preparación' }}
+      </button>
+    }
+  </div>
+  <div #saveStatus role="status" aria-atomic="true" tabindex="-1">
+    @if (saving()) {
+      Guardando lote. Espere la confirmación antes de salir.
+    } @else if (receipt(); as saved) {
+      {{ saved.creado ? 'Lote guardado en preparación.' : 'El lote ya existía y se reutilizó.' }}
+      <a [routerLink]="[rutaLotes, saved.id]">Abrir resumen del lote</a>
+    }
+  </div>
+  @if (saveError()) {
+    <p class="error" role="alert">{{ saveError() }}</p>
+  }
+  @if (canSave()) {
+    <app-confirm-dialog
+      [styled]="true"
+      title="Guardar en preparación"
+      titleId="legacy-save-confirmation"
+      confirmLabel="Confirmar guardado"
+      message="Se guardará una copia estructurada del análisis financiero con un plazo de preparación de 90 días. El guardado no equivale a una aprobación judicial. No creará expedientes ni modificará demandados o saldos."
+      (closed)="cancelSave()"
+      (confirmed)="confirmSave()"
+    />
+  }
+}
+
+<section class="panel upload" aria-labelledby="upload-title">
+  <h2 id="upload-title">Archivo financiero</h2>
+  <div class="upload-controls">
+    <div class="field">
+      <label for="legacy-file">Seleccione un archivo Excel</label>
+      <input
+        #fileInput
+        id="legacy-file"
+        type="file"
+        accept=".xlsx"
+        aria-describedby="legacy-file-help"
+        [disabled]="analyzing() || saving()"
+        (change)="selectFile(fileInput)"
+      />
+      <small id="legacy-file-help">Formato .xlsx · hasta 10 MiB</small>
+    </div>
+    <button class="primary" type="button" [disabled]="!file() || analyzing() || saving()" (click)="analyze()">
+      Analizar archivo
+    </button>
+  </div>
+  <div role="status" aria-atomic="true">{{ analyzing() ? 'Analizando archivo…' : '' }}</div>
+</section>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+@if (summary(); as lot) {
+  <section class="panel" aria-labelledby="summary-title">
+    <h2 id="summary-title">Resultado del análisis</h2>
+    @if (!lot.fileValid) {
+      <p class="error" role="alert">El archivo no cumple la estructura esperada.</p>
+    }
+    <dl class="metrics">
+      @for (metric of validationCounts(); track metric[0]) {
+        <div>
+          <dt>{{ metric[0] }}</dt>
+          <dd>{{ metric[1] }}</dd>
+        </div>
+      }
+    </dl>
+    @if (lot.fileValid) {
+      <dl class="metrics review-metrics" aria-label="Conteos de revisión">
+        <div aria-live="polite" aria-atomic="true">
+          <dt>Pendientes de revisión</dt>
+          <dd>{{ pendingCount() }}</dd>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <dt>Bloqueados</dt>
+          <dd>{{ blockedCount() }}</dd>
+        </div>
+      </dl>
+    }
+    @if (lot.fileIssues.length) {
+      <h3>Incidencias del archivo</h3>
+      <ul class="issues">
+        @for (issue of lot.fileIssues; track $index) {
+          <li>
+            {{ issue.severity === 'ERROR' ? 'Error' : 'Advertencia' }} · {{ issue.code }}
+            @if (issue.column) {
+              ({{ issue.column }})
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  @if (lot.fileValid) {
+    <section class="operations" aria-labelledby="operations-title">
+      <h2 id="operations-title">Operaciones financieras</h2>
+      <div class="panel filters">
+        <label
+          >Validación
+          <select
+            #validation
+            [value]="filters().validation ?? ''"
+            (change)="setFilter('validation', validation.value)"
+          >
+            <option value="">Todas</option>
+            @for (option of validations; track option[0]) {
+              <option [value]="option[0]">{{ option[1] }}</option>
+            }
+          </select>
+        </label>
+        <label
+          >Revisión
+          <select
+            #review
+            [value]="filters().review ?? ''"
+            (change)="setFilter('review', review.value)"
+          >
+            <option value="">Todas</option>
+            @for (option of reviews; track option[0]) {
+              <option [value]="option[0]">{{ option[1] }}</option>
+            }
+          </select>
+        </label>
+        <label
+          >Motivo de bloqueo
+          <select #block [value]="filters().block ?? ''" (change)="setFilter('block', block.value)">
+            <option value="">Todos</option>
+            @for (option of blocks; track option[0]) {
+              <option [value]="option[0]">{{ option[1] }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <div [class.panel]="loadingPage()" role="status" aria-atomic="true">
+        {{ loadingPage() ? 'Cargando operaciones…' : '' }}
+      </div>
+      <div class="results" [attr.aria-busy]="loadingPage()">
+        @if (pageError()) {
+          <p class="error" role="alert">{{ pageError() }}</p>
+          <button type="button" (click)="loadPage()">Reintentar consulta</button>
+        } @else if (result(); as rows) {
+          @if (rows.operations.length) {
+            <div
+              class="table-scroll"
+              role="region"
+              aria-label="Tabla de operaciones financieras"
+              tabindex="0"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Fila</th>
+                    <th scope="col">Código de operación</th>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">V/F</th>
+                    <th scope="col">Validación</th>
+                    <th scope="col">Revisión</th>
+                    <th scope="col">Motivos de bloqueo</th>
+                    <th scope="col">Detalle</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (operation of rows.operations; track operation.rowNumber) {
+                    <tr>
+                      <th scope="row">{{ operation.rowNumber }}</th>
+                      <td>
+                        {{
+                          operation.fields.cod_opera.value ??
+                            operation.fields.cod_opera.original ??
+                            '—'
+                        }}
+                      </td>
+                      <td>{{ operation.fields.des_client.value ?? '—' }}</td>
+                      <td>
+                        {{
+                          operation.fields.en_ejecuc.value ??
+                            operation.fields.en_ejecuc.original ??
+                            '—'
+                        }}
+                      </td>
+                      <td>
+                        <span class="status" [attr.data-validation]="operation.validation">{{
+                          validationLabels[operation.validation]
+                        }}</span>
+                      </td>
+                      <td>{{ reviewLabels[operation.review] }}</td>
+                      <td>
+                        @if (operation.blockingReasons.length) {
+                          <ul class="compact">
+                            @for (reason of operation.blockingReasons; track reason) {
+                              <li>{{ blockLabels[reason] }}</li>
+                            }
+                          </ul>
+                        } @else {
+                          —
+                        }
+                      </td>
+                      <td>
+                        <button
+                          #trigger
+                          type="button"
+                          [attr.aria-label]="'Ver detalle de la fila ' + operation.rowNumber"
+                          (click)="openDetail(operation, trigger)"
+                        >
+                          Ver detalle
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="panel" role="status">No hay operaciones para los filtros seleccionados.</p>
+          }
+        }
+      </div>
+
+      <app-pagination
+        [integrated]="true"
+        recordLabel="operaciones"
+        [total]="total()"
+        [page]="page()"
+        (pageChange)="setPage($event)"
+        [size]="size()"
+        (sizeChange)="setSize($event)"
+        [sizes]="sizes"
+      />
+    </section>
+  }
+}
+
+<dialog #detail aria-labelledby="detail-title" (cancel)="$event.preventDefault(); closeDetail()">
+  <div class="dialog-header">
+    <h2 id="detail-title">
+      Detalle financiero
+      @if (selected(); as operation) {
+        · Fila {{ operation.rowNumber }}
+      }
+    </h2>
+    <button type="button" autofocus (click)="closeDetail()">Cerrar</button>
+  </div>
+  @if (selected(); as operation) {
+    @if (operation.modality === 'UNKNOWN') {
+      <p class="notice">Modalidad del crédito pendiente de confirmar.</p>
+    } @else {
+      <p>Modalidad: {{ operation.modality === 'GROUP' ? 'Grupal' : 'Individual' }}</p>
+    }
+    <p>Identificador normalizado: {{ operation.normalizedCodOpera ?? 'No disponible' }}</p>
+    <h3>Conciliación de mora</h3>
+    <p>
+      {{ reconciliationLabels[operation.reconciliation.status] }}
+      @if (operation.reconciliation.difference !== null) {
+        · Diferencia Q{{ operation.reconciliation.difference }}
+      }
+    </p>
+    @if (operation.blockingReasons.length) {
+      <h3>Motivos de bloqueo</h3>
+      <ul class="issues">
+        @for (reason of operation.blockingReasons; track reason) {
+          <li>{{ blockLabels[reason] }}</li>
+        }
+      </ul>
+    }
+    @if (operation.issues.length) {
+      <h3>Incidencias de la fila</h3>
+      <ul class="issues">
+        @for (issue of operation.issues; track $index) {
+          <li>
+            {{ issue.severity === 'ERROR' ? 'Error' : 'Advertencia' }} · {{ issue.code }}
+            @if (issue.column) {
+              ({{ issue.column }})
+            }
+          </li>
+        }
+      </ul>
+    }
+    <h3>Campos del Excel</h3>
+    <dl class="fields">
+      @for (column of columns; track column) {
+        @let field = operation.fields[column];
+        <div>
+          <dt>{{ column }}</dt>
+          <dd>{{ presenceLabels[field.presence] }}</dd>
+          @if (field.original !== null) {
+            <dd>
+              Original: <span>{{ field.original }}</span>
+            </dd>
+          }
+          @if (field.value !== null && field.value !== field.original) {
+            <dd>Interpretado: {{ field.value }}</dd>
+          }
+        </div>
+      }
+    </dl>
+  }
+</dialog>

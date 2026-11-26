@@ -1,4 +1,4 @@
-import { Observable, defer, firstValueFrom, from, switchMap } from 'rxjs';
+import { Observable, defer, firstValueFrom, from, switchMap, timeout } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import { API_BASE_URL, apiUrl } from '../http/api-config';
@@ -38,7 +38,10 @@ export class AuthApi {
   }
   logout() {
     return this.exclusive(() =>
-      this.csrf().pipe(switchMap(() => this.http.post<void>(apiUrl(this.base, 'auth/logout'), {}))),
+      this.csrf().pipe(
+        switchMap(() => this.http.post<void>(apiUrl(this.base, 'auth/logout'), {})),
+        timeout({ first: 15_000 }),
+      ),
     );
   }
 

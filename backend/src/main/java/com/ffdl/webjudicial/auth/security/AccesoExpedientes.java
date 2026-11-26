@@ -28,6 +28,7 @@ public class AccesoExpedientes {
     }
 
     public Alcance lectura() { return resolver(false); }
+    public Lectura lecturaConRol() { return resolverConRol(false); }
     public Alcance escritura() { return resolver(true); }
 
     public Alcance administracion() {
@@ -63,6 +64,10 @@ public class AccesoExpedientes {
     }
 
     private Alcance resolver(boolean escritura) {
+        return resolverConRol(escritura).alcance();
+    }
+
+    private Lectura resolverConRol(boolean escritura) {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) throw denegado();
@@ -74,7 +79,7 @@ public class AccesoExpedientes {
         boolean global = admin || LECTORES_GLOBALES.contains(usuario.rol());
         if ((!global && !LECTORES_SUCURSAL.contains(usuario.rol())) || (escritura && !admin && !editor)
                 || (!global && usuario.sucursalId() == null)) throw denegado();
-        return new Alcance(usuario.id(), usuario.sucursalId(), global, admin);
+        return new Lectura(new Alcance(usuario.id(), usuario.sucursalId(), global, admin), usuario.rol());
     }
 
     public static AccessDeniedException denegado() {
@@ -84,4 +89,6 @@ public class AccesoExpedientes {
     public record Alcance(Integer usuarioId, Integer sucursalId, boolean global, boolean admin) {
         public void exigirAdmin() { if (!admin) throw denegado(); }
     }
+
+    public record Lectura(Alcance alcance, String rol) {}
 }

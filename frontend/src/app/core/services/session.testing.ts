@@ -13,6 +13,7 @@ export class TestSession {
   readonly readOnly = signal(false);
   readonly connectionError = signal('');
   readonly logoutPending = signal(false);
+  readonly logoutInProgress = signal(false);
   retryRecovery() {}
   retryLogout() {}
   readonly profile = signal(PROFILES[0]);

@@ -101,7 +101,7 @@ export class RecordEditor {
     codigo: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(30)] }),
     nombre: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(150)] }),
   });
-  readonly caseForm = caseForm();
+  readonly caseForm = caseForm(true);
   readonly personForm = defendantForm();
   private readonly personValues = toSignal(
     this.personForm.valueChanges.pipe(map(() => this.personForm.getRawValue())),
@@ -567,6 +567,7 @@ export class RecordEditor {
   }
   serverCaseValue(caso: CasoDto, key: string) {
     const value = caso[key as keyof CasoDto];
+    if (value == null && ['cancelado', 'transaccion', 'estadoId'].includes(key)) return 'Sin información';
     return value === null
       ? 'Sin dato'
       : typeof value === 'boolean'

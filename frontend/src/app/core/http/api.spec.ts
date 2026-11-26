@@ -65,6 +65,7 @@ describe('Infraestructura API con cookies', () => {
       req.flush(payload, { status, statusText: 'Error' });
       expect(failure).toBeInstanceOf(ApiError);
       expect((failure as ApiError).status).toBe(status);
+      expect((failure as ApiError).message).toBe('Respuesta de prueba');
       expect((failure as ApiError).response.error).toEqual(payload);
       expect(body).toEqual({ version: 2, nombre: 'Cambios pendientes' });
       http.expectNone('/api/grupos/1');

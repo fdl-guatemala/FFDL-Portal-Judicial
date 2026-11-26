@@ -1,0 +1,36 @@
+@use '../../components/action-buttons' as buttons;
+@use '../../components/tabla-consulta' as consulta;
+@include buttons.actions;
+@include consulta.tabla;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+.tabla-exportaciones {
+  overflow: auto;
+  border-radius: 8px;
+  border: 1px solid #dae5f1;
+}
+th,
+td {
+  min-width: 90px;
+}
+time {
+  white-space: nowrap;
+}
+button {
+  margin-top: 12px;
+}
+.nota-exportaciones {
+  background: #fff5d7;
+  padding: 12px;
+  border-radius: 7px;
+  color: #00234b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+*:focus-visible {
+  outline: 2px solid #175f9b;
+  outline-offset: 2px;
+}

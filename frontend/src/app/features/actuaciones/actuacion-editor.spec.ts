@@ -65,6 +65,44 @@ describe('Gestión real de actuaciones 3G', () => {
     TestBed.resetTestingModule();
   });
 
+  it('asocia errores específicos a fecha y descripción sin alterar sus validadores', async () => {
+    const { e, f } = setup();
+    const root = f.nativeElement as HTMLElement;
+    expect(root.querySelector('.field small')).toBeNull();
+    await e.requestSave();
+    f.detectChanges();
+    const date = root.querySelector<HTMLInputElement>('input[type="date"]')!;
+    const description = root.querySelector<HTMLTextAreaElement>('textarea')!;
+    for (const control of [date, description]) {
+      expect(control.getAttribute('aria-required')).toBe('true');
+      expect(control.getAttribute('aria-invalid')).toBe('true');
+      const errorId = control.getAttribute('aria-describedby')!;
+      expect(root.querySelector(`[id="${errorId}"]`)?.textContent).toContain('Ingresa');
+    }
+    expect(root.textContent).toContain('Ingresa la fecha de actuación.');
+    expect(root.textContent).toContain('Ingresa la descripción de la actuación.');
+    expect(e.form.invalid).toBe(true);
+    http.expectNone(() => true);
+  });
+
+  it('mantiene el alcance inicial y asocia el error existente al selector individual', async () => {
+    const { e, f } = setup();
+    f.componentRef.setInput('page', true);
+    f.detectChanges();
+    expect(e.individualMode()).toBe(false);
+    fill(e);
+    e.setIndividual(true);
+    await e.requestSave();
+    f.detectChanges();
+    const root = f.nativeElement as HTMLElement;
+    expect(root.querySelector('select')?.getAttribute('aria-describedby')).toBe('actuation-feedback');
+    expect(root.querySelector('#actuation-feedback [role="alert"]')?.textContent)
+      .toContain('Seleccione un demandado del expediente.');
+    expect(root.querySelector('.actuation-confirm')).toBeTruthy();
+    expect(e.form.controls.demandadoId.value).toBeNull();
+    http.expectNone(() => true);
+  });
+
   for (const individual of [false, true]) {
     it(
       'crea actuación ' + (individual ? 'individual fija' : 'general') + ' con contrato exacto',
@@ -258,7 +296,8 @@ describe('Gestión real de actuaciones 3G', () => {
         .flush({ error: 'respuesta privada' }, { status, statusText: 'Error' });
       expect(e.form.controls.descripcion.value).toBe('Borrador');
       expect(e.original()?.version).toBe(4);
-      expect(e.error()).not.toContain('respuesta privada');
+      if (status < 409) expect(e.error()).toContain('respuesta privada');
+      else expect(e.error()).toBeTruthy();
       expect(e.conflict()).toBe(status === 409);
       expect(e.uncertain()).toBe(status === 500);
       if (status >= 409) {

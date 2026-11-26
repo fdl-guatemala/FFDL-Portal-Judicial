@@ -5,6 +5,8 @@ import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
+import com.ffdl.webjudicial.historico.service.HistoricalBranchScope;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -33,7 +35,13 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, SesionService sesiones, SesionCookies cookies,
                                             CookieCsrfTokenRepository csrfRepository, SecurityErrors errors,
                                             com.ffdl.webjudicial.auth.service.VistaPreviaService vistaPrevia,
-                                            org.springframework.security.web.context.HttpSessionSecurityContextRepository contexts) throws Exception {
+                                            org.springframework.security.web.context.HttpSessionSecurityContextRepository contexts,
+                                            org.springframework.core.env.Environment environment,
+                                            @Value("${" + HistoricalBranchScope.ENABLED + ":false}") boolean historicalBranchScope) throws Exception {
+        String[] historicalRoles = historicalBranchScope ? new String[]{"Admin", "Asistente", "Asesor legal"} : new String[]{"Admin"};
+        boolean coordinateHistoricalImport = environment.matchesProfiles("historical-decisions-lab") &&
+                environment.getProperty("historico.decisions.enabled", Boolean.class, false) &&
+                environment.getProperty("historico.migration.lab-enabled", Boolean.class, false);
         var handler = new CsrfTokenRequestAttributeHandler() {
             @Override public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken token) {
                 return request.getHeader(token.getHeaderName());
@@ -55,8 +63,28 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/auth/preview/roles").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/auth/preview/switch", "/api/auth/preview/exit").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/importaciones/excel-abogado/analisis").hasAnyRole(historicalRoles)
+                        .requestMatchers("/api/importaciones/excel-abogado/analisis/*/migracion-laboratorio").hasRole("Admin")
+                        .requestMatchers(HttpMethod.GET, "/api/importaciones/excel-abogado/analisis/migracion-laboratorio/recibos/*").hasRole("Admin")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/importaciones/excel-abogado/analisis/migracion-laboratorio/actuaciones-pendientes",
+                                "/api/importaciones/excel-abogado/analisis/migracion-laboratorio/actuaciones-pendientes/*").hasAnyRole(historicalRoles)
+                        .requestMatchers(HttpMethod.POST, "/api/importaciones/excel-abogado/analisis/*/correspondencias-agrupadas/*/decisiones")
+                            .hasAnyRole(historicalRoles)
+                        .requestMatchers(HttpMethod.GET, "/api/importaciones/excel-abogado/analisis/*",
+                                "/api/importaciones/excel-abogado/analisis/*/expedientes",
+                                "/api/importaciones/excel-abogado/analisis/*/incidencias",
+                                "/api/importaciones/excel-abogado/analisis/*/actuaciones",
+                                "/api/importaciones/excel-abogado/analisis/*/referencias-catalogo",
+                                "/api/importaciones/excel-abogado/analisis/*/correspondencias-agrupadas",
+                                "/api/importaciones/excel-abogado/analisis/*/correspondencias-agrupadas/*",
+                                "/api/importaciones/excel-abogado/analisis/*/correspondencias-agrupadas/*/decisiones").hasAnyRole(historicalRoles)
                         .requestMatchers(HttpMethod.GET, "/api/auditoria", "/api/auditoria/**").hasRole("Admin")
                         .requestMatchers("/api/auditoria", "/api/auditoria/**").denyAll()
+                        .requestMatchers(HttpMethod.GET, "/api/reportes/catalogo").hasAnyRole(AccesoExpedientes.rolesLectura())
+                        .requestMatchers(HttpMethod.POST, "/api/reportes/previsualizar", "/api/reportes/exportar")
+                            .hasAnyRole(AccesoExpedientes.rolesLectura())
+                        .requestMatchers("/api/reportes", "/api/reportes/**").denyAll()
                         .requestMatchers("/api/usuarios", "/api/usuarios/**").hasRole("Admin")
                         .requestMatchers(HttpMethod.DELETE, expedientes()).denyAll()
                         .requestMatchers(HttpMethod.GET, expedientes()).hasAnyRole(AccesoExpedientes.rolesLectura())
@@ -87,7 +115,8 @@ public class SecurityConfig {
                         .anyRequest().denyAll()
                 )
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(errors).accessDeniedHandler(errors))
-                .addFilterBefore(new SesionFilter(sesiones, cookies, errors, vistaPrevia), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new SesionFilter(sesiones, cookies, errors, vistaPrevia, coordinateHistoricalImport),
+                        UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 

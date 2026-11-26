@@ -24,6 +24,21 @@ class CalculoFinancieroTests {
     }
 
     @ParameterizedTest
+    @CsvSource({"4999.99,500.00", "5000.00,500.00", "5000.05,500.01", "5000.10,500.01"})
+    void costasAutomaticasAplicanMinimoPorcentajeYRedondeo(String saldo, String costas) {
+        var resultado = CalculoFinanciero.calcular(new BigDecimal(saldo), BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO);
+        assertThat(resultado.costasProcesales()).isEqualByComparingTo(costas);
+    }
+
+    @Test
+    void conservaCostasIngresadasManualmente() {
+        var resultado = CalculoFinanciero.calcular(new BigDecimal("6000"), BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("125.50"));
+        assertThat(resultado.costasProcesales()).isEqualByComparingTo("125.50");
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"-0.01", "10000000000.00", "1.001"})
     void rechazaEntradasInvalidas(String valor) {
         assertThatThrownBy(() -> CalculoFinanciero.base(new BigDecimal(valor)))

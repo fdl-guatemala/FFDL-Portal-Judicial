@@ -1,9 +1,9 @@
-import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, map, of, startWith, Subject, switchMap, finalize } from 'rxjs';
 import { ApiError } from '../../core/http/api-error';
-import { UsuarioDto, UsuariosApi } from '../../core/services/usuarios-api';
+import { RolDto, UsuarioDto, UsuariosApi } from '../../core/services/usuarios-api';
 import { Session } from '../../core/services/session';
 import { CatalogoListadoEstado } from '../catalogos/catalogo-listado-estado';
 import { Loading } from '../../components/loading/loading';
@@ -11,11 +11,19 @@ import { Message } from '../../components/message/message';
 import { Pagination } from '../../components/pagination/pagination';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 import { SucursalApi } from '../../core/services/sucursal-api';
+import { indicatorScaleFrames, INDICATOR_DURATION, INDICATOR_EASING } from '../../components/tabs/indicator-motion';
 
 interface ReadState {
   loading: boolean;
   data: UsuarioDto[] | null;
   error: string;
+}
+
+interface RoleView {
+  readonly id: number;
+  readonly nombre: string;
+  readonly descripcion: string;
+  readonly alcance: 'Global' | 'Sucursal';
 }
 
 @Component({
@@ -43,9 +51,23 @@ export class UsuariosListComponent {
   readonly error = signal('');
   readonly pending = signal<UsuarioDto | null>(null);
   readonly dialog = viewChild.required(ConfirmDialog);
+  readonly activeTab = signal<'usuarios' | 'roles'>('usuarios');
+  private readonly sectionTabs = viewChild.required<ElementRef<HTMLElement>>('sectionTabs');
+  private tabElasticity?: Animation;
+  readonly rolesLoading = signal(true);
+  readonly rolesError = signal('');
+  readonly roles = signal<RolDto[]>([]);
   private readonly branchNames = signal(new Map<number, string>());
   private readonly roleNames = signal(new Map<number, string>());
   readonly roleOptions = computed(() => [...this.roleNames().entries()]);
+  readonly roleViews = computed<RoleView[]>(() =>
+    this.roles().map((role) => ({
+      id: role.id,
+      nombre: role.nombre,
+      descripcion: this.roleDescription(role.nombre),
+      alcance: this.roleScope(role.nombre),
+    })),
+  );
   private readonly scope = computed(() => ({
     allowed: this.session.admin(),
     revision: this.session.preview()?.revision,
@@ -97,6 +119,7 @@ export class UsuariosListComponent {
   );
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.tabElasticity?.cancel());
     this.sucursalesApi.list().subscribe({
       next: (branches) => {
         this.sucursales.set(branches);
@@ -104,7 +127,17 @@ export class UsuariosListComponent {
       },
     });
     this.api.roles().subscribe({
-      next: (roles) => this.roleNames.set(new Map(roles.map((role) => [role.id, role.nombre]))),
+      next: (roles) => {
+        this.roles.set(roles);
+        this.roleNames.set(new Map(roles.map((role) => [role.id, role.nombre])));
+        this.rolesLoading.set(false);
+      },
+      error: (error: unknown) => {
+        this.rolesLoading.set(false);
+        this.rolesError.set(
+          error instanceof ApiError ? error.message : 'No se pudieron consultar los roles.',
+        );
+      },
     });
     inject(DestroyRef).onDestroy(() =>
       this.listadoEstado.guardar(this.clave, {
@@ -113,6 +146,48 @@ export class UsuariosListComponent {
         size: this.size(),
       }),
     );
+  }
+
+  selectTab(tab: 'usuarios' | 'roles') {
+    this.activeTab.set(tab);
+  }
+
+  // Presentation only: translation remains controlled by activeTab and CSS.
+  animateTabIndicator(tab: 'usuarios' | 'roles') {
+    if (tab === this.activeTab()) return;
+    const element = this.sectionTabs().nativeElement;
+    if (typeof element.animate !== 'function' || typeof window.matchMedia !== 'function') return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const current = getComputedStyle(element, '::before').getPropertyValue('scale');
+    this.tabElasticity?.cancel();
+    if (reduced.matches) return;
+    const animation = element.animate(indicatorScaleFrames(current && current !== 'none' ? current : '1 1'),
+      { duration: INDICATOR_DURATION, easing: INDICATOR_EASING, pseudoElement: '::before' });
+    this.tabElasticity = animation;
+    const stopForReducedMotion = () => { if (reduced.matches) animation.cancel(); };
+    reduced.addEventListener('change', stopForReducedMotion);
+    const cleanup = () => reduced.removeEventListener('change', stopForReducedMotion);
+    animation.addEventListener('finish', cleanup, { once: true });
+    animation.addEventListener('cancel', cleanup, { once: true });
+  }
+
+  roleDescription(name: string) {
+    const descriptions: Record<string, string> = {
+      Admin: 'Administración global del portal.',
+      Asistente: 'Gestión operativa dentro de su sucursal.',
+      'Asesor legal': 'Gestión legal dentro de su sucursal.',
+      'Gerente de sucursal': 'Consulta de la sucursal asignada.',
+      'Gerencia general': 'Consulta global de la operación.',
+      Auditoria: 'Consulta global para auditoría.',
+      'Jefe de operaciones': 'Consulta global de operaciones.',
+    };
+    return descriptions[name] ?? 'Rol configurado en el backend.';
+  }
+
+  roleScope(name: string): 'Global' | 'Sucursal' {
+    return ['Asistente', 'Asesor legal', 'Gerente de sucursal'].includes(name)
+      ? 'Sucursal'
+      : 'Global';
   }
 
   branchName(id: number | null) {
@@ -125,10 +200,6 @@ export class UsuariosListComponent {
 
   search(event: Event) {
     this.query.set((event.target as HTMLInputElement).value);
-    this.page.set(1);
-  }
-
-  applyFilters() {
     this.page.set(1);
   }
 

@@ -8,7 +8,6 @@ import { Session } from '../../core/services/session';
 import { Loading } from '../../components/loading/loading';
 import { Message } from '../../components/message/message';
 import { Pagination } from '../../components/pagination/pagination';
-import { CatalogosHeader } from '../catalogos/catalogos-header';
 
 interface EstadoDto {
   id: number;
@@ -22,7 +21,7 @@ interface ReadState {
 }
 
 @Component({
-  imports: [Loading, Message, Pagination, CatalogosHeader],
+  imports: [Loading, Message, Pagination],
   templateUrl: './estados-page.html',
   styleUrl: './estados-page.scss',
 })

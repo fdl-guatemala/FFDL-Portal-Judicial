@@ -22,6 +22,7 @@ import { CaseSummary } from './features/casos/case-summary';
 import { DefendantDetail } from './features/demandados/defendant-detail';
 import { CasosConsultaApi } from './core/services/casos-consulta-api';
 import { ActuacionesApi } from './core/services/actuaciones-api';
+import { AuditoriaApi } from './core/services/auditoria-api';
 
 describe('Navegación del prototipo', () => {
   beforeEach(() =>
@@ -36,6 +37,7 @@ describe('Navegación del prototipo', () => {
             demandados: (casoId: number) =>
               of([{ ...registrationFixture.demandados[0], id: 1, casoId }]),
             grupo: () => of(null),
+            grupos: () => of([]),
             actuaciones: (casoId: number) =>
               of([
                 {
@@ -88,6 +90,23 @@ describe('Navegación del prototipo', () => {
                 usuarioId: 1,
                 version: 0,
               }),
+          },
+        },
+        {
+          provide: AuditoriaApi,
+          useValue: {
+              listar: () => of([]),
+              obtener: (id: number) =>
+                of({
+                  id,
+                  usuarioId: 1,
+                  accion: 'CONSULTAR',
+                  tabla: 'casos',
+                  registroId: 1,
+                  valorAnterior: null,
+                  valorNuevo: null,
+                  fecha: '2026-11-05T10:00:00',
+                }),
           },
         },
         provideHttpClient(),
@@ -216,6 +235,15 @@ describe('Navegación del prototipo', () => {
       '/ruta-inexistente',
     ]) {
       await harness.navigateByUrl(url);
+      if (url === '/panel-control') {
+        const http = TestBed.inject(HttpTestingController);
+        http.expectOne('/api/casos').flush([]);
+        http.expectOne('/api/demandados').flush([]);
+        http.expectOne('/api/actuaciones').flush([]);
+        http.expectOne('/api/documentos').flush([]);
+        http.match('/api/sucursales').filter((request) => !request.cancelled).forEach((request) => request.flush([]));
+        await harness.fixture.whenStable();
+      }
       expect(harness.routeNativeElement?.querySelector('h1')).toBeTruthy();
     }
   }, 20000);

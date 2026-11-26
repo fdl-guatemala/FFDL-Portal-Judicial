@@ -71,7 +71,7 @@ create table casos (
     grupo_id int,
     no_asistencia_financiera varchar(50),
     tipo_garantia_id int,
-    fecha_traslado_juridico date not null,
+    fecha_traslado_juridico date,
     juzgado varchar(150),
     no_expediente varchar(50),
     oficial_id int,

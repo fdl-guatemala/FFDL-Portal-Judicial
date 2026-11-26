@@ -44,7 +44,7 @@ export const feature: Feature = {
       key: 'fechaTrasladoJuridico',
       label: 'Fecha de traslado jurídico',
       type: 'date',
-      required: true,
+      required: false,
     },
     {
       key: 'juzgadoId',

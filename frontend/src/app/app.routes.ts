@@ -1,7 +1,8 @@
 import { Routes } from '@angular/router';
 import { adminGuard, authGuard, guestGuard, permissionGuard } from './core/guards/access';
+import { pendingEditGuard } from './core/guards/pending-edit';
 const featureRoutes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+  { path: '', pathMatch: 'full', redirectTo: 'panel-control' },
   {
     path: 'login',
     title: 'Inicio de sesión',
@@ -15,9 +16,7 @@ const featureRoutes: Routes = [
   {
     path: 'panel-control',
     title: 'Panel de control',
-    loadComponent: () =>
-      import('./features/auxiliary/integration-page').then((m) => m.IntegrationPage),
-    data: { integrationSection: 'Panel de control' },
+    loadComponent: () => import('./features/dashboard/control-panel').then((m) => m.ControlPanel),
   },
   {
     path: 'sucursales',
@@ -33,32 +32,6 @@ const featureRoutes: Routes = [
     path: 'grupos',
     title: 'Grupos',
     loadChildren: () => import('./features/grupos/grupos.routes').then((m) => m.routes),
-  },
-  {
-    path: 'estados',
-    title: 'Estados',
-    loadChildren: () => import('./features/estados/estados.routes').then((m) => m.routes),
-  },
-  {
-    path: 'juzgados',
-    title: 'Juzgados',
-    loadChildren: () => import('./features/juzgados/juzgados.routes').then((m) => m.routes),
-  },
-  {
-    path: 'oficiales',
-    title: 'Oficiales',
-    loadChildren: () => import('./features/oficiales/oficiales.routes').then((m) => m.routes),
-  },
-  {
-    path: 'tipos-juicio',
-    title: 'Tipos de juicio',
-    loadChildren: () => import('./features/tipos-juicio/tipos-juicio.routes').then((m) => m.routes),
-  },
-  {
-    path: 'tipos-garantia',
-    title: 'Tipos de garantía',
-    loadChildren: () =>
-      import('./features/tipos-garantia/tipos-garantia.routes').then((m) => m.routes),
   },
   {
     path: 'usuarios',
@@ -87,10 +60,25 @@ const featureRoutes: Routes = [
     loadChildren: () => import('./features/documentos/documentos.routes').then((m) => m.routes),
   },
   {
-    path: 'categorias-documentos',
-    title: 'Categorías de documento',
-    loadChildren: () =>
-      import('./features/categorias-documentos/categorias-documentos.routes').then((m) => m.routes),
+    path: 'importaciones',
+    title: 'Importaciones',
+    loadChildren: () => import('./features/importaciones/importaciones.routes').then((m) => m.routes),
+  },
+  {
+    path: 'legacy-financiero',
+    title: 'Importación financiera',
+    canDeactivate: [pendingEditGuard],
+    loadComponent: () =>
+      import('./features/legacy-financiero/legacy-financiero').then((m) => m.LegacyFinanciero),
+  },
+  {
+    path: 'legacy-financiero/lotes',
+    loadChildren: () => import('./features/legacy-financiero/legacy-lotes.routes').then((m) => m.routes),
+  },
+  {
+    path: 'reportes',
+    title: 'Reportes',
+    loadComponent: () => import('./features/reportes/reportes').then((m) => m.Reportes),
   },
   {
     path: 'auditoria',
@@ -105,6 +93,10 @@ const featureRoutes: Routes = [
       title: 'Acceso denegado',
       message: 'Su usuario no tiene permiso para acceder a esta sección.',
     },
+  },
+  {
+    path: '',
+    loadChildren: () => import('./features/catalogos/catalogos.routes').then((m) => m.routes),
   },
   {
     path: '**',

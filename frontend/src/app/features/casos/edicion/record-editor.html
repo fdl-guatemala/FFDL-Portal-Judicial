@@ -103,6 +103,7 @@
                   [field]="field"
                   [control]="control(field)"
                   [options]="options(field)"
+                  [nullLabel]="field.key === 'estadoId' ? 'Sin información' : 'Sin seleccionar'"
                   idPrefix="edit-"
                 />
               }
@@ -161,6 +162,16 @@
             <section class="card" aria-labelledby="flags-heading">
               <h2 id="flags-heading">Situación procesal</h2>
               @for (field of flags; track field.key) {
+                @if (field.key === 'cancelado' || field.key === 'transaccion') {
+                  <div class="field">
+                    <label [for]="'edit-' + field.key">{{ field.label }}</label>
+                    <select [id]="'edit-' + field.key" [formControl]="control(field)">
+                      <option [ngValue]="null">Sin información</option>
+                      <option [ngValue]="true">Sí</option>
+                      <option [ngValue]="false">No</option>
+                    </select>
+                  </div>
+                } @else {
                 <label class="flag" [for]="'edit-' + field.key"
                   ><input
                     type="checkbox"
@@ -168,6 +179,7 @@
                     [formControl]="control(field)"
                   />{{ field.label }}</label
                 >
+                }
               }
             </section>
           }

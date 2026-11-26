@@ -4,7 +4,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { apiUrl, API_BASE_URL } from '../../core/http/api-config';
 import { ApiError } from '../../core/http/api-error';
 import { Session } from '../../core/services/session';
-import { CatalogosHeader } from './catalogos-header';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 import { toObservable, toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, catchError, finalize, switchMap } from 'rxjs';
@@ -44,10 +43,9 @@ const catalogInfo: Record<
 };
 
 @Component({
-  imports: [CatalogosHeader, Message, RouterLink, ConfirmDialog],
+  imports: [Message, RouterLink, ConfirmDialog],
   host: { '(window:beforeunload)': 'beforeUnload($event)' },
   template: `
-    <app-catalogos-header [active]="path()" />
     <section class="form-card" aria-labelledby="editor-title">
       <h2 id="editor-title">{{ editing() ? 'Editar' : 'Nuevo' }} {{ info().singular }}</h2>
       <p class="intro">

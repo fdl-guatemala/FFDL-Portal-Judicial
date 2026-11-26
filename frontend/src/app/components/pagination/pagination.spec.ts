@@ -1,4 +1,4 @@
-﻿import { TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Pagination } from './pagination';
 
 describe('Pie de tabla de expedientes', () => {
@@ -38,6 +38,16 @@ describe('Pie de tabla de expedientes', () => {
     f.detectChanges();
     expect(f.componentInstance.page()).toBe(1);
     expect(f.componentInstance.size()).toBe(10);
+  });
+  it('muestra el tamaño inicial aunque no sea la primera opción', () => {
+    const f = TestBed.createComponent(Pagination);
+    f.componentRef.setInput('total', 80);
+    f.componentRef.setInput('integrated', true);
+    f.componentRef.setInput('sizes', [25, 50, 100]);
+    f.componentRef.setInput('size', 50);
+    f.detectChanges();
+    const select = f.nativeElement.querySelector('select') as HTMLSelectElement;
+    expect(select.value).toBe('50');
   });
   it('un conjunto vacío no anuncia registros inexistentes', () => {
     const f = mount(0);

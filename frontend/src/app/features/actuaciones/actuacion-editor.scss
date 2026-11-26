@@ -3,103 +3,24 @@
 
 :host {
   display: block;
-  margin: 1.25rem 0;
-}
-.actuation-editor {
-  background: #fff;
-  border: 1px solid #e0e6ef;
-  border-radius: 12px;
-  padding: 1.5rem;
-  color: #00234b;
-}
-h2 {
-  margin-top: 0;
-}
-fieldset {
-  border: 0;
-  padding: 0;
-  margin: 1rem 0;
   min-width: 0;
-}
-legend {
-  font-weight: 700;
-  margin-bottom: 1rem;
-}
-label {
-  display: block;
-  margin: 0.75rem 0 0.4rem;
-  font-weight: 600;
-}
-input,
-select,
-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.75rem;
-  border: 1px solid #64748b;
-  border-radius: 6px;
-  font: inherit;
+  margin: 20px 0;
   color: #00234b;
-  background: white;
+  container-type: inline-size;
 }
-textarea,
-.description {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.editor-actions {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-.scope-warning,
-.server-snapshot {
-  padding: 1rem;
-  border-left: 4px solid #ffde6a;
-  background: #fff5d7;
-}
-.field-error {
-  color: #9b1c1c;
-  font-size: 0.875rem;
-}
-:focus-visible {
-  outline: 3px solid #285e9a;
-  outline-offset: 3px;
-}
-:host ::ng-deep .field label {
-  display: block;
-  margin: 0.75rem 0 0.4rem;
-  font-weight: 600;
-}
-:host ::ng-deep .field input,
-:host ::ng-deep .field textarea {
-  box-sizing: border-box;
-  padding: 0.75rem;
-  border: 1px solid #64748b;
-  border-radius: 6px;
-  font: inherit;
-  color: #00234b;
-  background: white;
-}
-:host ::ng-deep .field small {
-  color: #9b1c1c;
-  font-size: 0.875rem;
-}
-:host ::ng-deep .field :focus-visible {
-  outline: 3px solid #285e9a;
-  outline-offset: 3px;
-}
-@media (max-width: 600px) {
-  .actuation-editor {
-    padding: 1rem;
-  }
-  .editor-actions {
-    flex-direction: column;
-  }
-}
-
 :host(.page) {
   margin: 0;
+}
+.actuation-editor,
+.editor-card {
+  min-width: 0;
+}
+.actuation-editor {
+  margin: 0;
+  padding: 20px;
+  border: 1px solid #dfe6ef;
+  border-radius: 11px;
+  background: #fff;
 }
 :host(.page) .actuation-editor {
   padding: 0;
@@ -112,10 +33,30 @@ textarea,
   border-radius: 11px;
   background: #fff;
 }
-:host(.page) h2 {
-  margin: 0 0 24px;
+form > fieldset > app-form-field {
+  margin: 20px 0;
+}
+h2 {
+  margin: 0 0 20px;
   font-size: 16px;
   line-height: 24px;
+}
+p {
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 20px;
+  min-width: 0;
+}
+legend {
+  font-size: 12px;
+  color: #526581;
+  font-weight: 600;
+  margin-bottom: 12px;
 }
 :host(.page) form > fieldset > legend {
   position: absolute;
@@ -124,115 +65,189 @@ textarea,
   overflow: hidden;
   clip-path: inset(50%);
 }
-:host(.page) .context-date {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-:host(.page) .scope-options {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  margin: 26px 0 0;
-}
-:host(.page) .scope-options legend {
-  font-size: 12px;
+label {
+  display: block;
+  margin: 12px 0 6px;
   color: #526581;
-  margin-bottom: 12px;
+  font-size: 12px;
 }
-:host(.page) .scope-options label {
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #8494aa;
+  border-radius: 7px;
+  color: #172b47;
+  background: #fff;
+  font-size: 14px;
+  transition: border-color 120ms ease;
+}
+select:hover:not(:disabled) {
+  border-color: #526581;
+}
+select:disabled {
+  background: #f4f6fa;
+  color: #526581;
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 3px solid #285e9a;
+  outline-offset: 3px;
+}
+.context-date,
+.scope-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+.scope-options {
+  gap: 12px;
+  margin: 24px 0 12px;
+}
+.scope-options label {
   display: flex;
   align-items: center;
-  gap: 8px;
-  border: 1px solid #bdcfe0;
-  border-radius: 8px;
+  gap: 10px;
+  min-height: 52px;
   padding: 12px;
   margin: 0;
-  min-height: 49px;
+  border: 1px solid #8494aa;
+  border-radius: 8px;
+  color: #00234b;
   font-size: 13px;
-  font-weight: 400;
   cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 }
-:host(.page) .scope-options input {
-  width: 16px;
-  height: 16px;
-  accent-color: #00234b;
+.scope-options input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 0;
   padding: 0;
+  accent-color: #00234b;
 }
-:host(.page) .scope-options .chosen {
+.scope-options .chosen {
   background: #fff5d7;
-  border-color: #ffde6a;
+  border-color: #b08010;
   font-weight: 700;
 }
-:host(.page) .scope-note {
-  font-size: 12px;
-  color: #00234b;
+.scope-options label:hover {
+  border-color: #00234b;
+}
+.scope-note,
+.author-note {
   margin: 8px 0 20px;
-}
-:host(.page) .author-note {
-  font-size: 12px;
   color: #526581;
-  margin: 12px 0;
+  font-size: 12px;
 }
-:host(.page) .documents-pending h3 {
+.scope-warning,
+.server-snapshot {
+  padding: 16px;
+  border-left: 4px solid #ffde6a;
+  background: #fff5d7;
+  overflow-wrap: anywhere;
+}
+.server-snapshot {
+  margin: 20px 0 0;
+  border-radius: 8px;
+}
+.server-snapshot h3,
+.documents-pending h3 {
+  margin: 0 0 8px;
   font-size: 13px;
-  margin: 20px 0 8px;
 }
-:host(.page) .documents-pending p {
+.description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.documents-pending {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid #dfe6ef;
+}
+.documents-pending p {
   margin: 0;
   padding: 12px;
-  font-size: 12px;
+  border: 1px solid #bdcfe0;
+  border-radius: 7px;
   color: #435974;
   background: #fafcff;
-  border: 1px solid #bdcfe0;
-  border-radius: 6px;
+  font-size: 12px;
+}
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
 }
 :host(.page) .editor-actions {
   justify-content: flex-end;
-  margin-top: 28px;
 }
-:host(.page) ::ng-deep .field {
-  margin-bottom: 0;
+.action-button {
+  min-height: 44px;
+  max-width: 100%;
+  text-align: center;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
-:host(.page) .save-page {
-  color: #fff;
-  background: #00234b;
+.action-button.primary:hover:not(:disabled) {
+  background: #173d68;
+}
+.action-button:disabled {
+  cursor: not-allowed;
+}
+.save-page {
   min-width: 240px;
 }
-:host(.page) ::ng-deep .field label {
-  color: #526581;
-  font-size: 12px;
-  font-weight: 400;
-  margin: 0 0 6px;
-}
-:host(.page) ::ng-deep .field input,
-:host(.page) ::ng-deep .field textarea {
-  font-size: 13px;
-  border-color: #7b8da5;
-  border-radius: 7px;
-  min-height: 44px;
-  width: 100%;
-}
-:host(.page) ::ng-deep .field textarea {
-  min-height: 135px;
-  margin-top: 0;
-}
-:host(.page) form > fieldset > app-form-field {
-  display: block;
-  margin-top: 20px;
-}
-@media (max-width: 600px) {
-  :host(.page) .editor-card {
-    padding: 16px;
+
+:host ::ng-deep {
+  .message {
+    margin: 12px 0;
+    border: 1px solid #8c2020;
+    border-left-width: 4px;
+    border-radius: 8px;
+    color: #8c2020;
+    background: #fff5f5;
+    font-size: 14px;
+    overflow-wrap: anywhere;
   }
-  :host(.page) .context-date,
-  :host(.page) .scope-options {
+  .message::before {
+    content: '⚠ ';
+  }
+}
+@container (max-width: 600px) {
+  .context-date,
+  .scope-options {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  :host(.page) .save-page {
+  .actuation-editor,
+  :host(.page) .editor-card {
+    padding: 16px;
+  }
+}
+@container (max-width: 420px) {
+  .editor-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .action-button {
     width: 100%;
+  }
+  .save-page {
     min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .action-button,
+  select,
+  .scope-options label {
+    transition: none;
   }
 }

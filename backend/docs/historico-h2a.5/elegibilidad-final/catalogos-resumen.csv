@@ -1,0 +1,6 @@
+catalog,db_entries,source_references,distinct_source_digests,literal_references_without_counterpart,formula_references,absent_source_references
+"juzgados","0","41","29","40","1","0"
+"tipos_juicio","0","41","4","41","0","0"
+"tipos_garantia","0","41","2","41","0","0"
+"oficiales","0","41","10","40","1","0"
+"estados","4","0","0","0","0","41"

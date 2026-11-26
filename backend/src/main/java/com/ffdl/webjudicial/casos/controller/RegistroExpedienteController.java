@@ -15,8 +15,8 @@ public class RegistroExpedienteController {
     public RegistroExpedienteController(RegistroExpedienteService service) { this.service = service; }
 
     @PostMapping("/registro-completo")
-    public ResponseEntity<RegistroCompletoRespuesta> registrar(@Valid @RequestBody RegistroCompletoDto dto) {
-        var resultado = service.registrar(dto);
+    public ResponseEntity<RegistroCompletoRespuesta> registrar(@Valid @RequestBody RegistroCompletoEntradaDto dto) {
+        var resultado = service.registrar(dto.valores(), dto.caso().presentes());
         return ResponseEntity.created(URI.create("/api/casos/" + resultado.caso().id())).body(resultado);
     }
 

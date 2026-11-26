@@ -129,10 +129,19 @@ describe('Sesion HttpOnly y recuperacion', () => {
     const me = http.expectOne('/api/auth/me');
     session.logout();
     expect(me.cancelled).toBe(true);
-    http.expectOne('/api/auth/csrf').flush(null);
-    http.expectOne('/api/auth/logout').flush(null);
     expect(session.user()).toBeNull();
+    expect(session.logoutPending()).toBe(true);
+    expect(session.logoutInProgress()).toBe(true);
+    session.logout();
+    session.retryLogout();
+    http.expectOne('/api/auth/csrf').flush(null);
+    const post = http.expectOne('/api/auth/logout');
+    expect(TestChannel.instances[0].sent).toEqual(['logout']);
+    expect(sessionStorage.getItem('ffdl-logout-pending')).toBe('1');
+    post.flush(null, { status: 204, statusText: 'No Content' });
     expect(session.logoutPending()).toBe(false);
+    expect(session.logoutInProgress()).toBe(false);
+    expect(TestChannel.instances[0].sent).toEqual(['logout', 'logout-complete']);
   });
   it('un login posterior cancela me pendiente y conserva la identidad nueva', () => {
     session.restore().subscribe();
@@ -169,6 +178,24 @@ describe('Sesion HttpOnly y recuperacion', () => {
     session.retryLogout();
     http.expectOne('/api/auth/csrf').flush(null);
     http.expectOne('/api/auth/logout').flush(null);
+    expect(session.logoutPending()).toBe(false);
+  });
+  it('un cierre sin respuesta mantiene la revocación sin confirmar y permite reintentar', () => {
+    vi.useFakeTimers();
+    login();
+    session.logout();
+    http.expectOne('/api/auth/csrf').flush(null);
+    const post = http.expectOne('/api/auth/logout');
+    vi.advanceTimersByTime(15_000);
+    expect(post.cancelled).toBe(true);
+    expect(session.logoutPending()).toBe(true);
+    expect(session.logoutInProgress()).toBe(false);
+    expect(session.connectionError()).toContain('No se pudo confirmar el cierre');
+    expect(TestChannel.instances[0].sent).not.toContain('logout-complete');
+    session.retryLogout();
+    expect(session.connectionError()).toBe('');
+    http.expectOne('/api/auth/csrf').flush(null);
+    http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
     expect(session.logoutPending()).toBe(false);
   });
   it('guard espera confirmacion del servidor', () => {

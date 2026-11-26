@@ -1,0 +1,224 @@
+@use '../../components/tabla-consulta' as consulta;
+
+@include consulta.tabla;
+
+:host {
+  display: block;
+  min-width: 0;
+  color: #00234b;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+}
+.card,
+.vista {
+  margin-bottom: 20px;
+}
+.card {
+  background: #fff;
+  border: 1px solid #dae5f1;
+  border-radius: 12px;
+  padding: 18px;
+}
+fieldset {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin: 16px 0 0;
+}
+legend {
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  font-size: 13px;
+  color: #435975;
+}
+label.check {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 9px;
+}
+input,
+select,
+button {
+  font: inherit;
+}
+input:not([type='checkbox']),
+select {
+  width: 100%;
+  min-height: 38px;
+  color: #00234b;
+  background: #f4f6fa;
+  border: 1px solid #c3d1e1;
+  border-radius: 7px;
+  padding: 6px 10px;
+}
+input[type='checkbox'] {
+  accent-color: #00234b;
+}
+button {
+  min-height: 36px;
+  padding: 6px 12px;
+  color: #00234b;
+  background: #fff;
+  border: 1px solid #c3d1e1;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms,
+    border-color 160ms;
+}
+button:hover:not(:disabled) {
+  background: #f3f6fb;
+}
+button:disabled {
+  cursor: default;
+  color: #617187;
+  background: #f4f6fa;
+  opacity: 0.85;
+}
+button.primario:not(:disabled) {
+  background: #00234b;
+  color: #fff;
+  border-color: #00234b;
+}
+button.primario:hover:not(:disabled) {
+  background: #16466f;
+}
+:where(button, input, select, summary, .tabla):focus-visible {
+  outline: 2px solid #175f9b;
+  outline-offset: 2px;
+}
+.nota,
+.vacio {
+  color: #526581;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.entidades,
+.hojas,
+.acciones,
+.resultados,
+.descarga-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hojas {
+  padding: 0;
+  list-style: none;
+  margin: 14px 0 0;
+}
+.hojas li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid #dae5f1;
+}
+.hojas li.activa {
+  background: #fff5d7;
+  border-color: #ffde6a;
+}
+.selector {
+  border: 0;
+  background: transparent;
+}
+.activa .selector:hover:not(:disabled) {
+  background: #ffde6a;
+}
+.criterio {
+  display: grid;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.filtro {
+  grid-template-columns: 1.2fr 0.9fr 1.4fr auto;
+}
+.orden {
+  grid-template-columns: 1.2fr 0.9fr auto;
+}
+.resultados {
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.resultados h2 {
+  margin: 0;
+}
+.tabla {
+  overflow: auto;
+  max-width: 100%;
+  border: 1px solid #dae5f1;
+  border-radius: 9px 9px 0 0;
+}
+th,
+td {
+  min-width: 112px;
+  max-width: 360px;
+}
+.fija {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 96px;
+  box-shadow: 1px 0 #dae5f1;
+  font-weight: 600;
+}
+td.fija {
+  background: var(--fondo-fila);
+  transition: inherit;
+}
+td.fecha {
+  white-space: nowrap;
+}
+.descarga-form {
+  align-items: end;
+}
+.descarga-form label {
+  width: min(100%, 320px);
+}
+.limites {
+  font-size: 13px;
+  color: #435975;
+}
+.limites summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.limites .nota {
+  margin: 6px 0 0;
+}
+@media (max-width: 900px) {
+  .criterio {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .criterio button {
+    justify-self: start;
+  }
+}
+@media (max-width: 470px) {
+  .card {
+    padding: 12px;
+  }
+  .criterio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}

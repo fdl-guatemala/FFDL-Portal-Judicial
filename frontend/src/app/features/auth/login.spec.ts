@@ -176,6 +176,45 @@ describe('Login, rutas privadas y navegación', () => {
     });
   }
 
+  it('muestra mensajes específicos tras abandonar campos y conserva el correo al validar', async () => {
+    const harness = await RouterTestingHarness.create();
+    const login = await harness.navigateByUrl('/login', Login);
+    const root = harness.routeNativeElement!;
+    expect(root.querySelector('.field small')).toBeNull();
+    const email = root.querySelector<HTMLInputElement>('input[type="email"]')!;
+    email.dispatchEvent(new Event('blur'));
+    harness.detectChanges();
+    expect(root.textContent).toContain('Ingresa tu correo electrónico');
+    email.value = 'correo-invalido';
+    email.dispatchEvent(new Event('input'));
+    login.submit();
+    harness.detectChanges();
+    expect(root.textContent).toContain('Ingresa un correo electrónico válido');
+    expect(root.textContent).toContain('Ingresa tu contraseña');
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(email.getAttribute('aria-describedby')!)).toBeTruthy();
+    expect(login.form.controls.correo.value).toBe('correo-invalido');
+    http.expectNone('/api/auth/login');
+  });
+
+  for (const mantenerSesion of [false, true]) {
+    it(`conserva el valor predeterminado y envía mantenerSesion=${mantenerSesion}`, async () => {
+      const harness = await RouterTestingHarness.create();
+      const login = await harness.navigateByUrl('/login', Login);
+      expect(login.form.controls.mantenerSesion.value).toBe(false);
+      const root = harness.routeNativeElement!;
+      const checkbox = root.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      if (mantenerSesion) root.querySelector<HTMLLabelElement>('.remember')!.click();
+      expect(checkbox.checked).toBe(mantenerSesion);
+      login.form.patchValue({ correo: admin.correo, contrasena: 'fixture' });
+      login.submit();
+      http.expectOne('/api/auth/csrf').flush(null);
+      const request = http.expectOne('/api/auth/login');
+      expect(request.request.body.mantenerSesion).toBe(mantenerSesion);
+      request.flush({}, { status: 401, statusText: 'Unauthorized' });
+    });
+  }
+
   for (const destination of [
     'https://evil.example',
     '//evil.example',
@@ -202,6 +241,9 @@ describe('Login, rutas privadas y navegación', () => {
     await harness.navigateByUrl('/login');
     expect(TestBed.inject(Router).url).toBe('/dashboard');
     await harness.navigateByUrl('/panel-control');
+    for (const resource of ['casos', 'demandados', 'actuaciones', 'documentos', 'sucursales']) {
+      http.expectOne(`/api/${resource}`).flush([]);
+    }
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Panel de control');
     await harness.navigateByUrl('/dashboard');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Resumen');
@@ -215,7 +257,6 @@ describe('Login, rutas privadas y navegación', () => {
       '/auditoria',
       '/casos/nuevo',
       '/casos/1/editar',
-      '/grupos/nuevo',
       '/roles/1/editar',
     ]) {
       await harness.navigateByUrl(path);

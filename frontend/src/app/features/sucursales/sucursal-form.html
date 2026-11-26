@@ -1,0 +1,59 @@
+<header class="page-header">
+  <nav class="breadcrumb" aria-label="Ruta de navegación">
+    <a routerLink="/sucursales">Sucursales</a>
+    <span aria-hidden="true">/</span>
+    {{ editing ? 'Editar' : 'Nueva' }}
+  </nav>
+  <h1 tabindex="-1">{{ title() }}</h1>
+  <p>{{ editing ? 'Actualice los datos de la sede operativa.' : 'Registre una sede operativa.' }}</p>
+</header>
+
+<section class="form-card" aria-labelledby="form-title">
+  <h2 id="form-title">{{ title() }}</h2>
+  @if (error()) {
+    <app-message [text]="error()" [error]="true" />
+  }
+  @if (loading()) {
+    <app-loading />
+  } @else {
+    @if (!canEdit()) {
+      <app-message text="No tiene permiso para modificar sucursales." />
+    }
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <fieldset [disabled]="!canEdit() || saving()">
+        <label for="codigo">Código <span aria-hidden="true">*</span></label>
+        <input
+          id="codigo"
+          formControlName="codigo"
+          type="text"
+          maxlength="10"
+          autocomplete="off"
+          [attr.aria-invalid]="form.controls.codigo.invalid && form.controls.codigo.touched"
+        />
+        @if (form.controls.codigo.invalid && form.controls.codigo.touched) {
+          <p class="field-error" role="alert">Ingrese un código de hasta 10 caracteres.</p>
+        }
+
+        <label for="nombre">Nombre <span aria-hidden="true">*</span></label>
+        <input
+          id="nombre"
+          formControlName="nombre"
+          type="text"
+          maxlength="100"
+          autocomplete="organization"
+          [attr.aria-invalid]="form.controls.nombre.invalid && form.controls.nombre.touched"
+        />
+        @if (form.controls.nombre.invalid && form.controls.nombre.touched) {
+          <p class="field-error" role="alert">Ingrese un nombre de hasta 100 caracteres.</p>
+        }
+
+        <div class="form-actions">
+          <a class="secondary" routerLink="/sucursales">Cancelar</a>
+          <button class="primary" type="submit" [disabled]="saving() || !canEdit()">
+            {{ saving() ? 'Guardando…' : 'Guardar' }}
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  }
+</section>

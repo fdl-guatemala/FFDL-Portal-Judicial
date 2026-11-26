@@ -36,18 +36,28 @@
         <app-loading />
       }
       @if (error()) {
-        <app-message [text]="error()" [error]="true" />
+        <app-message id="actuation-feedback" [text]="error()" [error]="true" />
       }
-      <form [formGroup]="form" (ngSubmit)="requestSave()" novalidate>
+      <form
+        [formGroup]="form"
+        (ngSubmit)="requestSave()"
+        [attr.aria-busy]="submitting() || checking()"
+        novalidate
+      >
         <fieldset [disabled]="blocked()">
           <legend>Datos de la actuación</legend>
           @if (page()) {
             <div class="context-date">
               <ng-content select="[expediente]" />
               <app-form-field
+                class="actuation-field"
                 idPrefix="actuation-"
                 [field]="pageDateField"
                 [control]="form.controls.fecha"
+                [errorMessages]="{
+                  required: 'Ingresa la fecha de actuación.',
+                  calendar: 'Ingresa una fecha válida.',
+                }"
               />
             </div>
           }
@@ -76,7 +86,12 @@
               </fieldset>
               @if (individualMode()) {
                 <label for="actuation-scope">Demandado *</label>
-                <select id="actuation-scope" formControlName="demandadoId" aria-required="true">
+                <select
+                  id="actuation-scope"
+                  formControlName="demandadoId"
+                  aria-required="true"
+                  [attr.aria-describedby]="error() ? 'actuation-feedback' : null"
+                >
                   <option [ngValue]="null">Seleccione un demandado</option>
                   @for (p of context().people ?? []; track p.id) {
                     @if (p.casoId === context().caso.id) {
@@ -110,15 +125,22 @@
           }
           @if (!page()) {
             <app-form-field
+              class="actuation-field"
               idPrefix="actuation-"
               [field]="dateField"
               [control]="form.controls.fecha"
+              [errorMessages]="{
+                required: 'Ingresa la fecha de actuación.',
+                calendar: 'Ingresa una fecha válida.',
+              }"
             />
           }
           <app-form-field
+            class="actuation-field"
             idPrefix="actuation-"
             [field]="page() ? pageDescriptionField : descriptionField"
             [control]="form.controls.descripcion"
+            [errorMessages]="{ required: 'Ingresa la descripción de la actuación.' }"
           />
           @if (!page()) {
             <button class="action-button primary" type="submit">
@@ -185,6 +207,7 @@
   </section>
 }
 <app-confirm-dialog
+  class="actuation-confirm"
   [styled]="true"
   [warning]="dialogTitle().toLocaleLowerCase().includes('descartar')"
   #confirm

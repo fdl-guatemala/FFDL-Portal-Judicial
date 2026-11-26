@@ -1,7 +1,7 @@
 import { Component, effect, input, signal } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { FormField } from '../../../components/form-field/form-field';
-import { montoCalculado } from './importe-calculado';
+import { costasProcesalesCalculadas, montoCalculado } from './importe-calculado';
 import { DefendantForm, defendantFields, moneyKeys } from './registro-form';
 
 @Component({
@@ -63,7 +63,14 @@ export class DemandadoForm {
   constructor() {
     effect((onCleanup) => {
       const form = this.form();
-      const refresh = () => this.preview.set(montoCalculado(form.getRawValue()));
+      const refresh = () => {
+        const costs = form.controls.costasProcesales;
+        if (!costs.dirty) {
+          const calculated = costasProcesalesCalculadas(form.getRawValue());
+          if (costs.value !== calculated) costs.setValue(calculated, { emitEvent: false });
+        }
+        this.preview.set(montoCalculado(form.getRawValue()));
+      };
       refresh();
       const subscription = form.valueChanges.subscribe(refresh);
       onCleanup(() => subscription.unsubscribe());

@@ -1,0 +1,60 @@
+<app-page-header
+  title="Panel de control"
+  breadcrumb="Portal judicial / Panel de control"
+  description="Indicadores generales de expedientes visibles según los permisos del usuario."
+  [figma]="true"
+/>
+@if (loading()) {
+  <p class="notice loading" role="status">Cargando indicadores autorizados…</p>
+}
+@if (error()) {
+  <p class="notice error" role="alert">{{ error() }}</p>
+}
+<section class="metrics" aria-label="Indicadores generales" [attr.aria-busy]="loading()">
+  @for (item of kpis(); track item.name) {
+    <article class="card">
+      <span class="metric-label">{{ item.name }}</span>
+      <strong class="metric-count">{{ item.count | number: '1.0-0' }}</strong>
+      <small>{{ item.note }}</small>
+    </article>
+  }
+</section>
+<div class="panels" [attr.aria-busy]="loading()">
+  <section class="panel" aria-labelledby="branch-heading">
+    <h2 id="branch-heading">Actividad reciente por sucursal</h2>
+    <ul class="branches">
+      @for (branch of branches(); track branch.id) {
+        <li class="branch">
+          <span class="branch-name">{{ branch.name }}</span>
+          <span class="track" aria-hidden="true">
+            <span class="bar" [style.width.%]="branch.width"></span>
+          </span>
+          <strong class="branch-count">{{ branch.count | number: '1.0-0' }}</strong>
+        </li>
+      }
+    </ul>
+    @if (!branches().length) {
+      <p class="notice empty">No hay sucursales con expedientes visibles.</p>
+    }
+  </section>
+  <section class="panel" aria-labelledby="pending-heading">
+    <h2 id="pending-heading">Pendientes de seguimiento</h2>
+    <ul class="pending-list">
+      @for (item of pending(); track item.id) {
+        <li>
+          <a class="pending" [routerLink]="['/casos', item.id]">
+            <span class="pending-copy">
+              <strong>Caso {{ item.number }}</strong>
+              <small>{{ item.description }}</small>
+              <span class="pending-action">Ver expediente <span aria-hidden="true">→</span></span>
+            </span>
+            <span class="badge" [class.done]="item.done">{{ item.done ? 'Hecho' : 'Revisar' }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+    @if (!pending().length) {
+      <p class="notice empty">No hay expedientes pendientes.</p>
+    }
+  </section>
+</div>

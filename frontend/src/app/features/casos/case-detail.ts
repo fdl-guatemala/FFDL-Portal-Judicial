@@ -371,6 +371,7 @@ export class CaseDetail {
   caseValue(caso: CasoDto, key: string): string {
     if (key === 'juzgadoId' && !caso.juzgadoId) return caso.juzgado ?? 'Sin dato';
     const value = caso[key as keyof CasoDto];
+    if (value == null && ['cancelado', 'transaccion', 'estadoId'].includes(key)) return 'Sin información';
     if (value == null || value === '') return 'Sin dato';
     if (typeof value === 'boolean') return value ? 'Sí' : 'No';
     if (key.startsWith('fecha') || key === 'actualizadoEn') return this.date(String(value));

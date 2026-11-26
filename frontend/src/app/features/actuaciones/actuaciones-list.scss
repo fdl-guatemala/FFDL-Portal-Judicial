@@ -1,52 +1,73 @@
 @use '../../components/action-buttons' as buttons;
 @include buttons.actions;
 
+// Tokens locales estáticos: no necesitan variables CSS en tiempo de ejecución.
+$primary: #00234b;
+$text: #172b47;
+$muted: #526581;
+$border: #dfe6ef;
+
 :host {
-  --primary: #00234b;
-  --text: #172b47;
-  // Accessible adaptation of Figma's #64748b on the #f4f6fa page/striped rows.
-  --muted: #617187;
-  --border: #dfe6ef;
   display: block;
-  color: var(--text);
+  min-width: 0;
+  container-type: inline-size;
+  color: $text;
 }
 
 .filter-card,
 .feedback {
-  padding: 12px 19px 20px;
+  padding: 18px 20px;
   background: #fff;
-  border: 1px solid var(--border);
+  border: 1px solid $border;
   border-radius: 11px;
 }
 .filter-card {
   margin: 0 0 28px;
 }
-.filter-actions {
+.filter-actions,
+.history-heading {
   display: flex;
+  flex-wrap: wrap;
+}
+.filter-actions {
+  gap: 12px;
   justify-content: flex-end;
   margin-top: 14px;
 }
 .more-toggle {
   width: 100%;
 }
+.action-button {
+  max-width: 100%;
+  text-align: center;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.action-button.primary:hover {
+  background: #173d68;
+}
+.action-button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+.table-wrap:focus-visible {
+  outline: 3px solid #285e9a;
+  outline-offset: 2px;
+}
 .secondary-filters[hidden] {
   display: none;
 }
+.primary-filters,
 .secondary-filters {
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
+  display: grid;
+  align-items: end;
+  gap: 16px;
 }
 .primary-filters {
-  display: grid;
-  grid-template-columns: minmax(240px, 2fr) repeat(3, minmax(125px, 1fr)) minmax(130px, 0.9fr);
-  align-items: end;
-  gap: 18px;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) minmax(0, 0.95fr);
 }
 .secondary-filters {
-  display: grid;
-  grid-template-columns: 1.5fr 1.5fr 1fr;
-  align-items: end;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  padding-top: 18px;
+  border-top: 1px solid $border;
   margin-top: 16px;
 }
 label {
@@ -54,8 +75,8 @@ label {
   flex-direction: column;
   min-width: 0;
   gap: 6px;
-  color: var(--muted);
-  font-size: 11px;
+  color: $muted;
+  font-size: 12px;
   line-height: 18px;
 }
 input,
@@ -64,21 +85,37 @@ select {
   min-width: 0;
   min-height: 41px;
   padding: 9px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid #8494aa;
   border-radius: 7px;
   background: #f5f7fb;
-  color: var(--text);
-  font-size: 12px;
+  color: $text;
+  font-size: 13px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+input:hover,
+select:hover {
+  border-color: #526581;
+}
+input:focus-visible,
+select:focus-visible {
+  background: #fff;
 }
 .feedback {
-  margin-top: 20px;
+  margin: 0 0 24px;
+  border-left: 4px solid $primary;
+  font-size: 14px;
+}
+.feedback[aria-label='Error de consulta'] {
+  border-left-color: #8c2020;
+  background: #fff5f5;
+}
+app-message {
+  color: #8c2020;
 }
 .history {
-  margin-top: 20px;
+  margin: 0;
 }
 .history-heading {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 8px 20px;
@@ -86,24 +123,28 @@ select {
 }
 h2 {
   margin: 0;
-  color: var(--primary);
+  color: $primary;
   font-size: 18px;
   line-height: 25px;
 }
-.history-heading p {
-  margin: 0;
-  color: var(--muted);
+.history-heading p,
+.secondary,
+.scope-note {
+  color: $muted;
   font-size: 12px;
 }
-.table-wrap {
+.history-heading p {
   margin: 0;
-  border: 1px solid var(--border);
+}
+.table-wrap {
+  // styles.scss ya aporta overflow-x: auto; el bloque ocupa el ancho disponible.
+  margin: 0;
+  border: 1px solid $border;
   border-radius: 8px 8px 0 0;
 }
 table {
-  width: 100%;
-  min-width: 1080px;
-  border-collapse: collapse;
+  // El ancho al 100 %, border-collapse y la alineación se conservan desde styles.scss.
+  min-width: 1120px;
   table-layout: fixed;
 }
 caption {
@@ -115,9 +156,7 @@ caption {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.date-column {
-  width: 10%;
-}
+.date-column,
 .scope-column {
   width: 11%;
 }
@@ -125,37 +164,35 @@ caption {
   width: 12%;
 }
 .person-column {
-  width: 14%;
-}
-.description-column {
-  width: 22%;
-}
-.author-column {
   width: 13%;
 }
+.description-column {
+  width: 23%;
+}
+.author-column {
+  width: 10%;
+}
 .action-column {
-  width: 18%;
+  width: 20%;
 }
 th,
 td {
+  // Ver actuación fija la altura mínima efectiva, superior a los antiguos 66 px.
   border: 0;
-  text-align: left;
   overflow-wrap: anywhere;
 }
 th {
   height: 45px;
-  padding: 12px 11px;
+  padding: 14px;
   background: #eaf0f7;
-  color: var(--primary);
+  color: $primary;
   font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
+  font-weight: 600;
+  line-height: 1.5;
 }
 td {
-  height: 66px;
   padding: 18px 14px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text);
+  border-bottom: 1px solid $border;
   font-size: 14px;
   line-height: 18px;
   vertical-align: middle;
@@ -172,14 +209,15 @@ tbody tr:nth-child(even) {
   // Same row interaction as casos/components/expedientes-table.ts.
   transition: background-color 0.12s ease;
 }
-tbody tr.actuation-row:hover,
-tbody tr.actuation-row:focus-within {
+.actuation-row:hover,
+.actuation-row:focus-within {
   background: #edf3fa;
-  // Resumen's secondary text color preserves AA contrast on the hover background.
-  --muted: #526581;
 }
 @media (prefers-reduced-motion: reduce) {
-  .actuation-row {
+  .actuation-row,
+  .action-button,
+  input,
+  select {
     transition: none;
   }
 }
@@ -188,7 +226,6 @@ tbody tr.actuation-row:focus-within {
   outline-offset: -3px;
 }
 .case-link {
-  font-weight: 700;
   text-decoration: none;
 }
 .case-link::after {
@@ -197,80 +234,82 @@ tbody tr.actuation-row:focus-within {
   inset: 0;
   z-index: 1;
 }
-.row-actions .action-button {
+.row-actions a {
   position: relative;
   z-index: 2;
-  margin: 3px 0;
+  margin: 4px 0;
   padding-inline: 10px;
 }
-.row-actions .action-button + .action-button {
+.row-actions a + a {
   margin-left: 6px;
 }
 time {
-  color: var(--primary);
-  font-weight: 700;
+  color: $primary;
   white-space: nowrap;
 }
+.case-link,
+time,
+.scope-badge {
+  font-weight: 700;
+}
 a {
-  color: var(--text);
+  color: $text;
 }
 .description {
-  white-space: pre-wrap;
+  // styles.scss conserva white-space: pre-wrap y los saltos de línea.
+  line-height: 1.65;
 }
 .secondary {
   display: block;
-  color: var(--muted);
-  font-size: 11px;
   margin-top: 3px;
 }
 .scope-badge {
   display: inline-block;
-  width: 100%;
-  max-width: 136px;
-  padding: 5px 10px;
-  border-radius: 13px;
+  max-width: 100%;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 999px;
   background: #fff5d7;
-  color: #956000;
+  color: #835300;
   font-size: 11px;
   line-height: 17px;
-  font-weight: 700;
   text-transform: uppercase;
 }
 .scope-badge.individual {
   background: #e2f5ed;
-  color: #177a62;
+  color: #14634c;
 }
 .empty-state {
   height: 100px;
   text-align: center;
+  color: $muted;
 }
 .scope-note {
   margin: 16px 20px;
-  color: var(--muted);
-  font-size: 12px;
   line-height: 20px;
 }
-@media (max-width: 1200px) {
+@container (max-width: 1050px) {
   .primary-filters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   app-search-bar {
     grid-column: span 2;
   }
 }
-@media (max-width: 900px) {
-  :host {
-    padding: 0;
-  }
+@container (max-width: 650px) {
   .primary-filters,
   .secondary-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  app-search-bar,
+  .secondary-filters label:last-child {
+    grid-column: 1 / -1;
+  }
 }
-@media (max-width: 500px) {
+@container (max-width: 420px) {
   .primary-filters,
   .secondary-filters {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   app-search-bar {
     grid-column: auto;
@@ -280,5 +319,8 @@ a {
   }
   .scope-note {
     margin-inline: 0;
+  }
+  .filter-actions .action-button {
+    width: 100%;
   }
 }

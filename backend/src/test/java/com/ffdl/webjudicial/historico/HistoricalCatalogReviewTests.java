@@ -1,0 +1,37 @@
+package com.ffdl.webjudicial.historico;
+
+import java.time.Instant;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.apache.poi.ss.usermodel.CellType;
+import com.ffdl.webjudicial.historico.service.HistoricalCatalogReview;
+import com.ffdl.webjudicial.historico.service.HistoricalCatalogReview.*;
+import com.ffdl.webjudicial.historico.dto.HistoricalEligibilityInputs.CatalogSnapshot;
+import static com.ffdl.webjudicial.historico.dto.HistoricalPlanningInputs.hash;
+import static org.assertj.core.api.Assertions.*;
+
+class HistoricalCatalogReviewTests {
+    final HistoricalCatalogReview service=new HistoricalCatalogReview();final String source=hash("synthetic-workbook");
+    final String a=hash("validated-case"),b=hash("review-case");
+    CatalogSnapshot db(boolean current,Map<Integer,String> rows){return new CatalogSnapshot(hash("synthetic-db"),Instant.parse("2026-11-19T00:00:00Z"),current,Map.of("juzgados",rows));}
+    Usage use(String id,boolean valid){return new Usage(id,1,id.equals(a)?2:3,id.equals(a)?"E2":"E3",valid);}
+    Proposal proposal(String ref,String value,String id,boolean valid){return new Proposal(ref,"juzgados",value,CellType.STRING,List.of(use(id,valid)));}
+    List<Decision> review(Proposal...p){return service.review(source,List.of(p),db(true,Map.of()),Set.of("juzgados"));}
+    CaseFacts facts(String id,boolean valid,List<String> refs,List<String> extra){return new CaseFacts(id,valid,"VALIDATED_PENDING_PERSISTENCE",refs,List.of(),extra);}
+    @Test void formatoSeguroNoCambiaNombreAcentosNiPuntuacion(){assertThat(service.display("  Juzgado\u00a0  PRÍMERO - Civil  ")).isEqualTo("Juzgado PRÍMERO - Civil");}
+    @Test void variantesSonDosDecisionesSinFusionNiIds(){var r=review(proposal("PROPOSAL-001","Juzgado Sintético",a,true),proposal("PROPOSAL-002","JUZGADO SINTETICO",b,false));assertThat(r).allMatch(d->d.action()==Action.REVISION_MANUAL&&d.approvalRequired()&&d.existingCandidates().isEmpty());assertThat(r.get(0).variantRefs()).containsExactly("PROPOSAL-001","PROPOSAL-002");assertThat(r.get(0).proposal().ref()).isNotEqualTo(r.get(1).proposal().ref());}
+    @Test void reutilizaSoloIdExistenteComoCandidatoPendienteDeAprobacion(){var r=service.review(source,List.of(proposal("PROPOSAL-001","Juzgado sintetico",a,true)),db(true,Map.of(7,"Juzgado sintetico")),Set.of()).getFirst();assertThat(r.action()).isEqualTo(Action.REUTILIZAR);assertThat(r.existingCandidates()).containsExactly(7);assertThat(r.approvalRequired()).isTrue();}
+    @Test void crearEsUnaPropuestaSinNumeroFicticio(){var d=review(proposal("PROPOSAL-001","Juzgado unico",a,true)).getFirst();assertThat(d.action()).isEqualTo(Action.CREAR);assertThat(d.existingCandidates()).isEmpty();assertThat(d.approvalRequired()).isTrue();}
+    @Test void formulaPermaneceManualEnCualquierEscenario(){var p=new Proposal("PROPOSAL-001","juzgados","'Ficha'!E7",CellType.FORMULA,List.of(use(a,true)));var d=review(p);assertThat(d.getFirst().action()).isEqualTo(Action.REVISION_MANUAL);assertThat(d.getFirst().proposedDisplay()).isEmpty();for(var scenario:Scenario.values())assertThat(service.simulate(List.of(facts(a,true,List.of(p.ref()),List.of())),d,scenario).getFirst().catalogsWouldResolve()).isFalse();}
+    @Test void ausenciaOpcionalSeDistingueDeObligatoriaYDeMarcador(){var p=proposal("PROPOSAL-001","",a,true);assertThat(review(p).getFirst().action()).isEqualTo(Action.CONSERVAR_NULL);assertThat(service.review(source,List.of(p),db(true,Map.of()),Set.of()).getFirst().action()).isEqualTo(Action.REVISION_MANUAL);assertThat(review(proposal("PROPOSAL-002","?",b,false)).getFirst().action()).isEqualTo(Action.REVISION_MANUAL);var absent=proposal("PROPOSAL-003","",b,false);assertThat(service.simulate(List.of(facts(b,false,List.of(absent.ref()),List.of())),review(absent),Scenario.VALIDATED_PRIORITY_REVIEWED).getFirst().catalogsWouldResolve()).isTrue();}
+    @Test void cuentaExpedientesDistintosYSeparaPrioridades(){var p=new Proposal("PROPOSAL-001","juzgados","Compartido",CellType.STRING,List.of(use(a,true),use(a,true),use(b,false)));var d=review(p).getFirst();assertThat(d.allCases()).isEqualTo(2);assertThat(d.validatedCases()).isEqualTo(1);assertThat(d.reviewCases()).isEqualTo(1);assertThat(d.priority()).isEqualTo("A_NEEDED_BY_VALIDATED");assertThat(review(proposal("PROPOSAL-002","Exclusivo",b,false)).getFirst().priority()).isEqualTo("B_ONLY_REVIEW");}
+    @Test void capturaAntiguaNoPermiteNiReutilizarNiCrearSimbolicamente(){var p=proposal("PROPOSAL-001","Juzgado",a,true);var d=service.review(source,List.of(p),db(false,Map.of(7,"Juzgado")),Set.of("juzgados"));assertThat(d.getFirst().action()).isEqualTo(Action.REVISION_MANUAL);assertThat(service.simulate(List.of(facts(a,true,List.of(p.ref()),List.of())),d,Scenario.ALL_LITERALS_REVIEWED).getFirst().catalogsWouldResolve()).isFalse();}
+    @Test void catalogosResueltosNoEliminanOtrasDecisiones(){var p=proposal("PROPOSAL-001","Juzgado",a,true);var s=service.simulate(List.of(facts(a,true,List.of(p.ref()),List.of("GROUP_RELATION_DECISION_REQUIRED"))),review(p),Scenario.UNAMBIGUOUS_ONLY).getFirst();assertThat(s.catalogsWouldResolve()).isTrue();assertThat(s.potentialReady()).isFalse();assertThat(s.nonCatalogIssues()).containsExactly("GROUP_RELATION_DECISION_REQUIRED");}
+    @Test void potencialReadyNoModificaElEstadoReal(){var p=proposal("PROPOSAL-001","Juzgado",a,true);var s=service.simulate(List.of(facts(a,true,List.of(p.ref()),List.of())),review(p),Scenario.UNAMBIGUOUS_ONLY).getFirst();assertThat(s.potentialReady()).isTrue();assertThat(s.actualStatus()).isEqualTo("VALIDATED_PENDING_PERSISTENCE");}
+    @Test void incidenciaIndividualPermaneceAunqueSeResuelvanCatalogos(){var p=proposal("PROPOSAL-001","Juzgado",b,false);var c=new CaseFacts(b,false,"REVIEW_SOURCE",List.of(p.ref()),List.of("FINANCIAL_DISCREPANCY"),List.of());assertThat(service.simulate(List.of(c),review(p),Scenario.ALL_LITERALS_REVIEWED).getFirst().potentialReady()).isFalse();}
+    @Test void variantesSoloSeResuelvenEnEscenarioExplicitoDeRevision(){var p=proposal("PROPOSAL-001","Juzgado",a,true);var q=proposal("PROPOSAL-002","JUZGADO",b,false);var d=review(p,q);var cases=List.of(facts(a,true,List.of(p.ref()),List.of()),facts(b,false,List.of(q.ref()),List.of()));assertThat(service.simulate(cases,d,Scenario.UNAMBIGUOUS_ONLY)).noneMatch(Simulation::catalogsWouldResolve);assertThat(service.simulate(cases,d,Scenario.VALIDATED_PRIORITY_REVIEWED)).filteredOn(Simulation::catalogsWouldResolve).singleElement().satisfies(s->assertThat(s.sourceId()).isEqualTo(a));}
+    @Test void ordenDeEntradaNoCambiaResultado(){var p=proposal("PROPOSAL-001","Uno",a,true);var q=proposal("PROPOSAL-002","Dos",b,false);assertThat(review(p,q)).isEqualTo(review(q,p));}
+    @Test void duplicadosYContradiccionesNoSeIgnoran(){var p=proposal("PROPOSAL-001","Uno",a,true);assertThatThrownBy(()->review(p,p)).isInstanceOf(IllegalArgumentException.class);assertThatThrownBy(()->review(p,proposal("PROPOSAL-002","Dos",a,true))).isInstanceOf(IllegalArgumentException.class);}
+    @Test void referenciaDesconocidaNoProducePotencialReady(){var p=proposal("PROPOSAL-001","Uno",a,true);assertThatThrownBy(()->service.simulate(List.of(facts(a,true,List.of("PROPOSAL-999"),List.of())),review(p),Scenario.UNAMBIGUOUS_ONLY)).isInstanceOf(IllegalArgumentException.class);}
+    @Test void diagnosticosNoIncluyenOriginalesSensibles(){var p=proposal("PROPOSAL-001","TextoPrivadoSintetico",a,true);assertThat(p.toString()+review(p)).doesNotContain("TextoPrivadoSintetico");}
+}

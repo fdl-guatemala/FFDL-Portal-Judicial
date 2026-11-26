@@ -1,0 +1,179 @@
+.paneles-columnas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+details {
+  min-width: 0;
+  border: 1px solid #dae5f1;
+  border-radius: 8px;
+}
+
+summary {
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #fff5d7;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.contenido-columnas {
+  padding: 12px;
+}
+
+.busqueda {
+  display: grid;
+  gap: 5px;
+  color: #435975;
+  font-size: 13px;
+}
+
+.busqueda input {
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid #c3d1e1;
+  border-radius: 7px;
+  padding: 6px 10px;
+  background: #f4f6fa;
+  color: #00234b;
+  font: inherit;
+}
+
+.acciones-columnas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 8px;
+}
+
+button {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid #c3d1e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #00234b;
+  font:
+    600 13px/1.4 Inter,
+    Arial,
+    sans-serif;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+button:hover:not([aria-disabled='true']) {
+  background: #edf3fa;
+}
+
+button[aria-disabled='true'] {
+  background: #f4f6fa;
+  color: #617187;
+  cursor: default;
+}
+
+:where(button, input, summary):focus-visible {
+  outline: 2px solid #175f9b;
+  outline-offset: 2px;
+}
+
+.disponibles,
+.orden-columnas {
+  max-height: 12rem;
+  overflow: auto;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 4px;
+}
+
+.opcion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 13px;
+}
+
+.opcion input {
+  flex-shrink: 0;
+  accent-color: #00234b;
+}
+
+.orden-columnas {
+  padding-inline-start: 2rem;
+  list-style: decimal;
+  font-size: 13px;
+}
+
+.orden-columnas li {
+  padding-inline-start: 3px;
+  border-bottom: 1px solid #e1e8f1;
+}
+
+.orden-columnas li.destino {
+  background: #fff5d7;
+  box-shadow: inset 0 -2px #a37a00;
+}
+
+.fila-columna,
+.nombre-columna {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.fila-columna {
+  padding-block: 4px;
+}
+
+.nombre-columna {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.asa {
+  display: grid;
+  flex: 0 0 28px;
+  height: 32px;
+  place-items: center;
+  color: #435975;
+  font-size: 17px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.asa:active {
+  cursor: grabbing;
+}
+
+.nota {
+  margin: 0 0 8px;
+  color: #526581;
+  font-size: 13px;
+}
+
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .paneles-columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}

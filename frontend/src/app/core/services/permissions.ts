@@ -49,6 +49,8 @@ export function permittedDestination(value: string | null, user: Profile): boole
   if (value === '/sucursales/correlativos') return user.rol === 'Admin';
   if (!value || /[\\\u0000-\u0020]/.test(value)) return false;
   const path = value.split(/[?#]/, 1)[0];
+  if (path === '/reportes') return readRecords(user);
+  if (path === '/auditoria/exportaciones') return user.rol === 'Admin';
   if (/^\/casos\/registrados\/[1-9]\d*\/editar$/.test(path)) return writeEntity(user, 'casos');
   if (/^\/casos\/registrados\/[1-9]\d*\/demandados\/[1-9]\d*\/editar$/.test(path))
     return writeEntity(user, 'demandados');

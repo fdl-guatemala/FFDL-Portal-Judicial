@@ -87,7 +87,7 @@ describe('Tabla compacta y navegación real', () => {
     expect(f.nativeElement.querySelector('caption')?.textContent).toContain('una fila por caso');
     expect(f.nativeElement.querySelectorAll('th[scope="col"]').length).toBe(4);
   });
-  it('un estado ausente conserva Sin dato sin asignarle un estado ficticio', () => {
+  it('un estado ausente muestra Sin información sin asignarle estado ni color de cancelado', () => {
     const f = mount();
     f.componentRef.setInput('rows', [
       {
@@ -101,8 +101,8 @@ describe('Tabla compacta y navegación real', () => {
     ]);
     f.detectChanges();
     const badge = f.nativeElement.querySelector('.state-badge') as HTMLElement;
-    expect(badge.textContent?.trim()).toBe('Sin dato');
-    expect(badge.classList.contains('state-cancelled')).toBe(true);
+    expect(badge.textContent?.trim()).toBe('Sin información');
+    expect(badge.classList.contains('state-cancelled')).toBe(false);
     expect(badge.textContent).not.toContain('Cancelado');
   });
   it.each([

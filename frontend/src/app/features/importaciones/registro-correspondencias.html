@@ -1,0 +1,62 @@
+<section class="import-stages" aria-labelledby="decisiones-titulo">
+  <h3 id="decisiones-titulo">Registro de decisiones de laboratorio</h3>
+  <app-message [text]="error()" [error]="true" />
+  <app-message [text]="estado()" />
+  @if (propuesta()) {
+    <button type="button" class="import-action" [disabled]="guardando()" (click)="iniciar('PROPOSE')">Guardar propuesta</button>
+  }
+  @if (pendiente(); as confirmacion) {
+    <form (submit)="$event.preventDefault(); confirmar()">
+      <h4>{{ acciones[confirmacion.operation] }}</h4>
+      <p>Destino ID {{ confirmacion.destinationId }} · {{ confirmacion.cellIds.length }} celdas</p>
+      <ol class="structure-list">
+        @for (celda of confirmacion.cellIds; track celda) { <li>Referencia del análisis {{ celda }}</li> }
+      </ol>
+      <label for="motivo-correspondencia">Motivo obligatorio</label>
+      <p id="motivo-ayuda">Describa el motivo sin incluir datos personales.</p>
+      <textarea id="motivo-correspondencia" #texto rows="3" maxlength="300" required
+        aria-describedby="motivo-ayuda" [value]="motivo()" [disabled]="guardando()" (input)="cambiarMotivo(texto.value)"></textarea>
+      <div class="import-controls">
+        <button type="submit" class="import-action primary" [disabled]="guardando() || !motivo().trim()">Confirmar {{ acciones[confirmacion.operation].toLowerCase() }}</button>
+        <button type="button" class="import-action" [disabled]="guardando()" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+  @if (leyendo()) { <app-message text="Consultando historial…" /> }
+  <div [attr.aria-busy]="leyendo()">
+    @for (registro of historial(); track registro.id) {
+      <article class="alcance-revision">
+        <h4>{{ estados[registro.state] }}</h4>
+        <p>Destino ID {{ registro.destinationId }} · {{ registro.cellIds.length }} celdas</p>
+        @if (registro.state === 'APPROVED' && !registro.applicable) { <p>Evidencia de continuidad no vigente.</p> }
+        <details>
+          <summary>Ver historial del grupo</summary>
+          <ul class="structure-list">
+            @for (evento of registro.events; track $index) {
+              <li>{{ estados[evento.state] }} · Usuario {{ evento.actorId }} · {{ evento.at | date:'dd/MM/yyyy HH:mm':'-0600' }}
+                <p>{{ evento.reason }}</p></li>
+            }
+          </ul>
+        </details>
+        @if (registro.state === 'PROPOSED') {
+          <button type="button" class="import-action" [disabled]="guardando()" (click)="iniciar('APPROVE', registro)">Aprobar</button>
+          <button type="button" class="import-action" [disabled]="guardando()" (click)="iniciar('REJECT', registro)">Rechazar</button>
+        }
+        @if (registro.state === 'APPROVED') {
+          <button type="button" class="import-action" [disabled]="guardando()" (click)="iniciar('REVOKE', registro)">Revocar grupo</button>
+        }
+      </article>
+    } @empty {
+      @if (!leyendo() && !error()) { <p>Esta página no contiene decisiones accesibles.</p> }
+    }
+  </div>
+  <div class="import-controls">
+    @if (pagina() > 0) {
+      <button type="button" class="import-action" [disabled]="leyendo()" (click)="cargar(pagina() - 1)">Anterior</button>
+    }
+    @if (historial().length === 20) {
+      <button type="button" class="import-action" [disabled]="leyendo()" (click)="cargar(pagina() + 1)">Siguiente</button>
+    }
+    <button type="button" class="import-action" [disabled]="leyendo() || guardando()" (click)="cargar(0)">Actualizar historial</button>
+  </div>
+</section>

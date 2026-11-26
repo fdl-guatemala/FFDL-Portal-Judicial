@@ -1,0 +1,18 @@
+﻿{
+    "scenario":  "H2A.1_REQUIREMENTS_ONLY_NOT_APPLIED",
+    "mode":  "DRY_RUN",
+    "snapshot":  "58fb28cf8f3cd2078ebe65aeedbbe925677f00bcbddaa516f7c3d2a09c71c47d",
+    "baseline_csv_sha256":  "3cc91d8f3b901aee8ed719c0f193c88b1a7bb8bc6fa16adba0f56d7c7efeae96",
+    "cases":  41,
+    "valid_dates_preserved":  8,
+    "missing_dates_allowed":  33,
+    "affected_still_blocked":  30,
+    "affected_still_review":  3,
+    "blocked_before":  35,
+    "blocked_proposed":  35,
+    "review_before":  6,
+    "review_proposed":  6,
+    "newly_ready":  0,
+    "database_writes":  0,
+    "original_unchanged":  true
+}
