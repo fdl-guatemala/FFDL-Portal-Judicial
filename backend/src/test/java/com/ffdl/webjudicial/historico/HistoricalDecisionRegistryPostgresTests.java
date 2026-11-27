@@ -67,11 +67,15 @@ class HistoricalDecisionRegistryPostgresTests {
             Files.writeString(generation, anchored);
             boolean migrationLab = "true".equals(System.getenv("FFDL_IMPORTACIONES7B_TEST"));
             if (migrationLab) setupMigration(pg, fixture, anchored.substring(anchored.lastIndexOf('|') + 1));
+            boolean resolutionLab = migrationLab && "true".equals(System.getenv("FFDL_IMPORTACIONES7E_TEST"));
+            if (resolutionLab) setupResolution(pg, fixture);
+            boolean partiesLab = migrationLab && "true".equals(System.getenv("FFDL_IMPORTACIONES7F_TEST"));
+            if (partiesLab) setupParties(pg, fixture);
             var pendingKey = temporary.resolve("pending-key.txt");
             byte[] keyBytes = new byte[32];
             new java.security.SecureRandom().nextBytes(keyBytes);
             Files.writeString(pendingKey, Base64.getEncoder().encodeToString(keyBytes));
-            byte[] workbook = book(migrationLab);
+            byte[] workbook = book(migrationLab, partiesLab);
             var mappings = List.of(new Mapping("Alfa", 901, "A"), new Mapping("Beta", 902, "B"));
             var manifest = new Manifest(List.of(new AuthorizedFile(
                     HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(workbook)), "Resumen", mappings)));
@@ -87,6 +91,7 @@ class HistoricalDecisionRegistryPostgresTests {
                     "--historico.preview.branch-scope.enabled=true", "--historico.preview.catalog-comparison.enabled=true",
                     "--historico.decisions.enabled=true", "--historico.decisions.generation-file=" + generation,
                     "--historico.migration.lab-enabled=" + migrationLab,
+                    "--historico.migration.pending-resolution-lab-enabled=" + resolutionLab,
                     "--historico.migration.pending-key-file=" + pendingKey,
                     "--historico.preview.branch-scope.manifest=" + JSON.writeValueAsString(manifest),
                     "--app.security.session.local-http=false", "--server.servlet.session.cookie.name=__Host-FFDL-SESSION",
@@ -97,10 +102,13 @@ class HistoricalDecisionRegistryPostgresTests {
                 var assistant = actor(http, server, "asistente", password, workbook);
                 var lawyer = actor(http, server, "asesor", password, workbook);
                 var beta = actor(http, server, "beta", password, workbook);
-                if (migrationLab)
+                if (partiesLab)
+                    exerciseParties(fixture, password, http, server, admin, assistant, workbook);
+                else if (migrationLab)
                     exerciseMigration(pg, fixture, jdbc, password, base, generation, anchored, pendingKey,
                             http, server, admin, assistant, beta, workbook);
                 else exercise(pg, fixture, jdbc, password, base, generation, anchored, http, server, admin, assistant, lawyer, beta);
+                if (resolutionLab) exerciseResolution(fixture, http, server, admin, assistant, beta);
             }
             if (!migrationLab) assertThat(dump(pg, base)).isEqualTo(judicial);
         }
@@ -220,7 +228,7 @@ class HistoricalDecisionRegistryPostgresTests {
         assertThat(ready.path("actionsToPreserve").asInt()).isEqualTo(4);
         assertThat(ready.path("blockers").size()).isZero();
         assertThat(ready.path("units").get(2).path("blockers").valueStream().map(JsonNode::asString))
-                .contains("PARTY_OR_AMOUNTS_UNVERIFIED", "JUDICIAL_FLAG_UNVERIFIED:con_lugar");
+                .contains("PARTY_OR_AMOUNTS_UNVERIFIED").doesNotContain("JUDICIAL_FLAG_UNVERIFIED:con_lugar");
         var request = migrationRequest(ready);
         migrationPost(http, server, admin, request, 403);
         fixture.update("""
@@ -362,6 +370,7 @@ class HistoricalDecisionRegistryPostgresTests {
             } finally { Files.writeString(generation, anchored); }
         }
         assertThat(count(fixture, "historico7b.caso_importado")).isEqualTo(2);
+        verifyInitialFlags(fixture, 2, false);
         assertThat(count(fixture, "historico7b.demandado_importado")).isEqualTo(2);
         assertThat(count(fixture, "historico7b.actuacion_importada")).isOne();
         verifyPending(fixture, http, server, admin, assistant, beta, pendingKey, sha);
@@ -465,6 +474,300 @@ class HistoricalDecisionRegistryPostgresTests {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
         assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
         return JSON.readTree(response.body());
+    }
+
+    private static void exerciseParties(JdbcTemplate fixture, String password, HttpClient http, URI server,
+                                        Actor admin, Actor assistant, byte[] workbook) throws Exception {
+        assertThat(send(http, server, analysis(assistant) + "/migracion-laboratorio", assistant.cookies(), null, null)
+                .statusCode()).isEqualTo(403);
+        var details = get(http, server, admin, "/1");
+        var proposal = post(http, server, admin, 1, command("PROPOSE", null, details), 200);
+        post(http, server, admin, 1, command("APPROVE", proposal, details), 200);
+        var unproven = migrationPlan(http, server, admin);
+        assertBlocker(unproven, 1, "INDIVIDUAL_PARTY_EVIDENCE_REQUIRED");
+        String sha = unproven.path("sha256").asString();
+        fixture.update("""
+                insert into historico7b.permiso(actor_id,generacion,vigente)
+                select u.id,g.valor,true from public.usuarios u cross join historico7b.generacion g
+                where u.correo in ('admin@example.test','admin2@example.test')
+                """);
+        int existing = fixture.queryForObject("insert into public.grupos(codigo,nombre) values ('LAB-EXISTE','Grupo sintético') returning id", Integer.class);
+        int occupied = fixture.queryForObject("insert into public.grupos(codigo) values ('LAB-OCUPADO') returning id", Integer.class);
+        fixture.update("update public.casos set grupo_id=? where correlativo=1", occupied);
+        // The same correlativo is permitted in a different branch.
+        fixture.update("insert into public.casos(sucursal_id,correlativo) values (901,102)");
+        var importedAction = JSON.readTree(send(http, server, analysis(admin) + "/actuaciones", admin.cookies(), null, null).body())
+                .path("items").valueStream().filter(row -> row.path("caseNumber").asInt() == 1 &&
+                        row.path("status").asString().equals("ASSOCIATED")).findFirst().orElseThrow();
+        fixture.update("""
+                insert into historico7b.autoria(origen,autor_id,evidencia)
+                select ?,id,repeat('a',64) from public.usuarios where correo='asesor@example.test'
+                """, HistoricalPlanningInputs.hash(sha + ":action:" + importedAction.path("origin").path("sheet").asInt() +
+                ":" + importedAction.path("origin").path("row").asInt()));
+        var origins = new HashMap<Integer, String>();
+        for (int number : List.of(1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13)) {
+            int row = number + 1;
+            String origin = HistoricalPlanningInputs.hash(sha + ":case:1:" + row);
+            origins.put(number, origin);
+            String list = HistoricalPlanningInputs.hash(origin + ":parties:1:" + row + "\0Persona Alfa\0Persona Beta");
+            String decision = switch (number) {
+                case 2, 10 -> "GRUPO_EXISTENTE";
+                case 3 -> "GRUPO_NUEVO";
+                case 7 -> "GRUPO_PENDIENTE";
+                default -> "SIN_GRUPO";
+            };
+            String group = switch (number) {
+                case 2 -> "LAB-EXISTE";
+                case 3 -> "LAB-NUEVO";
+                case 10 -> "LAB-OCUPADO";
+                default -> null;
+            };
+            Integer id = number == 2 ? Integer.valueOf(existing) : number == 10 ? Integer.valueOf(occupied) : null;
+            fixture.update("""
+                    insert into historico7b.unidad_acreditada
+                    select ?,valor,?,?,repeat('b',64),?,?,?,? from historico7b.generacion
+                    """, origin, number == 2 || number == 8 || number == 10 ? 902 : 901, list, decision, group, id,
+                    group == null ? null : "c".repeat(64));
+            fixture.update("insert into historico7b.integrante_acreditado values (?,1,repeat('d',64),repeat('a',64),70,8,4,1,2,2,175)",
+                    origin);
+            if (number != 11)
+                fixture.update("insert into historico7b.integrante_acreditado values (?,2,?,repeat('b',64),?::numeric,2,1,3,1,0,80)",
+                        origin, (number == 6 ? "d" : "e").repeat(64), number == 9 ? "25" : number == 12 ? "30.001" : "30");
+        }
+        var ready = migrationPlan(http, server, admin);
+        assertThat(ready.path("units").valueStream().filter(unit -> unit.path("status").asString().equals("READY"))
+                .map(unit -> unit.path("number").asInt())).containsExactly(1, 2, 3);
+        assertBlocker(ready, 4, "INDIVIDUAL_PARTY_EVIDENCE_REQUIRED");
+        assertBlocker(ready, 5, "PARTY_LIST_INCOMPLETE_OR_GROUP_LABEL");
+        assertBlocker(ready, 6, "DUPLICATE_PARTY_IDENTITY");
+        assertBlocker(ready, 7, "GROUP_RULE_OR_EVIDENCE_REQUIRED");
+        assertBlocker(ready, 8, "PARTY_EVIDENCE_CONTEXT_UNVERIFIED");
+        assertBlocker(ready, 9, "INDIVIDUAL_AMOUNTS_CONTRADICT_CASE");
+        assertBlocker(ready, 10, "GROUP_DESTINATION_UNVERIFIED_OR_ASSIGNED");
+        assertBlocker(ready, 11, "INDIVIDUAL_PARTY_SET_UNVERIFIED");
+        assertBlocker(ready, 12, "INDIVIDUAL_AMOUNTS_INVALID");
+        assertBlocker(ready, 13, "CASE_RELATIONSHIP_CONFLICT");
+        assertThat(ready.path("actionsToImport").asInt()).isOne();
+        assertThat(ready.path("actionsToPreserve").asInt()).isEqualTo(4);
+
+        var stale = migrationRequest(ready);
+        fixture.update("update historico7b.integrante_acreditado set evidencia=repeat('f',64) where caso_origen=? and orden=2", origins.get(1));
+        assertThat(migrationPost(http, server, admin, stale, 409).path("code").asString()).isEqualTo("MIGRATION_PLAN_CHANGED");
+        fixture.update("update historico7b.unidad_acreditada set grupo_codigo='LAB-EXISTE' where origen=?", origins.get(3));
+        var conflictingGroups = migrationPlan(http, server, admin);
+        assertBlocker(conflictingGroups, 2, "GROUP_SOURCE_CONFLICT");
+        assertBlocker(conflictingGroups, 3, "GROUP_SOURCE_CONFLICT");
+        fixture.update("update historico7b.unidad_acreditada set grupo_codigo='LAB-NUEVO' where origen=?", origins.get(3));
+        fixture.update("insert into public.casos(sucursal_id,correlativo) values (901,101)");
+        assertBlocker(migrationPlan(http, server, admin), 1, "CORRELATIVE_CONFLICT");
+        fixture.update("delete from public.casos where sucursal_id=901 and correlativo=101");
+        fixture.update("update public.demandados set referencia_origen=?", HistoricalPlanningInputs.hash(origins.get(1) + ":party:2"));
+        assertBlocker(migrationPlan(http, server, admin), 1, "PARTY_ORIGIN_ALREADY_USED");
+        fixture.update("update public.demandados set referencia_origen=null");
+
+        var before = List.of(judicialRows(fixture, "casos"), judicialRows(fixture, "demandados"),
+                judicialRows(fixture, "grupos"), judicialRows(fixture, "actuaciones"));
+        ready = migrationPlan(http, server, admin);
+        for (String table : List.of("public.demandados", "public.auditoria")) {
+            String condition = table.endsWith("demandados") ? "nombre <> 'Persona Beta'" : "accion <> 'IMPORTAR_H2B'";
+            fixture.execute("alter table " + table + " add constraint synthetic_7f_failure check(" + condition + ")");
+            try {
+                var failed = migrationRequest(ready);
+                assertThat(migrationPost(http, server, admin, failed, 503).path("code").asString()).isEqualTo("MIGRATION_ROLLED_BACK");
+                assertThat(migrationReceipt(http, server, admin, failed, 200).path("status").asString()).isEqualTo("FAILED");
+                assertThat(List.of(judicialRows(fixture, "casos"), judicialRows(fixture, "demandados"),
+                        judicialRows(fixture, "grupos"), judicialRows(fixture, "actuaciones"))).isEqualTo(before);
+                assertThat(count(fixture, "historico7b.unidad_importada")).isZero();
+                assertThat(count(fixture, "historico7b.actuacion_pendiente")).isZero();
+            } finally {
+                fixture.execute("alter table " + table + " drop constraint synthetic_7f_failure");
+            }
+        }
+        var admin2 = actor(http, server, "admin2", password, workbook);
+        var request = migrationRequest(ready);
+        var concurrent = migrationRequest(migrationPlan(http, server, admin2));
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var one = pool.submit(() -> migrationSend(http, server, admin, request));
+            var two = pool.submit(() -> migrationSend(http, server, admin2, concurrent));
+            var a = one.get();
+            var b = two.get();
+            assertThat(List.of(a.statusCode(), b.statusCode())).as(a.body() + " " + b.body()).containsExactlyInAnyOrder(200, 409);
+            boolean firstWon = a.statusCode() == 200;
+            var receipt = JSON.readTree(firstWon ? a.body() : b.body());
+            assertThat(receipt.path("actionsImported").asInt()).isOne();
+            assertThat(receipt.path("actionsPending").asInt()).isEqualTo(4);
+            assertThat(migrationPost(http, server, firstWon ? admin : admin2, firstWon ? request : concurrent, 200)).isEqualTo(receipt);
+        }
+        assertThat(fixture.queryForList("""
+                select c.correlativo || ':' || coalesce(g.codigo,'-') || ':' || d.capital || ':' || d.saldo_sistema || ':' || d.monto_demanda
+                from public.casos c join public.demandados d on d.caso_id=c.id left join public.grupos g on g.id=c.grupo_id
+                where d.origen_datos='HISTORICO' order by c.correlativo,d.nombre
+                """, String.class)).containsExactly("101:-:70.00:82.00:175.00", "101:-:30.00:33.00:80.00",
+                "102:LAB-EXISTE:70.00:82.00:175.00", "102:LAB-EXISTE:30.00:33.00:80.00",
+                "103:LAB-NUEVO:70.00:82.00:175.00", "103:LAB-NUEVO:30.00:33.00:80.00");
+        assertThat(count(fixture, "historico7b.unidad_importada")).isEqualTo(3);
+        verifyInitialFlags(fixture, 3, true);
+        assertThat(fixture.queryForObject("select count(*) from historico7b.demandado_importado where evidencia is not null", Integer.class))
+                .isEqualTo(6);
+        assertThat(fixture.queryForObject("select valor_nuevo->>'demandados' from public.auditoria where accion='IMPORTAR_H2B'",
+                String.class)).isEqualTo("6");
+        for (int index = 0; index < before.size(); index++) {
+            String table = List.of("casos", "demandados", "grupos", "actuaciones").get(index);
+            var preserved = new HashSet<JsonNode>();
+            JSON.readTree(judicialRows(fixture, table)).valueStream().forEach(preserved::add);
+            assertThat(JSON.readTree(before.get(index)).valueStream().allMatch(preserved::contains)).as(table).isTrue();
+        }
+    }
+
+    private static void assertBlocker(JsonNode plan, int unit, String blocker) {
+        assertThat(plan.path("units").get(unit - 1).path("blockers").valueStream().map(JsonNode::asString)).contains(blocker);
+    }
+
+    private static void verifyInitialFlags(JdbcTemplate fixture, int units, boolean columnsPresent) {
+        assertThat(fixture.queryForObject("""
+                select count(*) from historico7b.caso_importado h join public.casos c on c.id=h.caso_id
+                where c.archivado is false and c.transaccion is false and c.estado_id is null
+                """, Integer.class)).isEqualTo(units);
+        assertThat(fixture.queryForObject("""
+                select count(*) from public.casos where correlativo=1 and archivado is true and transaccion is true
+                """, Integer.class)).isOne();
+        var audit = JSON.readTree(fixture.queryForObject(
+                "select (valor_nuevo->'marcasJudiciales')::text from public.auditoria where accion='IMPORTAR_H2B'", String.class));
+        assertThat(audit.size()).isEqualTo(units);
+        audit.valueStream().forEach(unit -> {
+            for (String field : List.of("archivado", "transaccion")) {
+                assertThat(unit.path("valoresAplicados").path(field).asBoolean(true)).isFalse();
+                var original = unit.path("marcas").path(field);
+                if (columnsPresent) {
+                    assertThat(original.path("original").asString()).isEqualTo("X");
+                    assertThat(original.path("value").asBoolean()).isTrue();
+                } else {
+                    assertThat(original.path("cause").asString()).isEqualTo("COLUMN_ABSENT");
+                }
+            }
+        });
+    }
+
+    private static void exerciseResolution(JdbcTemplate fixture, HttpClient http, URI server, Actor admin,
+                                           Actor assistant, Actor beta) throws Exception {
+        int actionsBefore = count(fixture, "public.actuaciones");
+        String casesBefore = judicialRows(fixture, "casos");
+        String defendantsBefore = judicialRows(fixture, "demandados");
+        String queue = PATH + "/migracion-laboratorio/actuaciones-pendientes";
+        assertThat(pendingRequest(http, server, admin, queue + "/revision", 200).path("enabled").asBoolean()).isTrue();
+        var items = pendingRequest(http, server, assistant, queue, 200);
+        var target = items.valueStream().filter(item -> item.path("reason").asString().equals("AUTHOR_UNKNOWN"))
+                .findFirst().orElseThrow();
+        UUID id = UUID.fromString(target.path("id").asString());
+        int caseId = target.path("caseId").asInt();
+        String detail = queue + "/" + id;
+        String route = detail + "/revision";
+        int author = fixture.queryForObject("select id from public.usuarios where correo='asesor@example.test'", Integer.class);
+        int reviewer = fixture.queryForObject("select id from public.usuarios where correo='asistente@example.test'", Integer.class);
+        var original = pendingRequest(http, server, admin, detail, 200);
+        var orphan = pendingRequest(http, server, admin, queue, 200).valueStream()
+                .filter(item -> item.path("reason").asString().equals("ASSOCIATION_UNVERIFIED")).findFirst().orElseThrow();
+        String orphanRoute = queue + "/" + orphan.path("id").asString() + "/revision";
+        assertThat(pendingRequest(http, server, admin, orphanRoute, 200).path("blocker").asString())
+                .isEqualTo("PENDING_CASE_UNVERIFIED");
+        resolutionPost(http, server, admin, orphanRoute, resolve(UUID.randomUUID()), 409);
+        pendingRequest(http, server, assistant, orphanRoute, 404);
+        pendingRequest(http, server, beta, route, 404);
+        resolutionPost(http, server, beta, route, resolve(UUID.randomUUID()), 403);
+        assertThat(pendingRequest(http, server, assistant, route, 200).path("blocker").asString())
+                .isEqualTo("PENDING_AUTHOR_UNVERIFIED");
+        resolutionPost(http, server, assistant, route, resolve(UUID.randomUUID()), 409);
+        Map<String, Object> rejected = Map.of("requestId", UUID.randomUUID(), "decision", "RECHAZAR",
+                "reason", "AUTORIA_INSUFICIENTE", "confirmed", true);
+        var rejection = resolutionPost(http, server, assistant, route, rejected, 200);
+        assertThat(rejection.path("actionId").isNull()).isTrue();
+        assertThat(resolutionPost(http, server, assistant, route, rejected, 200)).isEqualTo(rejection);
+        assertThat(pendingRequest(http, server, assistant, route, 200).path("resolved").asBoolean()).isFalse();
+
+        var proof = UUID.randomUUID();
+        int unrelated = fixture.queryForObject("select id from public.casos where sucursal_id=902 and correlativo=102", Integer.class);
+        String register = """
+                insert into historico7b.actuacion_acreditacion(origen,referencia,generacion,caso_id,caso_version,sucursal_id,
+                 codigo_sucursal,autor_id,autor_version,prueba_vinculo,prueba_autoria,alcance)
+                select p.origen,?,g.valor,c.id,c.version,s.id,s.codigo,u.id,u.version,repeat('a',64),repeat('b',64),'EXPEDIENTE'
+                from historico7b.actuacion_pendiente p cross join historico7b.generacion g
+                join public.casos c on c.id=? join public.sucursales s on s.id=c.sucursal_id
+                join public.usuarios u on u.id=? where p.referencia=?
+                """;
+        fixture.update(register, proof, unrelated, author, id);
+        resolutionPost(http, server, assistant, route, resolve(proof), 409);
+        fixture.update("delete from historico7b.actuacion_acreditacion where referencia=?", proof);
+        fixture.update(register, proof, caseId, author, id);
+        var shown = pendingRequest(http, server, assistant, route, 200).path("proof");
+        assertThat(shown.path("authorId").asInt()).isEqualTo(author);
+        var fingerprint = shown.path("fingerprint").asString();
+        Map<String, Object> rejectProof = Map.of("requestId", UUID.randomUUID(), "decision", "RECHAZAR",
+                "reason", "EVIDENCIA_CONTRADICTORIA", "proofId", proof, "fingerprint", fingerprint, "confirmed", true);
+        resolutionPost(http, server, assistant, route, rejectProof, 200);
+        assertThat(resolutionPost(http, server, assistant, route, resolve(proof, fingerprint), 409).path("code").asString())
+                .isEqualTo("PENDING_PROOF_REJECTED");
+        fixture.update("update historico7b.actuacion_acreditacion set prueba_autoria=repeat('c',64) where referencia=?", proof);
+        resolutionPost(http, server, assistant, route, resolve(proof, fingerprint), 409);
+        var newFingerprint = pendingRequest(http, server, assistant, route, 200).path("proof").path("fingerprint").asString();
+        resolutionPost(http, server, assistant, route, resolve(UUID.randomUUID()), 409);
+        var noCsrf = new LinkedHashMap<>(assistant.cookies());
+        noCsrf.remove("__Host-XSRF-TOKEN");
+        assertThat(send(http, server, route, noCsrf, "application/json", JSON.writeValueAsBytes(resolve(proof))).statusCode())
+                .isEqualTo(403);
+        fixture.update("update historico7b.permiso set vigente=false where actor_id=?", reviewer);
+        resolutionPost(http, server, assistant, route, resolve(proof), 403);
+        fixture.update("update historico7b.permiso set vigente=true where actor_id=?", reviewer);
+
+        fixture.execute("alter table public.auditoria add constraint synthetic_7e_audit_failure check(accion <> 'REVISAR_H2B') not valid");
+        try { resolutionPost(http, server, assistant, route, resolve(proof, newFingerprint), 503); }
+        finally { fixture.execute("alter table public.auditoria drop constraint synthetic_7e_audit_failure"); }
+        assertThat(count(fixture, "public.actuaciones")).isEqualTo(actionsBefore);
+        assertThat(count(fixture, "historico7b.actuacion_pendiente_evento")).isEqualTo(2);
+        var one = resolve(proof, newFingerprint);
+        var two = resolve(proof, newFingerprint);
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = pool.submit(() -> send(http, server, route, assistant.cookies(), "application/json", JSON.writeValueAsBytes(one)));
+            var second = pool.submit(() -> send(http, server, route, admin.cookies(), "application/json", JSON.writeValueAsBytes(two)));
+            var a = first.get();
+            var b = second.get();
+            assertThat(List.of(a.statusCode(), b.statusCode())).as(a.body() + " " + b.body()).containsExactlyInAnyOrder(200, 409);
+            boolean assistantWon = a.statusCode() == 200;
+            var event = JSON.readTree(assistantWon ? a.body() : b.body());
+            assertThat(resolutionPost(http, server, assistantWon ? assistant : admin, route, assistantWon ? one : two, 200))
+                    .isEqualTo(event);
+            assertThat(event.path("authorId").asInt()).isEqualTo(author);
+            assertThat(event.path("reviewerId").asInt()).isNotEqualTo(author);
+            assertThat(fixture.queryForObject("select usuario_id from public.actuaciones where id=?", Integer.class,
+                    event.path("actionId").asInt())).isEqualTo(author);
+        }
+        assertThat(count(fixture, "public.actuaciones")).isEqualTo(actionsBefore + 1);
+        assertThat(count(fixture, "historico7b.actuacion_pendiente_evento")).isEqualTo(3);
+        assertThat(judicialRows(fixture, "casos")).isEqualTo(casesBefore);
+        assertThat(judicialRows(fixture, "demandados")).isEqualTo(defendantsBefore);
+        assertThat(fixture.queryForObject("select count(*) from public.auditoria where accion='REVISAR_H2B'", Integer.class)).isEqualTo(3);
+        assertThat(pendingRequest(http, server, assistant, route, 200).path("resolved").asBoolean()).isTrue();
+        assertThat(pendingRequest(http, server, admin, detail, 200)).isEqualTo(original);
+    }
+
+    private static String judicialRows(JdbcTemplate fixture, String table) {
+        return fixture.queryForObject("select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb)::text from public." + table + " t",
+                String.class);
+    }
+
+    private static Map<String, Object> resolve(UUID proof) {
+        return resolve(proof, "0".repeat(64));
+    }
+
+    private static Map<String, Object> resolve(UUID proof, String fingerprint) {
+        return Map.of("requestId", UUID.randomUUID(), "decision", "MIGRAR", "proofId", proof,
+                "fingerprint", fingerprint, "confirmed", true);
+    }
+
+    private static JsonNode resolutionPost(HttpClient http, URI server, Actor actor, String route,
+                                           Map<String, Object> command, int status) throws Exception {
+        var result = send(http, server, route, actor.cookies(), "application/json", JSON.writeValueAsBytes(command));
+        assertThat(result.statusCode()).as(result.body()).isEqualTo(status);
+        return JSON.readTree(result.body());
     }
 
     private void verifyCommitRace(JdbcTemplate fixture, String password, Path generation, String anchored,
@@ -588,36 +891,45 @@ class HistoricalDecisionRegistryPostgresTests {
                 """);
     }
 
-    private static byte[] book(boolean migrationLab) throws Exception {
+    private static byte[] book(boolean migrationLab, boolean partiesLab) throws Exception {
         return HistoricalPreviewHttpTests.book(false, workbook -> {
             var summary = workbook.getSheetAt(0);
             summary.getRow(0).createCell(5).setCellValue("Juzgado");
-            for (int row = 1; row <= 4; row++) {
+            for (int row = 1; row <= (partiesLab ? 13 : 4); row++) {
                 var item = row <= 2 ? summary.getRow(row) : summary.createRow(row);
                 if (row > 2) {
                     item.createCell(0).setCellValue("00" + row);
                     item.createCell(1).setCellValue("SINT-" + row);
                     item.createCell(2);
                 }
-                item.getCell(2).setCellValue(row == 2 ? "Beta" : "Alfa");
-                item.createCell(5).setCellValue(row == 4 ? "Juzgádo Alfa" : "Juzgado Alfa");
+                item.getCell(2).setCellValue(row == 2 || (partiesLab && row == 10) ? "Beta" : "Alfa");
+                item.createCell(5).setCellValue(!partiesLab && row == 4 ? "Juzgádo Alfa" : "Juzgado Alfa");
                 if (migrationLab) {
                     item.getCell(0).setCellValue("00" + (100 + row));
-                    if (row != 3) item.getCell(4, org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK)
-                            .setCellValue(row == 1 ? "Persona Alfa" : row == 2 ? "Persona Beta" : "Persona Gamma");
+                    if (row != 3 || partiesLab) item.getCell(4, org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK)
+                            .setCellValue(partiesLab ? (row == 5 ? "Persona Alfa y otros" : "Persona Alfa y Persona Beta") :
+                                    row == 1 ? "Persona Alfa" : row == 2 ? "Persona Beta" : "Persona Gamma");
                     String[] headers = {"Capital", "Gastos Adminitrativos", "Mora", "Gastos de Cobranza",
                             "Costas Procesales", "Edictos", "Tota a Cobrar", "No. de Proceso", "Demanda Presentada",
                             "Con Lugar", "Oficios Entregados por Juzgado", "Oficios de Bancos Presentado",
-                            "Oficio de Salario Presentado", "Desistido", "Archivado"};
+                            "Oficio de Salario Presentado", "Desistido"};
                     for (int col = 0; col < headers.length; col++)
                         summary.getRow(0).getCell(col + 6, org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK)
                                 .setCellValue(headers[col]);
                     int[] amounts = {100, 10, 5, 4, 3, 2, 124};
                     for (int i = 0; i < amounts.length; i++) item.createCell(i + 6).setCellValue(amounts[i]);
                     item.createCell(13).setCellValue("PRO-0" + row);
-                    for (int col = 14; col <= 20; col++) item.createCell(col).setCellValue(false);
+                    for (int col = 14; col < 20; col++) item.createCell(col).setCellValue(false);
                     item.getCell(14).setCellValue("X");
-                    if (row == 3) item.getCell(15).setCellValue("X");
+                    if (row == 3 && !partiesLab) item.getCell(15).setCellValue("X");
+                    if (partiesLab) {
+                        summary.getRow(0).getCell(20, org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK)
+                                .setCellValue("Archivado");
+                        summary.getRow(0).getCell(22, org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK)
+                                .setCellValue("Transacción");
+                        item.createCell(20).setCellValue("X");
+                        item.createCell(22).setCellValue("X");
+                    }
                 }
             }
             if (migrationLab) {
@@ -637,11 +949,20 @@ class HistoricalDecisionRegistryPostgresTests {
                 orphan.getRow(2).createCell(1).setCellValue("Gestiones");
                 orphan.createRow(3).createCell(0).setCellValue("2020-11-19");
                 orphan.getRow(3).createCell(1).setCellValue("Actuación sintética huérfana");
+                if (partiesLab) {
+                    var competing = workbook.createSheet("Ficha en conflicto").createRow(0);
+                    competing.createCell(0).setCellValue("Fecha");
+                    competing.createCell(1).setCellValue("Gestiones");
+                    summary.getRow(0).createCell(21).setCellValue("Fecha de actualización");
+                    summary.getRow(13).createCell(3).setCellFormula("'Ficha sin vínculo'!A1");
+                    summary.getRow(13).createCell(21).setCellFormula("'Ficha en conflicto'!B1");
+                }
             }
         });
     }
 
     private static void setupMigration(PostgreSQLContainer pg, JdbcTemplate fixture, String generation) throws Exception {
+        fixture.update("update public.casos set archivado=true,transaccion=true where correlativo=1");
         install(pg, Path.of("../database/proposals/014_importaciones_motor_h2b_laboratorio.sql"));
         install(pg, Path.of("../database/proposals/015_importaciones_actuaciones_pendientes_laboratorio.sql"));
         fixture.update("insert into public.correlativos_sucursal(sucursal_id,siguiente) values (901,351),(902,351)");
@@ -656,6 +977,30 @@ class HistoricalDecisionRegistryPostgresTests {
                     historico7b.actuacion_importada, historico7b.actuacion_pendiente to historical7a_app;
                 grant select, insert on public.casos, public.demandados, public.actuaciones to historical7a_app;
                 grant select on public.correlativos_sucursal to historical7a_app;
+                """);
+    }
+
+    private static void setupResolution(PostgreSQLContainer pg, JdbcTemplate fixture) throws Exception {
+        install(pg, Path.of("../database/proposals/016_importaciones_resolucion_pendientes_laboratorio.sql"));
+        fixture.execute("""
+                grant execute on function historico7b.cercar_actuacion(int) to historical7a_app;
+                grant select on historico7b.actuacion_acreditacion to historical7a_app;
+                grant select, insert on historico7b.actuacion_pendiente_evento to historical7a_app;
+                """);
+        fixture.execute("""
+                insert into historico7b.permiso(actor_id,generacion,vigente)
+                select u.id,g.valor,true from public.usuarios u cross join historico7b.generacion g
+                where u.correo='asistente@example.test'
+                """);
+    }
+
+    private static void setupParties(PostgreSQLContainer pg, JdbcTemplate fixture) throws Exception {
+        install(pg, Path.of("../database/proposals/017_importaciones_integrantes_laboratorio.sql"));
+        fixture.execute("""
+                grant execute on function historico7b.cercar_integrantes() to historical7a_app;
+                grant select on historico7b.unidad_acreditada, historico7b.integrante_acreditado to historical7a_app;
+                grant insert on historico7b.unidad_importada to historical7a_app;
+                grant select, insert on public.grupos to historical7a_app;
                 """);
     }
 

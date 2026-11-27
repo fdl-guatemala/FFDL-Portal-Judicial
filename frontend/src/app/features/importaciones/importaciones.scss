@@ -85,3 +85,9 @@ tbody tr:nth-child(even) { background: #f4f6fa; }
   white-space: break-spaces;
   overflow-wrap: anywhere;
 }
+.pending-original {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pending-decision { min-inline-size: 0; }
+.pending-decision input[type='checkbox'] { width: auto; }

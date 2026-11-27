@@ -68,7 +68,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/importaciones/excel-abogado/analisis/migracion-laboratorio/recibos/*").hasRole("Admin")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/importaciones/excel-abogado/analisis/migracion-laboratorio/actuaciones-pendientes",
-                                "/api/importaciones/excel-abogado/analisis/migracion-laboratorio/actuaciones-pendientes/*").hasAnyRole(historicalRoles)
+                                "/api/importaciones/excel-abogado/analisis/migracion-laboratorio/actuaciones-pendientes/*",
+                                "/api/importaciones/excel-abogado/analisis/migracion-laboratorio/actuaciones-pendientes/*/revision").hasAnyRole(historicalRoles)
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/importaciones/excel-abogado/analisis/migracion-laboratorio/actuaciones-pendientes/*/revision").hasAnyRole(historicalRoles)
                         .requestMatchers(HttpMethod.POST, "/api/importaciones/excel-abogado/analisis/*/correspondencias-agrupadas/*/decisiones")
                             .hasAnyRole(historicalRoles)
                         .requestMatchers(HttpMethod.GET, "/api/importaciones/excel-abogado/analisis/*",

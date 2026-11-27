@@ -5,6 +5,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.Row;
 import tools.jackson.databind.json.JsonMapper;
 import com.ffdl.webjudicial.historico.dto.HistoricalEligibilityInputs.CatalogSnapshot;
 import static com.ffdl.webjudicial.historico.dto.HistoricalPlanningInputs.*;
@@ -60,32 +62,41 @@ public class HistoricalH2a7Reconciliation {
         var marks=read(out.resolve("decisiones-pendientes.csv"));var markGroups=new TreeMap<String,List<List<String>>>();
         for(var m:marks)markGroups.computeIfAbsent(m.get(3)+"/"+m.get(5),k->new ArrayList<>()).add(m);
         var markSummary=new StringBuilder("decision,source_shape,case_count,summary_rows,proposed_rule,approved,applied\n");
-        markGroups.forEach((key,rows)->{String[]k=key.split("/",2);String proposal=k[1].equals("MARK_X_NOT_APPROVED")?"CONFIRM_IF_X_MEANS_TRUE_FOR_THIS_FIELD":k[1].equals("BLANK")?"UNKNOWN_DO_NOT_DEFAULT_FALSE":k[1].equals("COLUMN_ABSENT")?"NO_SOURCE_REQUIRE_INDIVIDUAL_DECISION_OR_APPROVED_RULE":"MANUAL_REVIEW_NO_AUTOMATIC_VALUE";markSummary.append(k[0]).append(',').append(k[1]).append(',').append(rows.size()).append(',').append(rows.stream().map(r->r.get(1)).collect(java.util.stream.Collectors.joining("|"))).append(',').append(proposal).append(",false,false\n");});
+        markGroups.forEach((key,rows)->{String[]k=key.split("/",2);String proposal=k[1].equals("COLUMN_ABSENT")?"NO_SOURCE_REQUIRE_INDIVIDUAL_DECISION_OR_APPROVED_RULE":"MANUAL_REVIEW_NO_AUTOMATIC_VALUE";markSummary.append(k[0]).append(',').append(k[1]).append(',').append(rows.size()).append(',').append(rows.stream().map(r->r.get(1)).collect(java.util.stream.Collectors.joining("|"))).append(',').append(proposal).append(",false,false\n");});
         HistoricalH2a6Preview.save(out,"estados-marcas-propuestas.csv",markSummary.toString());
         sourceStateEvidence(Path.of(args[0]),out,db);
         long newGroups=inspected.values().stream().filter(r->r.category()==HistoricalCatalogReconciler.Category.C_NEW_CANDIDATE).map(HistoricalCatalogReconciler.Result::canonicalDigest).distinct().count();
-        String summary="CONCILIATION_RULE="+HistoricalCatalogReconciler.RULE_VERSION+"\nELIGIBILITY_RULE=H2A.6-1\nDATABASE_CURRENT_VERIFIED=true\nDATABASE_CAPTURED_AT="+captured+"\nDATABASE_SNAPSHOT_SHA256="+catalog.originRef()+"\nRAW_PROPOSALS="+publicRows.size()+"\n";
+        String summary="CONCILIATION_RULE="+HistoricalCatalogReconciler.RULE_VERSION+"\nELIGIBILITY_RULE="+HistoricalBatchPlanner.RULE_VERSION+"\nDATABASE_CURRENT_VERIFIED=true\nDATABASE_CAPTURED_AT="+captured+"\nDATABASE_SNAPSHOT_SHA256="+catalog.originRef()+"\nRAW_PROPOSALS="+publicRows.size()+"\n";
         for(var category:HistoricalCatalogReconciler.Category.values())summary+=category+"="+counts.getOrDefault(category,0)+"\n";
-        summary+="NEW_LITERAL_LEXICAL_GROUPS="+newGroups+"\nCREATED_DATABASE_RECORDS=0\nASSIGNED_NEW_IDS=0\nNO_BUSINESS_RULES_APPLIED=true\n";
+        summary+="NEW_LITERAL_LEXICAL_GROUPS="+newGroups+"\nCREATED_DATABASE_RECORDS=0\nASSIGNED_NEW_IDS=0\nWRITES=0\n";
         HistoricalH2a6Preview.save(out,"conciliacion-resumen.txt",summary);System.out.print(summary);
     }
     static void sourceStateEvidence(Path excel,Path out,tools.jackson.databind.JsonNode db)throws Exception {
         var reader=new HistoricalWorkbookReader();
+        var rules=new HistoricalApprovedRules();
         var evidence=new StringBuilder("sheet,row,source_id,state_column_present,state_nullable,state_proposal,demanda_shape,presentation_date_shape,demanda_proposal,cancelado_shape,transaccion_shape,approved,applied\n");
         try(var wb=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(Files.readAllBytes(excel)))) {
             for(var m:read(out.resolve("matriz-expedientes.csv"))) {
                 var sheet=wb.getSheetAt(Integer.parseInt(m.get(0))-1);var row=sheet.getRow(Integer.parseInt(m.get(1))-1);
                 var header=reader.findHeader(sheet,Set.of("correlativo","expediente","branch","latest"),new ArrayList<>(),sheet.getWorkbook().getSheetIndex(sheet));
-                var columns=new TreeMap<String,Integer>();for(var cell:sheet.getRow(header.row()))columns.put(reader.normalize(reader.text(cell)),cell.getColumnIndex());
-                String demand=shape(reader,row,columns,"demandapresentada");String date=shape(reader,row,columns,"fechadepresentaciondelademanda");
-                Integer dateCol=columns.get("fechadepresentaciondelademanda");var dateCell=dateCol==null?null:row.getCell(dateCol);
-                if(dateCell!=null&&!reader.blank(dateCell)&&dateCell.getCellType()!=CellType.FORMULA)date=reader.parseDate(dateCell,wb.isDate1904())==null?"INVALID_OR_AMBIGUOUS_DATE":"VALID_LITERAL_DATE";
-                evidence.append(m.get(0)).append(',').append(m.get(1)).append(',').append(m.get(2)).append(',').append(columns.containsKey("estado")).append(',').append(nullable(db,"estados")).append(",NO_AUTOMATIC_STATE_REQUIRES_APPROVAL,").append(demand).append(',').append(date).append(",REVIEW_MARK_AND_DATE_WITHOUT_DEFAULT_TRUE,").append(shape(reader,row,columns,"cancelado")).append(',').append(shape(reader,row,columns,"transaccion")).append(",false,false\n");
+                var columns=new TreeMap<String,Integer>();var duplicates=new HashSet<String>();
+                for(var cell:sheet.getRow(header.row())) {
+                    String label=reader.normalize(reader.text(cell));
+                    if(columns.putIfAbsent(label,cell.getColumnIndex())!=null)duplicates.add(label);
+                }
+                String demandKey="demandapresentada", dateKey="fechadepresentaciondelademanda";
+                Integer demandColumn=columns.get(demandKey), dateColumn=columns.get(dateKey);
+                var presentation=rules.presentation(sourceCell(row,demandColumn),demandColumn,duplicates.contains(demandKey),
+                        sourceCell(row,dateColumn),dateColumn!=null&&!duplicates.contains(dateKey),wb.isDate1904());
+                Integer cancelColumn=columns.get("cancelado"), transactionColumn=columns.get("transaccion");
+                var cancel=rules.mark(sourceCell(row,cancelColumn),cancelColumn,duplicates.contains("cancelado"));
+                var transaction=rules.mark(sourceCell(row,transactionColumn),transactionColumn,duplicates.contains("transaccion"));
+                evidence.append(m.get(0)).append(',').append(m.get(1)).append(',').append(m.get(2)).append(',').append(columns.containsKey("estado")).append(',').append(nullable(db,"estados")).append(",NO_AUTOMATIC_STATE_REQUIRES_APPROVAL,").append(presentation.mark().cause()).append(',').append(presentation.dateState()).append(',').append(Objects.toString(presentation.mark().value(),"NULL")).append(',').append(cancel.cause()).append(',').append(transaction.cause()).append(",false,false\n");
             }
         }
         HistoricalH2a6Preview.save(out,"evidencia-estados-por-expediente.csv",evidence.toString());
     }
-    static String shape(HistoricalWorkbookReader reader,org.apache.poi.ss.usermodel.Row row,Map<String,Integer> columns,String key){Integer col=columns.get(key);if(col==null)return "COLUMN_ABSENT";var cell=row.getCell(col);if(reader.blank(cell))return "BLANK_UNKNOWN";if(cell.getCellType()==CellType.FORMULA)return "FORMULA_NOT_EVALUATED";if(cell.getCellType()==CellType.BOOLEAN)return cell.getBooleanCellValue()?"EXPLICIT_TRUE":"EXPLICIT_FALSE";String value=reader.normalize(reader.text(cell));if(value.equals("x"))return "X_REQUIRES_APPROVAL";if(Set.of("si","true","v").contains(value))return "EXPLICIT_TRUE";if(Set.of("no","false","f").contains(value))return "EXPLICIT_FALSE";return "OTHER_LITERAL_REQUIRES_REVIEW";}
+    private static Cell sourceCell(Row row,Integer column){return column==null?null:row.getCell(column);}
     static boolean nullable(tools.jackson.databind.JsonNode db,String kind){String column=switch(kind){case "juzgados"->"juzgado_id";case "tipos_juicio"->"tipo_juicio_id";case "tipos_garantia"->"tipo_garantia_id";case "oficiales"->"oficial_id";case "estados"->"estado_id";default->"";};for(var row:db.path("schema"))if(row.path("table").asString().equals("casos")&&row.path("column").asString().equals(column))return row.path("nullable").asString().equals("YES");return false;}
     static List<List<String>> read(Path file)throws Exception {var lines=Files.readAllLines(file);var rows=new ArrayList<List<String>>();for(String line:lines.subList(1,lines.size()))if(!line.isBlank())rows.add(List.of(line.split(",",-1)));return rows;}
     static String csvSafe(String value){String safe=value;if(!safe.isEmpty()&&"=+-@\t\r\n".indexOf(safe.charAt(0))>=0)safe="'"+safe;return "\""+safe.replace("\"","\"\"")+"\"";}

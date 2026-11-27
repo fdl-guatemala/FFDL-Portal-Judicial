@@ -57,8 +57,8 @@ class HistoricalEligibilityTests {
         }
     }}
     @Test void flagsAusentesNoSeAsumenFalse()throws Exception {try(var w=book()){
-        byte[] b=fixture.bytes(w);var a=approval();var f=new TreeMap<>(a.flags());f.remove("archivado");
-        var p=plan(b,facts(b,catalogs(true),new CaseApproval(a.catalogIds(),a.stateId(),f,true,null)));assertThat(first(p).persistenceIssues()).contains("archivado:BOOLEAN_OR_ABSENCE_POLICY_REQUIRED");assertThat(first(p).status()).isNotEqualTo(Status.READY);
+        byte[] b=fixture.bytes(w);var a=approval();var f=new TreeMap<>(a.flags());f.remove("con_lugar");
+        var p=plan(b,facts(b,catalogs(true),new CaseApproval(a.catalogIds(),a.stateId(),f,true,null)));assertThat(first(p).persistenceIssues()).contains("con_lugar:BOOLEAN_OR_ABSENCE_POLICY_REQUIRED");assertThat(first(p).status()).isNotEqualTo(Status.READY);
     }}
     @Test void aprobacionNoPuedeContradecirBooleanoExplicito()throws Exception {try(var w=book()){
         w.getSheetAt(0).getRow(0).createCell(19).setCellValue("Cancelado");w.getSheetAt(0).getRow(1).createCell(19).setCellValue(true);
@@ -121,6 +121,7 @@ class HistoricalEligibilityTests {
         byte[] b=fixture.bytes(w);var a=approval();var flags=new TreeMap<>(a.flags());flags.put("transaccion",true);
         var p1=plan(b,facts(b,catalogs(true),a));var p2=plan(b,facts(b,catalogs(true),new CaseApproval(a.catalogIds(),a.stateId(),flags,true,null)));
         assertThat(p1.changes().stream().filter(c->c.kind()==Kind.CASO).findFirst().orElseThrow().contentDigest()).isNotEqualTo(p2.changes().stream().filter(c->c.kind()==Kind.CASO).findFirst().orElseThrow().contentDigest());
+        assertThat(first(p2).sourceIssues()).contains("transaccion:APPROVAL_CONTRADICTS_INITIAL_VALUE");
     }}
     @Test void existenciaDeGrupoSinInventarioDeVinculacionNoBastaParaReady()throws Exception {try(var w=book()){
         byte[] b=fixture.bytes(w);var entries=new TreeMap<>(catalogs(true).entries());entries.put("grupos",Map.of(107,"GRUPO_SINTETICO"));var c=new CatalogSnapshot(hash("group-db"),fixture.now,true,entries);var a=approval();

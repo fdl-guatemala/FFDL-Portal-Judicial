@@ -19,7 +19,7 @@ public class HistoricalH2a9Preview {
         for(var original:rows){var row=new ArrayList<>(original);row.set(9,"UNKNOWN_NULL_SUPPORTED_NOT_A_FICTITIOUS_STATE");row.set(10,"THREE_VALUES_SUPPORTED_ORIGINALS_PRESERVED");matrix.append(String.join(",",row)).append('\n');}
         HistoricalH2a6Preview.save(out,"matriz-h2a9.csv",matrix.toString());
         HistoricalH2a6Preview.save(out,"contrato-nullable-verificado.csv","table,column,nullable,default\ncasos,cancelado,true,NONE\ncasos,transaccion,true,NONE\ncasos,estado_id,true,NONE\n");
-        String summary="RULE=H2A.9-1\nDRY_RUN=true\nWRITES=0\nNULL_CONTRACT_CURRENT_VERIFIED=true\n"+Files.readString(out.resolve("resumen.txt"));
+        String summary="RULE="+HistoricalBatchPlanner.RULE_VERSION+"\nDRY_RUN=true\nWRITES=0\nNULL_CONTRACT_CURRENT_VERIFIED=true\n"+Files.readString(out.resolve("resumen.txt"));
         HistoricalH2a6Preview.save(out,"resumen-h2a9.txt",summary);
         System.out.println("H2A9_NULL_COMPATIBILITY_VERIFIED=true;WRITES=0");
     }

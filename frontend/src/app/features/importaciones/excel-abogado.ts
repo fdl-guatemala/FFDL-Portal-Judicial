@@ -8,6 +8,7 @@ import { PageHeader } from '../../components/page-header/page-header';
 import { Message } from '../../components/message/message';
 import { Pagination } from '../../components/pagination/pagination';
 import { RegistroCorrespondencias } from './registro-correspondencias';
+import { RevisionActuacionesPendientes } from './revision-actuaciones-pendientes';
 import { ApiError } from '../../core/http/api-error';
 import { Session } from '../../core/services/session';
 import {
@@ -32,7 +33,7 @@ const CONTEOS: ReadonlyArray<readonly [keyof ResumenAnalisis, string]> = [
 ];
 
 @Component({
-  imports: [PageHeader, Message, RouterLink, DecimalPipe, DatePipe, Pagination, RegistroCorrespondencias],
+  imports: [PageHeader, Message, RouterLink, DecimalPipe, DatePipe, Pagination, RegistroCorrespondencias, RevisionActuacionesPendientes],
   host: { '(document:visibilitychange)': 'verificarVigencia()', '(window:focus)': 'verificarVigencia()' },
   styleUrl: './importaciones.scss',
   templateUrl: './excel-abogado.html',

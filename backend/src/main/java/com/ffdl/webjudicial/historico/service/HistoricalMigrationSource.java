@@ -11,8 +11,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /** Internal, transient projection of the H2A evidence needed by the isolated writer. */
 record HistoricalMigrationSource(CaseDistribution distribution, Map<String, Boolean> flags,
-                                 Set<String> ambiguousFlags, LocalDate transfer, LocalDate presentation, boolean invalidDates) {
-    private static final Set<String> APPROVED_MARKS = Set.of("demanda_presentada", "cancelado", "transaccion");
+                                 Map<String, HistoricalApprovedRules.Mark> marks, LocalDate transfer,
+                                 LocalDate presentation, boolean invalidDates) {
     static HistoricalMigrationSource read(XSSFWorkbook book, HistoricalWorkbookReader reader, String source,
                                            Location location, Row row, Map<String, Integer> columns,
                                            Set<String> duplicates, HistoricalActionReport actions) {
@@ -33,16 +33,13 @@ record HistoricalMigrationSource(CaseDistribution distribution, Map<String, Bool
         var distribution = new HistoricalDistributionPlanner(reader)
                 .plan(book, source, location, row, columns, duplicates, mora, components, totals, actions);
         var flags = new HashMap<String, Boolean>();
-        var ambiguousFlags = new TreeSet<String>();
+        var marks = new TreeMap<String, HistoricalApprovedRules.Mark>();
         var approved = new HistoricalApprovedRules();
         HistoricalEligibilityPlanner.FLAGS.forEach((target, key) -> {
-            var value = cell(row, columns, key);
-            if (duplicates.contains(key)) ambiguousFlags.add(target);
-            else if (APPROVED_MARKS.contains(target)) {
-                Boolean mark = approved.mark(target, value, columns.containsKey(key)).value();
-                if (mark != null) flags.put(target, mark);
-            } else if (value != null && value.getCellType() == CellType.BOOLEAN)
-                flags.put(target, value.getBooleanCellValue());
+            var mark = approved.mark(cell(row, columns, key), columns.get(key), duplicates.contains(key));
+            marks.put(target, mark);
+            Boolean value = HistoricalApprovedRules.importValue(target, mark);
+            if (value != null) flags.put(target, value);
         });
         var transferKeys = List.of("fechadetrasaladoajuridico", "fechadetrasladoajuridico", "fechadetrasladojuridico")
                 .stream().filter(columns::containsKey).toList();
@@ -52,7 +49,7 @@ record HistoricalMigrationSource(CaseDistribution distribution, Map<String, Bool
         var presentationCell = cell(row, columns, presentationKey);
         var transfer = reader.parseDate(transferCell, book.isDate1904());
         var presentation = reader.parseDate(presentationCell, book.isDate1904());
-        return new HistoricalMigrationSource(distribution, Map.copyOf(flags), Collections.unmodifiableSet(ambiguousFlags), transfer, presentation,
+        return new HistoricalMigrationSource(distribution, Map.copyOf(flags), Collections.unmodifiableMap(marks), transfer, presentation,
                 transferKeys.size() > 1 || duplicates.contains(transferKey) || duplicates.contains(presentationKey) ||
                 (!reader.blank(transferCell) && transfer == null) || (!reader.blank(presentationCell) && presentation == null));
     }

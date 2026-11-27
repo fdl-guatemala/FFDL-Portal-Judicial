@@ -78,6 +78,7 @@ public class HistoricalPendingActions {
     }
     private record Encrypted(Summary summary, String origin, String caseOrigin, Integer branch, String branchCode,
                              String keyId, byte[] nonce, byte[] content) {}
+    record ReviewSource(String origin, String caseOrigin, Summary summary, HistoricalActionSource source) {}
 
     boolean installed() {
         return Boolean.TRUE.equals(sql.queryForObject(
@@ -104,7 +105,7 @@ public class HistoricalPendingActions {
                 ENCRYPTED, file).stream().collect(Collectors.toMap(Encrypted::origin, row -> decrypt(row, key) != null));
     }
 
-    boolean recoverable(List<Candidate> candidates) {
+    static boolean recoverable(List<Candidate> candidates) {
         long total = 0;
         for (var candidate : candidates) {
             if (candidate.source() == null) return false;
@@ -149,14 +150,19 @@ public class HistoricalPendingActions {
 
     @Transactional(readOnly = true, timeout = 4)
     public Detail detail(HistoricalPreviewStore.Scope scope, UUID id) {
+        var review = reviewSource(scope, id);
+        return scope.global() ? new Detail(review.summary(), review.source())
+                : new Detail(review.summary().forBranch(), review.source().forBranch());
+    }
+
+    ReviewSource reviewSource(HistoricalPreviewStore.Scope scope, UUID id) {
         var branch = validate(scope);
         var selected = sql.query("select p.*,c.id as caso_id " + FROM + " and p.referencia=?",
                 ENCRYPTED, scope.global(), branch, id).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "PENDING_ACTION_NOT_AVAILABLE"));
         var source = decrypt(selected, key());
         if (source == null) throw unavailable();
-        var metadata = selected.summary();
-        return scope.global() ? new Detail(metadata, source) : new Detail(metadata.forBranch(), source.forBranch());
+        return new ReviewSource(selected.origin(), selected.caseOrigin(), selected.summary(), source);
     }
 
     private static HistoricalActionSource decrypt(Encrypted selected, Key key) {
@@ -175,7 +181,10 @@ public class HistoricalPendingActions {
         var actor = actual.alcance();
         if (!actor.usuarioId().equals(scope.owner()) || !actual.rol().equals(scope.role()))
             throw AccesoExpedientes.denegado();
-        if (scope.global()) return null;
+        if (scope.global()) {
+            if (!actor.admin()) throw AccesoExpedientes.denegado();
+            return null;
+        }
         if (!List.of("Asistente", "Asesor legal").contains(actual.rol()) || actor.sucursalId() == null ||
                 !scope.branches().equals(java.util.Set.of(actor.sucursalId()))) throw AccesoExpedientes.denegado();
         return actor.sucursalId();

@@ -187,6 +187,7 @@ public class CasoService {
         if(dto.cancelado()!=null)presentes.add("cancelado");
         if(dto.transaccion()!=null)presentes.add("transaccion");
         presentes.add("estadoId"); // Compatibilidad con llamadores internos anteriores.
+        presentes.add("grupoId");
         return actualizar(id,dto,presentes);
     }
 
@@ -200,6 +201,9 @@ public class CasoService {
         Integer sucursalId = sucursalDestino(alcance.admin() && dto.sucursalId() == null
                 ? caso.getSucursal().getId() : dto.sucursalId(), alcance);
         Integer origenId = caso.getSucursal().getId();
+        Integer grupoActual = caso.getGrupo() == null ? null : caso.getGrupo().getId();
+        Integer grupoSolicitado = dto.grupo() == null && dto.grupoId() == null && !presentes.contains("grupoId")
+                ? grupoActual : dto.grupoId();
         if (dto.correlativo() != null && !Objects.equals(caso.getCorrelativo(), dto.correlativo()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El correlativo de un expediente existente no se modifica");
         boolean traslado = !Objects.equals(origenId, sucursalId);
@@ -211,7 +215,7 @@ public class CasoService {
                     || !Objects.equals(actual.juzgadoId(), dto.juzgadoId())
                     || (dto.noProceso() != null && !Objects.equals(actual.noProceso(),
                             dto.noProceso().isBlank() ? null : dto.noProceso()))
-                    || !Objects.equals(actual.grupoId(), dto.grupoId())
+                    || !Objects.equals(actual.grupoId(), grupoSolicitado)
                     || !Objects.equals(actual.tipoGarantiaId(), dto.tipoGarantiaId())
                     || !Objects.equals(actual.oficialId(), dto.oficialId())
                     || !Objects.equals(actual.tipoJuicioId(), dto.tipoJuicioId())
@@ -222,12 +226,12 @@ public class CasoService {
         }
         if (dto.grupoId() != null && dto.grupo() != null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seleccione un solo tipo de grupo");
-        Integer grupoActual = caso.getGrupo() == null ? null : caso.getGrupo().getId();
-        Grupo grupoDestino = dto.grupoId() == null ? null : relaciones.grupo(dto.grupoId(), alcance);
-        relaciones.protegerGrupos(grupoActual, dto.grupoId());
+        boolean cambiaVinculo = dto.grupo() != null ? grupoActual != null : !Objects.equals(grupoActual, grupoSolicitado);
+        if (cambiaVinculo) alcance.exigirAdmin();
+        Grupo grupoDestino = grupoSolicitado == null ? null : relaciones.grupo(grupoSolicitado, alcance);
+        relaciones.protegerGrupos(grupoActual, grupoSolicitado);
         Versiones.exigir(dto.version(), caso.getVersion());
-        Integer grupoDestinoId = dto.grupoId();
-        validarUnicos(dto, id, sucursalId, caso.getCorrelativo(), grupoDestinoId);
+        validarUnicos(dto, id, sucursalId, caso.getCorrelativo(), grupoSolicitado);
         Map<String, Object> anterior = valores(caso);
         var canceladoAnterior=caso.isCancelado();
         var transaccionAnterior=caso.isTransaccion();

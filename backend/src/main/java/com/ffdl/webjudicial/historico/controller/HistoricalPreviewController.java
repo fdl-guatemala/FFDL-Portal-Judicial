@@ -16,6 +16,7 @@ import com.ffdl.webjudicial.historico.service.HistoricalDecisionContinuity;
 import com.ffdl.webjudicial.historico.service.HistoricalDecisionRegistry;
 import com.ffdl.webjudicial.historico.service.HistoricalMigrationEngine;
 import com.ffdl.webjudicial.historico.service.HistoricalPendingActions;
+import com.ffdl.webjudicial.historico.service.HistoricalPendingResolution;
 import com.ffdl.webjudicial.historico.service.HistoricalPreviewCatalogs;
 import com.ffdl.webjudicial.historico.service.HistoricalPreviewStore;
 import com.ffdl.webjudicial.historico.service.HistoricalWorkbookReader;
@@ -55,6 +56,7 @@ public class HistoricalPreviewController {
     private final ObjectProvider<HistoricalDecisionRegistry> decisions;
     private final ObjectProvider<HistoricalMigrationEngine> migration;
     private final ObjectProvider<HistoricalPendingActions> pendingActions;
+    private final ObjectProvider<HistoricalPendingResolution> pendingResolution;
     private final Semaphore analysisSlots = new Semaphore(2);
 
     public HistoricalPreviewController(HistoricalPreviewAnalyzer analyzer, HistoricalPreviewStore store,
@@ -64,7 +66,8 @@ public class HistoricalPreviewController {
                                        ObjectProvider<HistoricalDecisionContinuity> continuity,
                                        ObjectProvider<HistoricalDecisionRegistry> decisions,
                                        ObjectProvider<HistoricalMigrationEngine> migration,
-                                       ObjectProvider<HistoricalPendingActions> pendingActions) {
+                                       ObjectProvider<HistoricalPendingActions> pendingActions,
+                                       ObjectProvider<HistoricalPendingResolution> pendingResolution) {
         this.analyzer = analyzer;
         this.store = store;
         this.sessions = sessions;
@@ -75,6 +78,7 @@ public class HistoricalPreviewController {
         this.decisions = decisions;
         this.migration = migration;
         this.pendingActions = pendingActions;
+        this.pendingResolution = pendingResolution;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -274,6 +278,45 @@ public class HistoricalPreviewController {
         var result = pendingActions.getObject().detail(access.scope(), reference);
         revalidate(access);
         return response(result);
+    }
+
+    @GetMapping("/migracion-laboratorio/actuaciones-pendientes/revision")
+    public ResponseEntity<Map<String, Boolean>> pendingReviewCapability(HttpServletRequest request) {
+        var access = access(request);
+        revalidate(access);
+        var service = pendingResolution.getIfAvailable();
+        return response(Map.of("enabled", service != null && service.available()));
+    }
+
+    @GetMapping("/migracion-laboratorio/actuaciones-pendientes/{reference}/revision")
+    public ResponseEntity<HistoricalPendingResolution.Review> pendingReview(HttpServletRequest request,
+            @PathVariable UUID reference, @RequestParam(defaultValue = "0") int page) {
+        var service = pendingResolution();
+        var access = access(request);
+        revalidate(access);
+        var review = service.review(access.scope(), reference, page);
+        revalidate(access);
+        return response(review);
+    }
+
+    @PostMapping("/migracion-laboratorio/actuaciones-pendientes/{reference}/revision")
+    public ResponseEntity<HistoricalPendingResolution.Event> pendingDecision(HttpServletRequest request,
+            @PathVariable UUID reference, @RequestBody HistoricalPendingResolution.Command command) {
+        var service = pendingResolution();
+        var access = access(request);
+        revalidate(access);
+        try {
+            return response(service.decide(access.scope(), reference, command, () -> revalidate(access)));
+        } catch (DataAccessException | TransactionException ex) {
+            throw error(HttpStatus.SERVICE_UNAVAILABLE, "PENDING_RESULT_UNCONFIRMED");
+        }
+    }
+
+    private HistoricalPendingResolution pendingResolution() {
+        migrationEngine();
+        var service = pendingResolution.getIfAvailable();
+        if (service == null || !service.available()) throw error(HttpStatus.NOT_FOUND, "PENDING_RESOLUTION_DISABLED");
+        return service;
     }
 
     private HistoricalMigrationEngine migrationEngine() {

@@ -1,0 +1,116 @@
+@if (available()) {
+  <section class="import-panel import-stages" aria-labelledby="pendientes-titulo">
+    <h2 id="pendientes-titulo">Actuaciones históricas pendientes</h2>
+    <button type="button" class="import-action" [attr.aria-expanded]="open()" aria-controls="pendientes-lista"
+      (click)="toggle()">{{ open() ? 'Cerrar revisión' : 'Revisar actuaciones pendientes' }}</button>
+    <div id="pendientes-lista" [hidden]="!open()" [attr.aria-busy]="busy()">
+      <app-message [text]="message()" />
+      <app-message [text]="error()" [error]="true" />
+      @if (busy()) { <app-message text="Consultando el laboratorio…" /> }
+      @if (!busy() && items().length === 0 && !error()) {
+        <p>No hay actuaciones en esta página.</p>
+      }
+      @if (items().length) {
+        <ul class="structure-list">
+          @for (item of items(); track item.id) {
+            <li>
+              <button type="button" class="import-action" [disabled]="busy()"
+                [attr.aria-pressed]="detail()?.pending?.id === item.id" (click)="select(item.id)">
+                {{ labels[item.reason] ?? item.reason }}
+                · {{ item.caseId ? 'Expediente ID ' + item.caseId : 'Expediente por acreditar' }}
+                @if (item.sheet && item.row) { · Hoja {{ item.sheet }}, fila {{ item.row }} }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      @if (page() > 0 || items().length === 20) {
+        <div class="import-controls" role="group" aria-label="Páginas de actuaciones">
+          <button type="button" class="import-action" [disabled]="busy() || page() === 0" (click)="load(page() - 1)">Anterior</button>
+          <span>Página {{ page() + 1 }}</span>
+          <button type="button" class="import-action" [disabled]="busy() || items().length < 20" (click)="load(page() + 1)">Siguiente</button>
+        </div>
+      }
+      @if (detail(); as selected) {
+        <h3 #detalleTitulo tabindex="-1">Evidencia original</h3>
+        <dl class="file-details">
+          <div><dt>Motivo inicial</dt><dd>{{ labels[selected.pending.reason] ?? selected.pending.reason }}</dd></div>
+          <div><dt>Fecha original</dt><dd>{{ selected.source.date.text ?? 'Sin valor visible' }} ({{ selected.source.date.type }})</dd></div>
+          <div><dt>Descripción original</dt><dd class="pending-original">{{ selected.source.description.text ?? 'Sin valor visible' }}</dd></div>
+          @if (selected.pending.sha256) {
+            <div><dt>Archivo (SHA-256)</dt><dd>{{ selected.pending.sha256 }}</dd></div>
+            <div><dt>Procedencia</dt><dd>{{ selected.source.sheetName }} · Hoja {{ selected.pending.sheet }}, fila {{ selected.pending.row }}</dd></div>
+          }
+          @for (item of selected.source.identityEvidence; track $index) {
+            <div><dt>{{ item.field }} · fila {{ item.row }}</dt><dd>{{ item.original.text ?? 'Sin valor' }}</dd></div>
+          }
+        </dl>
+        @if (review(); as check) {
+          @if (check.proof; as proof) {
+            <h3>Cotejo</h3>
+            <dl class="file-details">
+              <div><dt>Expediente acreditado</dt><dd>{{ proof.branch }} · {{ proof.correlativo }} (ID {{ proof.caseId }})</dd></div>
+              <div><dt>Autor histórico</dt><dd>{{ proof.author }} (ID {{ proof.authorId }})</dd></div>
+              <div><dt>Huella de vínculo</dt><dd>{{ proof.associationDigest }}</dd></div>
+              <div><dt>Huella de autoría</dt><dd>{{ proof.authorDigest }}</dd></div>
+            </dl>
+          } @else if (selected.pending.caseId) {
+            <p>Expediente relacionado ID {{ selected.pending.caseId }}.</p>
+          }
+          @if (check.resolved) {
+            <app-message text="La actuación ya fue registrada en el laboratorio." />
+          } @else if (check.blocker; as blocker) {
+            <app-message [text]="labels[blocker] ?? blocker" />
+          }
+          @if (check.writeAllowed) {
+            <fieldset class="pending-decision" [disabled]="busy()">
+              <legend>Decisión de revisión</legend>
+              <p>La auditoría identificará al revisor mediante su sesión.</p>
+              <div class="filtros-revision">
+                <label for="motivo-rechazo-pendiente">Motivo si rechaza la evidencia</label>
+                <select id="motivo-rechazo-pendiente" #chosen [value]="reason()"
+                  (change)="reason.set(chosen.value); confirmed.set(false)">
+                  <option value="">Seleccione un motivo</option>
+                  @for (option of reasons; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+                </select>
+              </div>
+              <p><label><input type="checkbox" #confirmation [checked]="confirmed()"
+                (change)="confirmed.set(confirmation.checked)" /> Confirmo la decisión seleccionada</label></p>
+              <div class="import-controls">
+                <button type="button" class="import-action primary" [disabled]="!!check.blocker || !check.proof || !confirmed() || !!reason()"
+                  (click)="decide('MIGRAR')">Registrar actuación en laboratorio</button>
+                <button type="button" class="import-action" [disabled]="!reason() || !confirmed()" (click)="decide('RECHAZAR')">
+                  Rechazar evidencia
+                </button>
+              </div>
+            </fieldset>
+          }
+          <h3>Historial de revisión</h3>
+          @if (!check.events.length) { <p>No hay decisiones en esta página.</p> }
+          <ul class="structure-list">
+            @for (event of check.events; track event.id) {
+              <li>
+                {{ event.decision === 'MIGRAR' ? 'Actuación registrada' : 'Evidencia rechazada' }}
+                · {{ event.at | date:'dd/MM/yyyy HH:mm':'-0600' }} · Revisor ID {{ event.reviewerId }}
+                @if (event.authorId) { · Autor histórico ID {{ event.authorId }} }
+                @if (event.actionId) { · Actuación ID {{ event.actionId }} }
+                @if (event.reason; as reasonCode) {
+                  @for (option of reasons; track option[0]) { @if (option[0] === reasonCode) { · {{ option[1] }} } }
+                }
+              </li>
+            }
+          </ul>
+          @if (historyPage() > 0 || check.events.length === 20) {
+            <div class="import-controls" role="group" aria-label="Páginas del historial">
+              <button type="button" class="import-action" [disabled]="busy() || historyPage() === 0"
+                (click)="select(selected.pending.id, historyPage() - 1)">Anterior</button>
+              <span>Página {{ historyPage() + 1 }}</span>
+              <button type="button" class="import-action" [disabled]="busy() || check.events.length < 20"
+                (click)="select(selected.pending.id, historyPage() + 1)">Siguiente</button>
+            </div>
+          }
+        }
+      }
+    </div>
+  </section>
+}

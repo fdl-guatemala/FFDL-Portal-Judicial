@@ -93,22 +93,24 @@ public final class HistoricalEligibilityPlanner {
             Cell stateCell=cell(row,columns,"estado");
             if(!reader.blank(stateCell)&&(stateCell.getCellType()==CellType.FORMULA||!reader.normalize(reader.text(stateCell)).equals(reader.normalize(snapshot.rows("estados").get(approved.stateId())))))source.add("STATE_APPROVAL_CONTRADICTS_EXPLICIT_SOURCE");
         }
+        var rules = new HistoricalApprovedRules();
         for(var flag:new TreeMap<>(FLAGS).entrySet()) {
-            Cell cell=cell(row,columns,flag.getValue());Boolean original=explicitBoolean(cell);
-            boolean approvedRule=Set.of("demanda_presentada","cancelado","transaccion").contains(flag.getKey());
-            if(approvedRule) {
-                var mark=new HistoricalApprovedRules().mark(flag.getKey(),cell,columns.containsKey(flag.getValue())&&!duplicates.contains(flag.getValue()));
-                original=mark.value();
-                if(original!=null)info.add(flag.getKey()+":"+mark.cause());
-            }
-            if(duplicates.contains(flag.getValue()))source.add(flag.getKey()+":DUPLICATE_HEADER");
-            if(approved==null||approved.flags().get(flag.getKey())==null) {
-                // Solo un valor booleano inequívoco puede conservarse sin una nueva decision.
-                if(original==null) {
-                    if(Set.of("cancelado","transaccion").contains(flag.getKey())&&inputs.permitsNull(flag.getKey()))info.add(flag.getKey()+":UNKNOWN_NULL_PRESERVED_COMPATIBLE");
-                    else pending.add(flag.getKey()+(Set.of("cancelado","transaccion").contains(flag.getKey())?":NULL_PRESERVED_CURRENT_MODEL_INCOMPATIBLE":":BOOLEAN_OR_ABSENCE_POLICY_REQUIRED"));
+            String field = flag.getKey();
+            String header = flag.getValue();
+            var mark = rules.mark(cell(row,columns,header),columns.get(header),duplicates.contains(header));
+            Boolean value = HistoricalApprovedRules.importValue(field, mark);
+            Boolean decision = approved == null ? null : approved.flags().get(field);
+            if(value!=null)info.add(field+":"+HistoricalApprovedRules.importCause(field, mark));
+            if(duplicates.contains(header))source.add(field+":DUPLICATE_HEADER");
+            if (HistoricalApprovedRules.initializedOnImport(field)) {
+                if (value == null) pending.add(field + ":" + mark.cause());
+                if (Boolean.TRUE.equals(decision)) source.add(field + ":APPROVAL_CONTRADICTS_INITIAL_VALUE");
+            } else if(decision==null) {
+                if(value==null) {
+                    if(mark.column()==0&&field.equals("cancelado")&&inputs.permitsNull(field))info.add(field+":UNKNOWN_NULL_PRESERVED_COMPATIBLE");
+                    else pending.add(field+(field.equals("cancelado")?":NULL_PRESERVED_CURRENT_MODEL_INCOMPATIBLE":":BOOLEAN_OR_ABSENCE_POLICY_REQUIRED"));
                 }
-            } else if(original!=null&&!original.equals(approved.flags().get(flag.getKey())))source.add(flag.getKey()+":APPROVAL_CONTRADICTS_EXPLICIT_SOURCE");
+            } else if(value!=null&&!value.equals(decision))source.add(field+":APPROVAL_CONTRADICTS_EXPLICIT_SOURCE");
         }
         if(approved==null||!approved.noGroupEntityApproved()&&approved.existingGroupId()==null)pending.add("GROUP_RELATION_DECISION_REQUIRED");
         else if(approved.noGroupEntityApproved()&&approved.existingGroupId()!=null)technical.add("CONTRADICTORY_GROUP_DECISION");
@@ -125,5 +127,4 @@ public final class HistoricalEligibilityPlanner {
                 finance?"VALIDATED":"REVIEW",actionIntegrity?"VALIDATED":"REVIEW",pending.isEmpty()&&technical.isEmpty()?"VALIDATED":"PENDING",List.copyOf(source),List.copyOf(pending),List.copyOf(technical),List.copyOf(info),decisions);
     }
     private Cell cell(Row r,Map<String,Integer>c,String key){Integer index=c.get(key);return index==null?null:r.getCell(index);}
-    private Boolean explicitBoolean(Cell c){if(reader.blank(c)||c.getCellType()==CellType.FORMULA)return null;if(c.getCellType()==CellType.BOOLEAN)return c.getBooleanCellValue();String v=reader.normalize(reader.text(c));return Set.of("si","v","true").contains(v)?Boolean.TRUE:Set.of("no","f","false").contains(v)?Boolean.FALSE:null;}
 }

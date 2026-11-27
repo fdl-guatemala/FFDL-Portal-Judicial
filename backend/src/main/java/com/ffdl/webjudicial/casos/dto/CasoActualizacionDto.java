@@ -18,7 +18,7 @@ public record CasoActualizacionDto(@NotNull @Valid CasoDto valores, Set<String> 
             var tree=context.readTree(parser);
             if(!tree.isObject())return context.reportInputMismatch(CasoActualizacionDto.class,"Se requiere un objeto de expediente");
             var presentes=new TreeSet<String>();
-            for(String field:Set.of("cancelado","transaccion","estadoId"))if(tree.has(field))presentes.add(field);
+            for(String field:Set.of("cancelado","transaccion","estadoId","grupoId"))if(tree.has(field))presentes.add(field);
             return new CasoActualizacionDto(context.readTreeAsValue(tree,CasoDto.class),presentes);
         }
     }

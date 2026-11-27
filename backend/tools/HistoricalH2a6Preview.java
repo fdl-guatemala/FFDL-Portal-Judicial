@@ -54,6 +54,7 @@ public class HistoricalH2a6Preview {
         var business=new StringBuilder("sheet,row,source_id,decision,source_column,source_shape,default_proposal\n");
         var proposals=new TreeMap<String,Set<Integer>>();var raw=new TreeMap<String,String>();var proposalKind=new TreeMap<String,String>();
         var reasons=new TreeMap<String,Set<Integer>>();var dateColumns=new TreeSet<Integer>();int dateFormulas=0;
+        var rules = new HistoricalApprovedRules();
         try(var wb=new XSSFWorkbook(new java.io.ByteArrayInputStream(bytes))) {
             for(var c:batch.eligibility().cases()) {
                 var number=preview.h12().numbers().stream().filter(n->n.sourceId().equals(c.sourceId())).findFirst().orElseThrow();
@@ -61,7 +62,11 @@ public class HistoricalH2a6Preview {
                 var f=batch.feasibility().cases().stream().filter(v->v.sourceId().equals(c.sourceId())).findFirst().orElseThrow();
                 var sheet=wb.getSheetAt(c.location().sheet()-1);var row=sheet.getRow(c.location().row()-1);
                 var h=reader.findHeader(sheet,Set.of("correlativo","expediente","branch","latest"),new ArrayList<>(),c.location().sheet()-1);
-                var columns=new TreeMap<String,Integer>();for(var cell:sheet.getRow(h.row()))columns.put(reader.normalize(reader.text(cell)),cell.getColumnIndex());
+                var columns=new TreeMap<String,Integer>();var duplicates=new HashSet<String>();
+                for(var cell:sheet.getRow(h.row())) {
+                    String label=reader.normalize(reader.text(cell));
+                    if(columns.putIfAbsent(label,cell.getColumnIndex())!=null)duplicates.add(label);
+                }
                 String p=c.location().sheet()+","+c.location().row()+","+c.sourceId();
                 var local=batch.actionPlan().actions().stream().filter(a->c.sourceId().equals(a.caseSourceId())).toList();
                 matrix.append(p).append(',').append(branchNames.getOrDefault(number.branchRef(),"UNKNOWN")).append(",COR-").append(number.historicalDigest().substring(0,12)).append(',').append(c.status()).append(',').append(c.sourceState()).append(',').append(c.catalogsState()).append(',').append(c.identityFinancialState()).append(',').append(c.actionsState()).append(',').append(c.persistenceState()).append(',').append(d.parties().state().equals("CONFIRMED")?d.parties().members().size():"UNKNOWN").append(',').append(d.balances().stream().filter(b->b.saldo()!=null).count()).append(',').append(d.balances().stream().filter(b->b.total()!=null).count()).append(',').append(local.stream().filter(a->a.state()==HistoricalActionReport.State.ASSOCIATED).count()).append(',').append(local.stream().filter(a->a.state()==HistoricalActionReport.State.PENDING).count()).append(',').append(local.stream().filter(a->a.state()==HistoricalActionReport.State.OMITTED).count()).append(',').append(f.historicalUpdated().state()).append(',').append(f.historicalUpdated().originalFormula()==null?"":hash(batch.sourceSnapshot()+"\0"+c.sourceId()+"\0"+f.historicalUpdated().originalFormula())).append(',').append(String.join("|",c.sourceIssues())).append(',').append(String.join("|",c.persistenceIssues())).append(',').append(String.join("|",c.technicalIssues())).append('\n');
@@ -81,8 +86,9 @@ public class HistoricalH2a6Preview {
                 }
                 for(var flag:new TreeMap<>(HistoricalEligibilityPlanner.FLAGS).entrySet()) {
                     Integer col=columns.get(flag.getValue());Cell cell=col==null?null:row.getCell(col);
-                    String shape=col==null?"COLUMN_ABSENT":reader.blank(cell)?"BLANK":cell.getCellType()==CellType.FORMULA?"FORMULA_NOT_EVALUATED":reader.text(cell).strip().equalsIgnoreCase("X")?"MARK_X_NOT_APPROVED":cell.getCellType().name();
-                    business.append(p).append(',').append(flag.getKey()).append(',').append(col==null?0:col+1).append(',').append(shape).append(",NONE_UNTIL_BUSINESS_APPROVAL\n");
+                    var mark=rules.mark(cell,col,duplicates.contains(flag.getValue()));
+                    if(HistoricalApprovedRules.importValue(flag.getKey(),mark)==null)business.append(p).append(',').append(flag.getKey()).append(',').append(mark.column())
+                            .append(',').append(mark.cause()).append(",NONE_UNTIL_BUSINESS_APPROVAL\n");
                 }
                 business.append(p).append(",JUDICIAL_STATE,0,NO_APPROVED_CORRESPONDENCE,NONE_UNTIL_BUSINESS_APPROVAL\n");
             }

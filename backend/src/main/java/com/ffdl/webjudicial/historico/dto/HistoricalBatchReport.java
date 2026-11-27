@@ -41,7 +41,11 @@ public record HistoricalBatchReport(String batchId, String sourceSnapshot, Strin
         public Change { causes=List.copyOf(causes); }
     }
     public record Field(String sourceId, Location location, int column, String target,
-            FieldState state, String cause, String valueDigest) {}
+            FieldState state, String cause, String valueDigest, String originalDigest) {
+        public Field(String sourceId, Location location, int column, String target, FieldState state, String cause, String valueDigest) {
+            this(sourceId, location, column, target, state, cause, valueDigest, null);
+        }
+    }
     /** Propuesta de bloqueo y revalidación futura; no es una reserva persistida. */
     public record BranchLock(String branchRef, String inventorySnapshot, List<String> caseKeys,
                              String numberingDigest, boolean confirmable) {
@@ -53,15 +57,15 @@ public record HistoricalBatchReport(String batchId, String sourceSnapshot, Strin
         return Collections.unmodifiableMap(result);
     }
     public String csv() {
-        var out=new StringBuilder("batch_id,snapshot,kind,sheet,row,column,source_id,origin_key,parent_key,state,cause,target,value_digest\n");
+        var out=new StringBuilder("batch_id,snapshot,kind,sheet,row,column,source_id,origin_key,parent_key,state,cause,target,value_digest,original_digest\n");
         for(var c:changes)out.append(batchId).append(',').append(sourceSnapshot).append(',').append(c.kind()).append(',')
                 .append(c.location().sheet()).append(',').append(c.location().row()).append(",0,").append(c.sourceId()).append(',')
                 .append(c.originKey()).append(',').append(Objects.toString(c.parentKey(),"")).append(',').append(c.state()).append(',')
-                .append(String.join("|",c.causes())).append(",,").append(c.contentDigest()).append('\n');
+                .append(String.join("|",c.causes())).append(",,").append(c.contentDigest()).append(",\n");
         for(var f:fields)out.append(batchId).append(',').append(sourceSnapshot).append(",FIELD,").append(f.location().sheet()).append(',')
                 .append(f.location().row()).append(',').append(f.column()).append(',').append(f.sourceId()).append(",,,")
                 .append(f.state()).append(',').append(f.cause()).append(',').append(f.target()).append(',')
-                .append(Objects.toString(f.valueDigest(),"")).append('\n');
+                .append(Objects.toString(f.valueDigest(),"")).append(',').append(Objects.toString(f.originalDigest(),"")).append('\n');
         return out.toString();
     }
     public String manifestCsv() {

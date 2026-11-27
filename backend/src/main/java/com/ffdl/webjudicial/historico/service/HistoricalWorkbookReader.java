@@ -183,11 +183,18 @@ public final class HistoricalWorkbookReader {
         try {
             if(cell==null)return null;
             if(cell.getCellType()==CellType.NUMERIC) {
-                double n=cell.getNumericCellValue();
-                if(!DateUtil.isCellDateFormatted(cell)||!DateUtil.isValidExcelDate(n)||n!=Math.floor(n)||(!date1904&&n==60))return null;
-                return DateUtil.getLocalDateTime(n,date1904).toLocalDate();
+                return excelDate(cell.getNumericCellValue(), DateUtil.isCellDateFormatted(cell), date1904);
             }
-            String s=text(cell);
+            return literalDate(text(cell));
+        }catch(java.time.DateTimeException|NumberFormatException e){return null;}
+    }
+    static LocalDate excelDate(double serial, boolean dateFormat, boolean date1904) {
+        if (!dateFormat || !DateUtil.isValidExcelDate(serial) || serial != Math.floor(serial) || (!date1904 && serial == 60))
+            return null;
+        return DateUtil.getLocalDateTime(serial, date1904).toLocalDate();
+    }
+    static LocalDate literalDate(String s) {
+        try {
             if(s.matches("\\d{4}-\\d{2}-\\d{2}")&&!s.startsWith("0000"))return LocalDate.parse(s);
             if(!s.matches("\\d{1,2}/\\d{1,2}/\\d{4}"))return null;
             String[] parts=s.split("/");int a=Integer.parseInt(parts[0]),b=Integer.parseInt(parts[1]),y=Integer.parseInt(parts[2]);

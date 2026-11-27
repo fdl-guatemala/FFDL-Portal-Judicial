@@ -377,6 +377,21 @@ class AutorizacionSucursalTests {
     }
 
     @Test
+    void editorConservaElGrupoOmitidoYNoPuedeDesvincularlo() throws Exception {
+        var sesion = session(token(usuario("Asistente", sucursalA)));
+        String path = "/api/casos/" + a.caso().getId();
+        var entrada = (tools.jackson.databind.node.ObjectNode) JSON.readTree(casoBody(null, null, a.caso().getCorrelativo()));
+        entrada.put("version", a.caso().getVersion());
+        mvc.perform(put(path).session(sesion).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(entrada.putNull("grupoId"))))
+                .andExpect(status().isForbidden());
+        entrada.remove("grupoId");
+        mvc.perform(put(path).session(sesion).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.grupoId").value(a.grupo().getId()));
+    }
+
+    @Test
     void demandadoDebePertenecerAlCasoInclusoDentroDeLaMismaSucursal() throws Exception {
         String token = token(usuario("Asesor legal", sucursalA));
         Caso otroCaso = casos.save(new Caso(sucursalA, 2, LocalDate.now()));

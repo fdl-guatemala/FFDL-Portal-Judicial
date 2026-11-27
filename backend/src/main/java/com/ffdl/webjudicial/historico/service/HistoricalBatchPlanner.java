@@ -19,7 +19,7 @@ import static com.ffdl.webjudicial.historico.dto.HistoricalBatchReport.originKey
  * No depende de JPA, JDBC, servicios de escritura, evaluadores de fórmulas ni autenticación HTTP.
  */
 public final class HistoricalBatchPlanner {
-    public static final String RULE_VERSION="H2A.9-1";
+    public static final String RULE_VERSION="H2A.9-" + HistoricalApprovedRules.VERSION;
     private final HistoricalWorkbookReader reader;
     private final HistoricalMigrationPlanner h12;
     public HistoricalBatchPlanner(HistoricalWorkbookReader reader,HistoricalMigrationPlanner h12) {
@@ -54,7 +54,8 @@ public final class HistoricalBatchPlanner {
         new Spec("oficiodesalariopresentado","casos.oficio_salario_presentado","BOOL",0),
         new Spec("cancelado","casos.cancelado","BOOL",0),
         new Spec("transaccion","casos.transaccion","BOOL",0),
-        new Spec("desistido","casos.desistido","BOOL",0));
+        new Spec("desistido","casos.desistido","BOOL",0),
+        new Spec("archivado","casos.archivado","BOOL",0));
 
     public Preview preview(byte[] bytes,String namespace,String corrections,BranchCatalog catalog,Inventory inventory,
                            Ledger ledger,String responsibleRef,Instant plannedAt) {
@@ -152,7 +153,6 @@ public final class HistoricalBatchPlanner {
                         .map(n->Objects.toString(n.branchRef(),"UNRESOLVED")).findFirst().orElse("UNRESOLVED");
                 String digest=hash(RULE_VERSION+"\0"+rowDigest(row)+"\0"+branchRef+"\0"+eligibilityInputs.payloadFingerprint(c.sourceId()));
                 var causes=new TreeSet<String>();causes.addAll(distribution.causes());
-                causes.add("EXPLICIT_ESTADO_TRANSACCION_ARCHIVADO_POLICY_REQUIRED");
                 if(ledger==null)causes.add("IDEMPOTENCY_INVENTORY_MISSING");
                 var n=plan.numbers().stream().filter(v->v.sourceId().equals(c.sourceId())).findFirst();
                 boolean blocked=n.isEmpty()||n.get().state().equals("CONFLICT");
@@ -225,13 +225,18 @@ public final class HistoricalBatchPlanner {
         if(component!=null&&component.accepted())return new Field(source,loc,col+1,spec.target(),FieldState.REVIEW,
                 "REPRESENTATION_ACCEPTED_INDIVIDUAL_OWNERSHIP_UNVERIFIED",component.normalizedDigest());
         FieldState state=FieldState.VALID;String cause="DIRECT_CANDIDATE_NOT_APPROVED",value=null;
-        if(spec.type().equals("BOOL")&&Set.of("casos.demanda_presentada","casos.cancelado","casos.transaccion").contains(spec.target())) {
-            var mark=new HistoricalApprovedRules().mark(spec.target().substring(6),cell,col!=null&&!duplicates.contains(spec.header()));
-            return new Field(source,loc,col==null?0:col+1,spec.target(),mark.value()==null?FieldState.REVIEW:FieldState.VALID,mark.cause(),mark.value()==null?null:hash("H2A-field\0"+spec.target()+"\0"+mark.value()));
+        if(spec.type().equals("BOOL")) {
+            boolean duplicate = duplicates.contains(spec.header());
+            var mark = new HistoricalApprovedRules().mark(cell,col,duplicate);
+            String field = spec.target().substring("casos.".length());
+            Boolean importValue = HistoricalApprovedRules.importValue(field, mark);
+            var markState = duplicate ? FieldState.BLOCKED : importValue==null ? FieldState.REVIEW : FieldState.VALID;
+            return new Field(source,loc,mark.column(),spec.target(),markState,HistoricalApprovedRules.importCause(field, mark),
+                    importValue==null?null:hash("H2A-field\0"+spec.target()+"\0"+importValue),mark.originalDigest());
         }
         if(duplicates.contains(spec.header())){state=FieldState.BLOCKED;cause="DUPLICATE_HEADER";}
         else if(reader.blank(cell)) {
-            boolean required=spec.type().equals("REQUIRED_DATE")||spec.type().equals("BOOL");
+            boolean required=spec.type().equals("REQUIRED_DATE");
             state=required?FieldState.REVIEW:FieldState.ABSENT;cause=required?"REQUIRED_VALUE_MISSING":"ABSENT_NOT_ZERO";
         } else if(cell.getCellType()==CellType.FORMULA){state=FieldState.REVIEW;cause="FORMULA_NOT_EVALUATED";}
         else switch(spec.type()) {
@@ -243,11 +248,6 @@ public final class HistoricalBatchPlanner {
                 BigDecimal amount=money(cell);
                 if(amount==null){state=FieldState.BLOCKED;cause="AMOUNT_INVALID_PRECISION_OR_RANGE";}
                 else {value=amount.toPlainString();state=FieldState.REVIEW;cause="INDIVIDUAL_FINANCIAL_OWNERSHIP_UNVERIFIED";}
-            }
-            case "BOOL" -> {
-                if(cell.getCellType()==CellType.BOOLEAN)value=Boolean.toString(cell.getBooleanCellValue());
-                else {String v=reader.normalize(reader.text(cell));if(Set.of("si","v","true").contains(v))value="true";else if(Set.of("no","f","false").contains(v))value="false";}
-                if(value==null){state=FieldState.REVIEW;cause="BOOLEAN_UNVERIFIED";}
             }
             case "CATALOG" -> {state=FieldState.REVIEW;cause="CATALOG_ID_MAPPING_REQUIRED";}
             case "DEBTORS" -> {state=FieldState.REVIEW;cause="DEBTOR_CARDINALITY_AND_IDENTITY_UNVERIFIED";}

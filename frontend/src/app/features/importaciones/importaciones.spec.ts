@@ -9,6 +9,13 @@ import { Session } from '../../core/services/session';
 import { ExcelAbogado } from './excel-abogado';
 import { RevisionMigracion } from './revision-migracion';
 
+function verificarHttp(http: HttpTestingController) {
+  const capability = '/api/importaciones/excel-abogado/analisis/migracion-laboratorio/actuaciones-pendientes/revision';
+  http.match({ url: capability, method: 'GET' }).filter(request => !request.cancelled)
+    .forEach(request => request.flush({ enabled: false }));
+  http.verify();
+}
+
 describe('Acceso a las rutas Importaciones', () => {
   for (const [rol, simulacion, ruta, permitida, historicalExcel] of [
     ['Admin', false, '/importaciones/excel-abogado', true, true],
@@ -36,7 +43,7 @@ describe('Acceso a las rutas Importaciones', () => {
       });
       await navegacion;
       expect(TestBed.inject(Router).url).toBe(permitida ? ruta : '/acceso-denegado');
-      http.verify();
+      verificarHttp(http);
     });
   }
 });
@@ -142,7 +149,7 @@ describe('Preparación histórica sin escrituras', () => {
     historial().flush([]);
     fixture.detectChanges();
     expect(pantalla.textContent).toContain('Propuesta en el registro de laboratorio.');
-    http.verify();
+    verificarHttp(http);
   });
 
   it('muestra el valor exacto y simula solo la lista cerrada desde el detalle autorizado', async () => {
@@ -170,7 +177,7 @@ describe('Preparación histórica sin escrituras', () => {
     pagina(http, grupos, '1').flush({ items: [], page: 1, size: 25, total: 33 });
     expect(componente.grupo()).toBeNull();
     expect(componente.simulacion()).toBeNull();
-    http.verify();
+    verificarHttp(http);
   });
 
   it('descarta la simulación si el destino deja de estar respaldado por el cotejo', async () => {
@@ -182,7 +189,7 @@ describe('Preparación histórica sin escrituras', () => {
     expect(componente.simulacion()).toBeNull();
     expect(componente.simulada()).toBe(false);
     expect(componente.error()).toContain('cambiaron');
-    http.verify();
+    verificarHttp(http);
   });
 
   it.each(['contexto', 'vencimiento'])('descarta una simulación pendiente al perder %s', async motivo => {
@@ -200,7 +207,7 @@ describe('Preparación histórica sin escrituras', () => {
     expect(componente.grupo()).toBeNull();
     expect(componente.simulacion()).toBeNull();
     expect(componente.resumen()).toBeNull();
-    http.verify();
+    verificarHttp(http);
   });
 
   it('descarta el archivo y la captura si se pierde autorización durante una consulta', async () => {
@@ -218,7 +225,7 @@ describe('Preparación histórica sin escrituras', () => {
     expect(componente.archivo()).toBeNull();
     expect(TestBed.inject(Session).denyHistoricalExcel).toHaveBeenCalledOnce();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/acceso-denegado', { replaceUrl: true });
-    http.verify();
+    verificarHttp(http);
   });
 
   it('rechaza extensión incorrecta o firma ajena a Office Open XML', async () => {
@@ -233,7 +240,7 @@ describe('Preparación histórica sin escrituras', () => {
     await componente.seleccionar(seleccion(archivo));
     expect(componente.error()).toContain('Open XML');
     expect(componente.archivo()).toBeNull();
-    TestBed.inject(HttpTestingController).verify();
+    verificarHttp(TestBed.inject(HttpTestingController));
   });
 
   it('muestra metadatos y mantiene bloqueada la migración definitiva', async () => {
@@ -252,7 +259,7 @@ describe('Preparación histórica sin escrituras', () => {
     cambios.next();
     fixture.detectChanges();
     expect(contenido.textContent).not.toContain('sintetico.xlsm');
-    TestBed.inject(HttpTestingController).verify();
+    verificarHttp(TestBed.inject(HttpTestingController));
   });
 
   it('envía multipart con CSRF, evita dobles envíos, y pagina las tres secciones desde el servidor', async () => {
@@ -293,7 +300,7 @@ describe('Preparación histórica sin escrituras', () => {
         componente.cambiarPagina(2);
         pagina(http, tipo, '1').flush({ items: [], page: 1, size: 25, total: 26 });
       }
-      http.verify();
+      verificarHttp(http);
     } finally {
       document.cookie = 'XSRF-TOKEN=; Max-Age=0; Path=/';
     }
@@ -336,7 +343,7 @@ describe('Preparación histórica sin escrituras', () => {
     const volver = pagina(http, 'expedientes');
     expect(volver.request.params.get('reviewOnly')).toBe('true');
     volver.flush({ items: [], page: 0, size: 25, total: 18 });
-    http.verify();
+    verificarHttp(http);
   });
 
   it('distingue propuestas, coincidencias y referencias sin cotejar', async () => {
@@ -368,7 +375,7 @@ describe('Preparación histórica sin escrituras', () => {
     const propuestas = pagina(http, 'referencias-catalogo');
     expect(propuestas.request.params.get('comparison')).toBe('PROPOSAL');
     propuestas.flush({ items: [items[1]], page: 0, size: 25, total: 1 });
-    http.verify();
+    verificarHttp(http);
   });
 
   it('cancela el POST al cambiar el contexto y permite sustituir el archivo', async () => {
@@ -396,7 +403,7 @@ describe('Preparación histórica sin escrituras', () => {
     await fixture.componentInstance.seleccionar(seleccion(grande));
     fixture.componentInstance.analizar();
     expect(fixture.componentInstance.error()).toContain('20 MiB');
-    TestBed.inject(HttpTestingController).verify();
+    verificarHttp(TestBed.inject(HttpTestingController));
   });
 
   it('descarta una lectura tardía del archivo al perder el contexto', async () => {
@@ -412,7 +419,7 @@ describe('Preparación histórica sin escrituras', () => {
     await seleccionPendiente;
     expect(componente.archivo()).toBeNull();
     expect(componente.validando()).toBe(false);
-    TestBed.inject(HttpTestingController).verify();
+    verificarHttp(TestBed.inject(HttpTestingController));
   });
 
   it('cancela las consultas al vencer mientras conserva el archivo para reintentar', async () => {
@@ -431,7 +438,7 @@ describe('Preparación histórica sin escrituras', () => {
       expect(componente.resumen()).toBeNull();
       expect(componente.archivo()?.nombre).toBe('sintetico.xlsx');
       expect(componente.error()).toContain('venció');
-      http.verify();
+      verificarHttp(http);
     } finally {
       vi.useRealTimers();
     }
@@ -472,6 +479,6 @@ describe('Preparación histórica sin escrituras', () => {
     expect(contenido.querySelector('table')?.textContent).toContain('Propuestas de catálogo7');
     expect(contenido.textContent).toContain('H2B permanece bloqueada');
     expect(contenido.textContent).not.toContain('SINTETICO-PRIVADO');
-    TestBed.inject(HttpTestingController).verify();
+    verificarHttp(TestBed.inject(HttpTestingController));
   });
 });

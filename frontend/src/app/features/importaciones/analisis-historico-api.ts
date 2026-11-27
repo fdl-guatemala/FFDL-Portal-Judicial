@@ -117,6 +117,55 @@ export interface ResumenAnalisis {
   casesRequiringReview: number;
   catalogSnapshot: { source: 'JUDICIAL_CATALOGS'; queriedAt: string } | null;
 }
+export interface ActuacionPendiente {
+  id: string;
+  sha256: string | null;
+  sheet: number | null;
+  row: number | null;
+  reason: string;
+  caseId: number | null;
+}
+interface CeldaActuacionOriginal {
+  type: string;
+  text: string | null;
+  cachedText: string | null;
+  format: string | null;
+}
+export interface DetalleActuacionPendiente {
+  pending: ActuacionPendiente;
+  source: {
+    sheetName: string | null;
+    date: CeldaActuacionOriginal;
+    description: CeldaActuacionOriginal;
+    identityEvidence: { field: string; row: number; original: CeldaActuacionOriginal }[];
+  };
+}
+export interface EventoActuacionPendiente {
+  id: number;
+  decision: string;
+  reviewerId: number;
+  at: string;
+  reason: string | null;
+  caseId: number | null;
+  authorId: number | null;
+  actionId: number | null;
+}
+export interface RevisionActuacionPendiente {
+  proof: { id: string; caseId: number; correlativo: number; branch: string; authorId: number; author: string;
+    associationDigest: string; authorDigest: string; fingerprint: string } | null;
+  blocker: string | null;
+  resolved: boolean;
+  writeAllowed: boolean;
+  events: EventoActuacionPendiente[];
+}
+export interface DecisionActuacionPendiente {
+  requestId: string;
+  decision: 'MIGRAR' | 'RECHAZAR';
+  proofId: string | null;
+  fingerprint: string | null;
+  reason: string | null;
+  confirmed: true;
+}
 interface Pagina<T> { items: T[]; page: number; size: number; total: number }
 export type SeccionAnalisis = 'expedientes' | 'actuaciones' | 'incidencias' | 'referencias-catalogo' | 'correspondencias-agrupadas';
 export type FiltrosAnalisis = { reviewOnly?: boolean; caseNumber?: number; severity?: string; status?: string; comparison?: string };
@@ -132,6 +181,28 @@ export class AnalisisHistoricoApi {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthApi);
   private readonly ruta = apiUrl(inject(API_BASE_URL), 'importaciones/excel-abogado/analisis');
+  private readonly pendientes = this.ruta + '/migracion-laboratorio/actuaciones-pendientes';
+
+  revisionPendientesDisponible() {
+    return this.http.get<{ enabled: boolean }>(this.pendientes + '/revision');
+  }
+
+  listaPendientes(page: number) {
+    return this.http.get<ActuacionPendiente[]>(this.pendientes, { params: { page } });
+  }
+
+  detallePendiente(id: string) {
+    return this.http.get<DetalleActuacionPendiente>(this.pendientes + '/' + encodeURIComponent(id));
+  }
+
+  revisionPendiente(id: string, page: number) {
+    return this.http.get<RevisionActuacionPendiente>(this.pendientes + '/' + encodeURIComponent(id) + '/revision', { params: { page } });
+  }
+
+  decidirPendiente(id: string, command: DecisionActuacionPendiente) {
+    return this.auth.csrf().pipe(switchMap(() => this.http.post<EventoActuacionPendiente>(
+      this.pendientes + '/' + encodeURIComponent(id) + '/revision', command)));
+  }
 
   analizar(file: File) {
     const form = new FormData();

@@ -1,0 +1,4 @@
+Regla marcas-4
+Expedientes analizados: 41
+Expedientes sin bloqueos de marcas: 41
+Expedientes con marcas pendientes: 0

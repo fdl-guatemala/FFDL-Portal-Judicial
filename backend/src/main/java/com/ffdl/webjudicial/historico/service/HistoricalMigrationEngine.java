@@ -10,7 +10,6 @@ import com.ffdl.webjudicial.historico.dto.HistoricalPreview.*;
 import com.ffdl.webjudicial.historico.service.HistoricalDecisionContinuity.Stamp;
 import com.ffdl.webjudicial.historico.service.HistoricalDecisionRegistry.ApprovedTarget;
 import com.ffdl.webjudicial.historico.service.HistoricalPreviewStore.Stored;
-import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -31,15 +30,16 @@ import org.springframework.web.server.ResponseStatusException;
 @Profile("historical-decisions-lab")
 @ConditionalOnProperty(name = {"historico.decisions.enabled", "historico.migration.lab-enabled"}, havingValue = "true")
 public class HistoricalMigrationEngine {
-    static final String RULE = "H2B-lab-3";
+    static final String RULE = "H2B-lab-7F-" + HistoricalApprovedRules.VERSION;
     private static final List<String> REQUIRED_FLAGS = List.of("demanda_presentada", "con_lugar", "oficios_entregados_juzgado",
-            "oficios_bancos_presentados", "oficio_salario_presentado", "desistido", "archivado");
+            "oficios_bancos_presentados", "oficio_salario_presentado", "desistido");
     private final JdbcTemplate sql;
     private final HistoricalDecisionRegistry registry;
     private final HistoricalDecisionContinuity continuity;
     private final AuditoriaService audit;
     private final AccesoExpedientes access;
     private final HistoricalPendingActions pending;
+    private final HistoricalMigrationParties parties;
 
     public HistoricalMigrationEngine(DataSource source, HistoricalDecisionRegistry registry,
                                      HistoricalDecisionContinuity continuity, AuditoriaService audit, AccesoExpedientes access,
@@ -50,6 +50,7 @@ public class HistoricalMigrationEngine {
         this.audit = audit;
         this.access = access;
         this.pending = pending;
+        this.parties = new HistoricalMigrationParties(sql);
     }
 
     public record Unit(int number, Position source, String status, List<String> blockers, int parties,
@@ -66,7 +67,8 @@ public class HistoricalMigrationEngine {
     }
     private record ActionInput(Action action, String key, int author, String evidence) {}
     private record Input(Case item, HistoricalMigrationSource source, int correlativo, String expediente, String proceso,
-                         String key, Map<String, ApprovedTarget> catalogs, List<ActionInput> actions) {}
+                         String key, Map<String, ApprovedTarget> catalogs, List<ActionInput> actions,
+                         List<HistoricalMigrationParties.Party> parties, HistoricalMigrationParties.Proof proof) {}
     private record Prepared(Plan plan, List<Input> ready, List<HistoricalPendingActions.Candidate> pending,
                             HistoricalPendingActions.Key key) {}
     private record Previous(int id, String plan, String archivo, String status, UUID generation) {}
@@ -79,7 +81,7 @@ public class HistoricalMigrationEngine {
     @Transactional(readOnly = true, timeout = 5)
     public Plan preview(Stored stored) {
         access.escrituraAdministrativa();
-        return prepare(stored, continuity.stamp(), false).plan();
+        return prepare(stored, continuity.stamp(), false, parties.installed()).plan();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 6)
@@ -120,7 +122,9 @@ public class HistoricalMigrationEngine {
             if (!item.generation().equals(generation)) throw conflict("MIGRATION_RECEIPT_CONTINUITY_UNVERIFIED");
             return receipt(item.id(), item.status());
         }
-        var prepared = prepare(stored, stamp, true);
+        boolean partyEvidence = parties.installed();
+        if (partyEvidence) sql.execute("select historico7b.cercar_integrantes()");
+        var prepared = prepare(stored, stamp, true, partyEvidence);
         if (!prepared.plan().blockers().isEmpty())
             throw conflict(prepared.plan().blockers().getFirst());
         if (!prepared.plan().id().equals(request.planId())) throw conflict("MIGRATION_PLAN_CHANGED");
@@ -134,7 +138,11 @@ public class HistoricalMigrationEngine {
         for (var action : prepared.pending()) pending.save(execution, request.sha256(), action, prepared.key());
         audit.crear(new AuditoriaDto(null, actor, "IMPORTAR_H2B", "historico7b.ejecucion", execution,
                 null, Map.of("archivo", request.sha256(), "plan", request.planId(), "casos", prepared.ready().size(),
-                "actuacionesImportadas", prepared.plan().actionsToImport(), "actuacionesPendientes", prepared.plan().actionsToPreserve()), null));
+                "demandados", prepared.ready().stream().mapToInt(unit -> unit.parties().size()).sum(),
+                "actuacionesImportadas", prepared.plan().actionsToImport(), "actuacionesPendientes", prepared.plan().actionsToPreserve(),
+                "marcasJudiciales", prepared.ready().stream().map(unit -> Map.of("origen", unit.key(),
+                        "hoja", unit.item().origin().sheet(), "fila", unit.item().origin().row(), "marcas", auditMarks(unit.source()),
+                        "valoresAplicados", unit.source().flags())).toList()), null));
         revalidate.run();
         if (!prepared.pending().isEmpty()) {
             var currentKey = pending.key();
@@ -144,7 +152,22 @@ public class HistoricalMigrationEngine {
         return receipt(execution, "COMPLETED");
     }
 
-    private Prepared prepare(Stored stored, Stamp stamp, boolean locked) {
+    private static Map<String, Map<String, Object>> auditMarks(HistoricalMigrationSource source) {
+        var marks = new TreeMap<String, Map<String, Object>>();
+        source.marks().forEach((field, mark) -> {
+            // Use JSON-compatible values so Hibernate's JSON snapshot matches on flush.
+            var evidence = new LinkedHashMap<String, Object>();
+            evidence.put("value", mark.value());
+            evidence.put("cause", mark.cause());
+            evidence.put("column", mark.column());
+            evidence.put("originalType", mark.originalType());
+            evidence.put("original", mark.original());
+            marks.put(field, evidence);
+        });
+        return marks;
+    }
+
+    private Prepared prepare(Stored stored, Stamp stamp, boolean locked, boolean partyEvidence) {
         var capture = stored.capture();
         var units = new ArrayList<Unit>();
         var ready = new ArrayList<Input>();
@@ -165,9 +188,24 @@ public class HistoricalMigrationEngine {
                 .collect(Collectors.groupingBy(c -> c.branchId() + ":" + correlativo(c.correlativo()), Collectors.counting()));
         var expedienteCounts = identityCounts(capture.cases(), Case::expediente);
         var procesoCounts = identityCounts(capture.cases(), Case::proceso);
+        var proofs = new HashMap<String, HistoricalMigrationParties.Proof>();
+        var groupClaims = new HashMap<String, Long>();
+        if (partyEvidence && stamp != null) {
+            for (var item : capture.cases()) {
+                String origin = origin(file, "case", item.origin());
+                var proof = parties.proof(origin);
+                if (proof == null) continue;
+                proofs.put(origin, proof);
+                var fields = capture.migration().get(item.number());
+                if (proof.groupCode() != null && fields != null &&
+                        HistoricalMigrationParties.matches(proof, stamp.generation(), item.branchId(), origin, fields.distribution()))
+                    groupClaims.merge(proof.groupCode(), 1L, Long::sum);
+            }
+        }
         Set<Integer> duplicatedActions = capture.issues().stream()
                 .filter(issue -> "POSSIBLE_DUPLICATE_CONTENT_REQUIRES_REVIEW".equals(issue.code()) && issue.actionNumber() != null)
                 .map(Notice::actionNumber).collect(Collectors.toSet());
+        Set<Integer> conflictingCases = conflictingCases(capture);
         for (var item : capture.cases()) {
             var issues = new ArrayList<String>();
             String key = origin(capture.sourceDigest(), "case", item.origin());
@@ -178,18 +216,17 @@ public class HistoricalMigrationEngine {
             var fields = capture.migration().get(item.number());
             var destinations = new TreeMap<String, ApprovedTarget>();
             var linked = new ArrayList<ActionInput>();
+            var proof = proofs.get(key);
+            List<HistoricalMigrationParties.Party> identified = List.of();
             if (Boolean.TRUE.equals(sql.queryForObject("select exists(select 1 from historico7b.caso_importado where origen=?)", Boolean.class, key))) {
                 status = "ALREADY_IMPORTED";
             } else {
                 if (stamp == null) issues.add("CATALOG_CONTINUITY_UNVERIFIED");
                 if (item.branchId() == null) issues.add("BRANCH_UNVERIFIED");
-                if (number == null) issues.add("CORRELATIVE_UNVERIFIED");
+                checkSource(item, fields, conflictingCases, issues);
                 if (item.possibleDuplicate() || correlations.getOrDefault(item.branchId() + ":" + number, 0L) > 1 ||
                         expedienteCounts.getOrDefault(item.branchId() + ":" + expediente, 0L) > 1 ||
                         procesoCounts.getOrDefault(item.branchId() + ":" + proceso, 0L) > 1) issues.add("SOURCE_DUPLICATE");
-                if ((hasValue(item.expediente()) && expediente == null) || (hasValue(item.proceso()) && proceso == null) ||
-                        (hasValue(item.asistenciaFinanciera()) && identifier(item.asistenciaFinanciera()) == null))
-                    issues.add("SOURCE_IDENTIFIER_UNVERIFIED");
                 if (item.branchId() != null && number != null) {
                     if (exists(item.branchId(), "correlativo", number)) issues.add("CORRELATIVE_CONFLICT");
                     var next = sql.queryForList("select siguiente from public.correlativos_sucursal where sucursal_id=?",
@@ -198,27 +235,16 @@ public class HistoricalMigrationEngine {
                     if (expediente != null && exists(item.branchId(), "no_expediente", expediente)) issues.add("CASE_IDENTIFIER_CONFLICT");
                     if (proceso != null && exists(item.branchId(), "no_proceso", proceso)) issues.add("PROCESS_IDENTIFIER_CONFLICT");
                 }
-                if (fields == null || !fields.flags().keySet().containsAll(REQUIRED_FLAGS) || fields.invalidDates() ||
-                        !fields.ambiguousFlags().isEmpty()) {
-                    issues.add("JUDICIAL_FIELDS_UNVERIFIED");
-                    if (fields != null) {
-                        var flags = new TreeSet<>(fields.ambiguousFlags());
-                        REQUIRED_FLAGS.stream().filter(flag -> !fields.flags().containsKey(flag)).forEach(flags::add);
-                        flags.forEach(flag -> issues.add("JUDICIAL_FLAG_UNVERIFIED:" + flag));
-                        if (fields.invalidDates()) issues.add("JUDICIAL_DATE_UNVERIFIED");
-                    }
-                }
-                if (fields == null || !fields.distribution().parties().state().equals("CONFIRMED") ||
-                        fields.distribution().parties().members().size() != 1 || !fields.distribution().state().equals("PROPOSED")) {
-                    issues.add("PARTY_OR_AMOUNTS_UNVERIFIED");
-                    if (fields != null && fields.distribution().parties().members().size() > 1)
-                        issues.add("MULTIPLE_PARTIES_REQUIRE_REVIEW");
-                    if (fields != null && !fields.distribution().state().equals("PROPOSED"))
-                        fields.distribution().causes().stream()
-                                .filter(cause -> !cause.startsWith("DRY_RUN_ONLY_")).forEach(issues::add);
+                var distribution = fields == null ? null : fields.distribution();
+                if (proof != null && !HistoricalMigrationParties.matches(proof, stamp.generation(), item.branchId(), key, distribution)) {
+                    issues.add("PARTY_EVIDENCE_CONTEXT_UNVERIFIED");
+                } else {
+                    identified = parties.assess(key, distribution, proof, issues);
+                    if (parties.originsExist(identified)) issues.add("PARTY_ORIGIN_ALREADY_USED");
+                    if (proof != null) parties.checkGroup(proof, groupClaims.getOrDefault(proof.groupCode(), 0L), issues);
                 }
                 for (var ref : item.catalogs()) {
-                    if (!hasValue(ref.source()) && ref.status() != CatalogStatus.CONFLICT) continue;
+                    if (!catalogRequiresApproval(ref)) continue;
                     var target = item.branchId() == null || ref.status() != CatalogStatus.PENDING ? null :
                             registry.migrationTarget(stored, item, ref, stamp, locked);
                     if (target == null) issues.add("CATALOG_APPROVAL_REQUIRED:" + ref.catalog());
@@ -244,17 +270,18 @@ public class HistoricalMigrationEngine {
                             previousPending, deferred, exclusions);
                 }
             }
-            if (status.equals("READY")) ready.add(new Input(item, fields, number, expediente, proceso, key, destinations, linked));
+            if (status.equals("READY")) ready.add(new Input(item, fields, number, expediente, proceso, key, destinations, linked, identified, proof));
             units.add(new Unit(item.number(), item.origin(), status, List.copyOf(issues), item.parties().size(),
                     linked.stream().map(a -> a.action().number()).toList(), destinations.entrySet().stream()
                             .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().id(), (a,b) -> a, TreeMap::new))));
         }
         // Bind the plan to the analysis, the generation, and the exact approved records and author evidence.
-        String evidence = ready.stream().map(unit -> unit.key() + unit.catalogs() +
+        String evidence = ready.stream().map(unit -> unit.key() + unit.catalogs() + unit.proof() +
+                unit.parties().stream().map(party -> party.origin() + party.evidence() + party.amounts()).toList() +
                 unit.actions().stream().map(action -> action.key() + action.author() + action.evidence()).toList()).collect(Collectors.joining("|"));
         var blockers = new ArrayList<String>();
         if (previousPending.containsValue(false) || (!deferred.isEmpty() && (keyForPending == null ||
-                !pending.recoverable(deferred))))
+                !HistoricalPendingActions.recoverable(deferred))))
             blockers.add("MIGRATION_PENDING_EVIDENCE_UNAVAILABLE");
         if (capture.issues().stream().anyMatch(issue -> "UNRECOGNIZED_SHEET".equals(issue.code())))
             blockers.add("MIGRATION_UNRECOGNIZED_SHEET_REQUIRES_REVIEW");
@@ -263,6 +290,43 @@ public class HistoricalMigrationEngine {
         return new Prepared(new Plan(id, capture.sourceDigest(), RULE, units, exclusions,
                 ready.stream().mapToInt(unit -> unit.actions().size()).sum(), deferred.size(), previousPending.size(), blockers),
                 ready, deferred, keyForPending);
+    }
+
+    static Set<Integer> conflictingCases(HistoricalPreviewStore.Capture capture) {
+        return capture.issues().stream()
+                .filter(issue -> issue.caseNumber() != null &&
+                        Set.of("CONFLICTING_REFERENCES", "MULTIPLE_CASES_FOR_SHEET").contains(issue.code()))
+                .map(Notice::caseNumber).collect(Collectors.toSet());
+    }
+
+    static void checkSource(Case item, HistoricalMigrationSource fields, Set<Integer> conflicts, List<String> issues) {
+        if (correlativo(item.correlativo()) == null) issues.add("CORRELATIVE_UNVERIFIED");
+        if (conflicts.contains(item.number())) issues.add("CASE_RELATIONSHIP_CONFLICT");
+        if ((hasValue(item.expediente()) && identifier(item.expediente()) == null) ||
+                (hasValue(item.proceso()) && identifier(item.proceso()) == null) ||
+                (hasValue(item.asistenciaFinanciera()) && identifier(item.asistenciaFinanciera()) == null))
+            issues.add("SOURCE_IDENTIFIER_UNVERIFIED");
+        var flags = unverifiedFlags(fields);
+        if (fields == null || !flags.isEmpty() || fields.invalidDates()) {
+            issues.add("JUDICIAL_FIELDS_UNVERIFIED");
+            if (fields != null) {
+                flags.forEach(flag -> issues.add("JUDICIAL_FLAG_UNVERIFIED:" + flag));
+                if (fields.invalidDates()) issues.add("JUDICIAL_DATE_UNVERIFIED");
+            }
+        }
+    }
+
+    static Set<String> unverifiedFlags(HistoricalMigrationSource fields) {
+        var flags = new TreeSet<String>();
+        if (fields == null) flags.addAll(REQUIRED_FLAGS);
+        else fields.marks().forEach((field, mark) -> {
+            if (!fields.flags().containsKey(field) && (mark.column() > 0 || REQUIRED_FLAGS.contains(field))) flags.add(field);
+        });
+        return flags;
+    }
+
+    static boolean catalogRequiresApproval(Catalog ref) {
+        return hasValue(ref.source()) || ref.status() == CatalogStatus.CONFLICT;
     }
 
     private static String pendingReason(Action action, ActionInput input, boolean duplicate, String status) {
@@ -323,12 +387,17 @@ public class HistoricalMigrationEngine {
 
     private void write(Input unit, int execution) {
         var flags = unit.source().flags();
+        var proof = unit.proof();
+        Integer group = proof == null ? null : proof.groupId();
+        if (proof != null && "GRUPO_NUEVO".equals(proof.decision())) {
+            group = sql.queryForObject("insert into public.grupos(codigo) values (?) returning id", Integer.class, proof.groupCode());
+        }
         int caso = sql.queryForObject("""
-                insert into public.casos(sucursal_id,correlativo,no_expediente,no_proceso,no_asistencia_financiera,juzgado_id,oficial_id,
+                insert into public.casos(sucursal_id,correlativo,grupo_id,no_expediente,no_proceso,no_asistencia_financiera,juzgado_id,oficial_id,
                     tipo_juicio_id,tipo_garantia_id,estado_id,fecha_traslado_juridico,fecha_presentacion_demanda,demanda_presentada,
                     con_lugar,oficios_entregados_juzgado,oficios_bancos_presentados,oficio_salario_presentado,cancelado,desistido,transaccion,archivado)
-                values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) returning id
-                """, Integer.class, unit.item().branchId(), unit.correlativo(), unit.expediente(), unit.proceso(),
+                values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) returning id
+                """, Integer.class, unit.item().branchId(), unit.correlativo(), group, unit.expediente(), unit.proceso(),
                 identifier(unit.item().asistenciaFinanciera()), destination(unit, "juzgados"),
                 destination(unit, "oficiales"), destination(unit, "tipos_juicio"), destination(unit, "tipos_garantia"),
                 destination(unit, "estados"), unit.source().transfer(), unit.source().presentation(), flags.get("demanda_presentada"),
@@ -336,19 +405,28 @@ public class HistoricalMigrationEngine {
                 flags.get("oficio_salario_presentado"), flags.get("cancelado"), flags.get("desistido"), flags.get("transaccion"), flags.get("archivado"));
         sql.update("insert into historico7b.caso_importado(origen,ejecucion_id,caso_id,hoja,fila) values (?,?,?,?,?)",
                 unit.key(), execution, caso, unit.item().origin().sheet(), unit.item().origin().row());
-        var distribution = unit.source().distribution();
-        var member = distribution.parties().members().getFirst();
-        Map<String, BigDecimal> values = distribution.shares().stream()
-                .collect(Collectors.toMap(share -> share.component(), share -> share.amount()));
-        String partyKey = hash(unit.key() + ":party:" + member.sourceOrder());
-        int party = sql.queryForObject("""
+        if (proof != null) {
+            var distribution = unit.source().distribution();
+            sql.update("""
+                    insert into historico7b.unidad_importada(caso_origen,evidencia,decision,grupo_id,prueba_grupo,monto_demanda_original,total_original)
+                    values (?,?,?,?,?,?,?)
+                    """, unit.key(), proof.evidence(), proof.decision(), group, proof.groupEvidence(),
+                    distribution.originalClaim(), distribution.originalTotal());
+        }
+        for (var item : unit.parties()) {
+            var values = item.amounts();
+            int party = sql.queryForObject("""
                 insert into public.demandados(caso_id,nombre,monto_demanda,capital,gastos_administrativos,mora,gastos_cobranza,
                     costas_procesales,edictos,saldo_sistema,origen_datos,referencia_origen)
                 values (?,?,?,?,?,?,?,?,?,?,'HISTORICO',?) returning id
-                """, Integer.class, caso, member.name(), values.get("reference_claim"), values.get("capital"), values.get("administrativos"),
-                values.get("mora"), values.get("cobranza"), values.get("costas"), values.get("edictos"),
-                distribution.balances().getFirst().saldo(), partyKey);
-        sql.update("insert into historico7b.demandado_importado values (?,?,?)", partyKey, unit.key(), party);
+                """, Integer.class, caso, item.name(), values.get("reference_claim"), values.get("capital"), values.get("administrativos"),
+                    values.get("mora"), values.get("cobranza"), values.get("costas"), values.get("edictos"), item.balance(), item.origin());
+            if (item.evidence() == null)
+                sql.update("insert into historico7b.demandado_importado(origen,caso_origen,demandado_id) values (?,?,?)", item.origin(), unit.key(), party);
+            else
+                sql.update("insert into historico7b.demandado_importado(origen,caso_origen,demandado_id,evidencia) values (?,?,?,?)",
+                        item.origin(), unit.key(), party, item.evidence());
+        }
         for (var item : unit.actions()) {
             int id = sql.queryForObject("insert into public.actuaciones(caso_id,fecha,descripcion,usuario_id) values (?,?,?,?) returning id",
                     Integer.class, caso, item.action().date(), item.action().description(), item.author());
