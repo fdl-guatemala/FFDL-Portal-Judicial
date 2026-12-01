@@ -1,7 +1,11 @@
 import { Component, effect, input, signal } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { FormField } from '../../../components/form-field/form-field';
-import { costasProcesalesCalculadas, montoCalculado } from './importe-calculado';
+import {
+  costasProcesalesCalculadas,
+  gastosCobranzaAltaManual,
+  montoCalculado,
+} from './importe-calculado';
 import { DefendantForm, defendantFields, moneyKeys } from './registro-form';
 
 @Component({
@@ -52,6 +56,15 @@ import { DefendantForm, defendantFields, moneyKeys } from './registro-form';
         />
       }
     }
+    <div class="field">
+      <label [for]="prefix() + 'gastos-cobranza'">Gastos de cobranza</label>
+      <input
+        [id]="prefix() + 'gastos-cobranza'"
+        type="text"
+        readonly
+        [value]="'Q' + gastosCobranza"
+      />
+    </div>
   </div>`,
 })
 export class DemandadoForm {
@@ -60,6 +73,7 @@ export class DemandadoForm {
   readonly fields = defendantFields;
   readonly moneyKeys = moneyKeys;
   readonly preview = signal('');
+  readonly gastosCobranza = gastosCobranzaAltaManual;
   constructor() {
     effect((onCleanup) => {
       const form = this.form();
@@ -69,7 +83,7 @@ export class DemandadoForm {
           const calculated = costasProcesalesCalculadas(form.getRawValue());
           if (costs.value !== calculated) costs.setValue(calculated, { emitEvent: false });
         }
-        this.preview.set(montoCalculado(form.getRawValue()));
+        this.preview.set(montoCalculado({ ...form.getRawValue(), gastosCobranza: this.gastosCobranza }));
       };
       refresh();
       const subscription = form.valueChanges.subscribe(refresh);

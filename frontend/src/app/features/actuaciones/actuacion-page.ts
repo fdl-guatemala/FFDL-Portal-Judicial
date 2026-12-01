@@ -99,7 +99,6 @@ export class ActuacionPage {
                 context: {
                   caso: row.caso,
                   person: row.demandado,
-                  people: row.demandado ? [row.demandado] : [],
                   actuacionId: id,
                   originalActuacion: row.actuacion,
                 },
@@ -195,18 +194,10 @@ export class ActuacionPage {
     this.selection.set({ scope, id, loading: true, context: null, error: '' });
     this.selectionRead = consultar(
       this.ficha.caso(id).pipe(
-        switchMap((caso) => {
+        map((caso) => {
           if (caso.id !== id || (!scope.global && caso.sucursalId !== scope.user.sucursalId))
             throw new ConsultaError('El expediente no pertenece a su alcance autorizado.');
-          return this.ficha.demandados(id).pipe(
-            map((people) => {
-              if (people.some((p) => !validId(p.id) || p.casoId !== id))
-                throw new ConsultaError(
-                  'No se pudo verificar que los demandados pertenezcan al expediente.',
-                );
-              return { caso, people, person: null } satisfies ActuacionContexto;
-            }),
-          );
+          return { caso, person: null } satisfies ActuacionContexto;
         }),
       ),
       scope,

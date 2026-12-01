@@ -1,4 +1,4 @@
-import { Component, ElementRef, input, output, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, input, output, viewChild } from '@angular/core';
 @Component({
   selector: 'app-confirm-dialog',
   host: { '[class.styled]': 'styled()' },
@@ -37,6 +37,33 @@ export class ConfirmDialog {
   readonly confirmed = output();
   readonly closed = output();
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private resolveAnswer: ((accepted: boolean) => void) | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.resolveAnswer?.(false));
+  }
+
+  get awaitingAnswer() {
+    return this.resolveAnswer !== null;
+  }
+
+  ask(): Promise<boolean> {
+    if (this.awaitingAnswer) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      this.resolveAnswer = resolve;
+      this.open();
+    });
+  }
+
+  answer(accepted: boolean): void {
+    const resolve = this.resolveAnswer;
+    this.resolveAnswer = null;
+    if (resolve) {
+      this.dialog().nativeElement.close();
+      resolve(accepted);
+    }
+  }
+
   open() {
     this.dialog().nativeElement.showModal();
   }

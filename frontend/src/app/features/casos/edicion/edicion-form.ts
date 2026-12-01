@@ -1,31 +1,23 @@
 ﻿import { CasoDto, DemandadoDto } from '../../../core/models/expediente-api';
 import { CasoActualizacion, DemandadoActualizacion } from '../../../core/models/edicion-api';
+import { centavos } from '../../../core/models/importe';
+import { validVersion } from '../../../core/models/version';
 import { caseForm, casePayload, defendantForm } from '../registro/registro-form';
 
 export const baseKeys = [
   'capital',
   'gastosAdministrativos',
   'mora',
-  'gastosCobranza',
   'edictos',
   'costasProcesales',
 ] as const;
-export const moneyPattern = /^\d{1,10}(\.\d{1,2})?$/;
-export function compatibleBase(value: unknown): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isFinite(value) &&
-    value >= 0 &&
-    moneyPattern.test(String(value))
-  );
+function compatibleBase(value: unknown): value is number {
+  return typeof value === 'number' && centavos(value) !== null;
 }
 export function compatibleBases(person: DemandadoDto): boolean {
-  return baseKeys.every(
+  return compatibleBase(person.gastosCobranza) && baseKeys.every(
     (key) => (key === 'costasProcesales' && person[key] === null) || compatibleBase(person[key]),
   );
-}
-export function validVersion(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 // Preserve existing null/empty/whitespace when a text field was not changed.
 function editedText(value: string, original: string | null): string | null {
@@ -52,7 +44,6 @@ export function fillPerson(form: ReturnType<typeof defendantForm>, original: Dem
     capital: String(original.capital ?? ''),
     gastosAdministrativos: String(original.gastosAdministrativos ?? ''),
     mora: String(original.mora ?? ''),
-    gastosCobranza: String(original.gastosCobranza ?? ''),
     edictos: String(original.edictos ?? ''),
     costasProcesales: String(original.costasProcesales ?? ''),
     origenDatos: original.origenDatos ?? '',
@@ -101,22 +92,18 @@ export function personUpdate(
   if (form.invalid || !validVersion(original.version))
     throw new Error('Revise los campos del demandado y su versión.');
   const value = form.getRawValue();
-  if (financial && baseKeys.some((key) => !moneyPattern.test(value[key])))
-    throw new Error('Complete las seis conceptos con hasta dos decimales.');
-  if (value.montoDemanda !== '' && !moneyPattern.test(value.montoDemanda))
-    throw new Error('Revise el monto de demanda.');
+  if (financial && baseKeys.some((key) => centavos(value[key]) === null))
+    throw new Error('Complete los campos editables con hasta dos decimales.');
   return {
     casoId: original.casoId,
     version: original.version,
     nombre: value.nombre === original.nombre ? original.nombre : value.nombre.trim(),
-    montoDemanda: original.montoDemanda,
     costasProcesales: financial ? Number(value.costasProcesales) : original.costasProcesales,
     capital: financial ? Number(value.capital) : original.capital,
     gastosAdministrativos: financial
       ? Number(value.gastosAdministrativos)
       : original.gastosAdministrativos,
     mora: financial ? Number(value.mora) : original.mora,
-    gastosCobranza: financial ? Number(value.gastosCobranza) : original.gastosCobranza,
     edictos: financial ? Number(value.edictos) : original.edictos,
     origenDatos: original.origenDatos,
     referenciaOrigen: original.referenciaOrigen,

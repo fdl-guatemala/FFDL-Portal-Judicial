@@ -2,7 +2,13 @@ package com.ffdl.webjudicial.documentos.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.ffdl.webjudicial.support.DocumentoFixtures.pdf;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.SequenceInputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -18,13 +24,13 @@ class DocumentoStorageServiceTests {
     @Test
     void guardaPdfConNombreFisicoUuid() throws Exception {
         var storage = new DocumentoStorageService(temp.resolve("documentos").toString());
-        var archivo = new MockMultipartFile("archivo", "demanda.pdf", MediaType.APPLICATION_PDF_VALUE,
-                "%PDF-1.7".getBytes());
+        var archivo = pdf("demanda.pdf");
 
-        String uuid = storage.guardar(archivo);
+        var guardado = storage.guardar(archivo);
 
-        assertThat(uuid).matches("[0-9a-f-]{36}");
-        assertThat(Files.isRegularFile(temp.resolve("documentos").resolve(uuid))).isTrue();
+        assertThat(guardado.uuid()).matches("[0-9a-f-]{36}");
+        assertThat(guardado.tipo()).isEqualTo(MediaType.APPLICATION_PDF);
+        assertThat(Files.readAllBytes(temp.resolve("documentos").resolve(guardado.uuid()))).isEqualTo(archivo.getBytes());
     }
 
     @Test
@@ -36,6 +42,30 @@ class DocumentoStorageServiceTests {
         assertThatThrownBy(() -> storage.guardar(archivo))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Solo se permiten");
+    }
+
+    @Test
+    void eliminaCopiaParcialSiFallaLaLecturaDespuesDeLaCabecera() throws IOException {
+        var storage = new DocumentoStorageService(temp.toString());
+        byte[] cabecera = "%PDF-1.7".getBytes(StandardCharsets.US_ASCII);
+        var archivo = new MockMultipartFile("archivo", "incompleto.pdf", MediaType.APPLICATION_PDF_VALUE, cabecera) {
+            @Override
+            public InputStream getInputStream() {
+                return new SequenceInputStream(new ByteArrayInputStream(cabecera), new InputStream() {
+                    @Override
+                    public int read() throws IOException {
+                        throw new IOException("Fallo después de la cabecera");
+                    }
+                });
+            }
+        };
+
+        assertThatThrownBy(() -> storage.guardar(archivo))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("No se pudo almacenar");
+        try (var archivos = Files.list(temp)) {
+            assertThat(archivos).isEmpty();
+        }
     }
 
     @Test

@@ -4,8 +4,8 @@
   [title]="editing ? 'Editar una actuación' : 'Registrar una actuación'"
   [description]="
     editing
-      ? 'Modifique la fecha y la descripción, conservando el expediente y el alcance originales.'
-      : 'Registre una actuación general o individual del expediente.'
+      ? 'Modifique la fecha y la descripción de la actuación.'
+      : 'Registre una actuación en el expediente judicial.'
   "
 />
 <div class="page-layout">
@@ -42,7 +42,7 @@
           <h3>Datos actuales consultados</h3>
           <p>
             Fecha: {{ a.fecha }} ·
-            {{ a.demandadoId === null ? 'General' : 'Individual · demandado ID ' + a.demandadoId }}
+            {{ a.demandadoId === null ? 'Expediente' : 'Vínculo histórico · demandado ID ' + a.demandadoId }}
           </p>
           <p class="description">{{ a.descripcion }}</p>
           <a
@@ -91,7 +91,7 @@
               Reintentar expediente
             </button>
           }
-          <p>Seleccione un expediente para cargar sus demandados y completar la actuación.</p>
+          <p>Seleccione el expediente de la actuación.</p>
         </section>
       }
       @if (recent(); as result) {
@@ -117,7 +117,7 @@
             @for (a of rows; track a.id) {
               <article>
                 <h3>Actuación {{ a.id }} · {{ a.fecha }}</h3>
-                <p>{{ a.demandadoId === null ? 'General' : 'Individual · ID ' + a.demandadoId }}</p>
+                <p>{{ a.demandadoId === null ? 'Expediente' : 'Vínculo histórico · demandado ID ' + a.demandadoId }}</p>
                 <p class="description">{{ a.descripcion }}</p>
               </article>
             } @empty {
@@ -133,17 +133,12 @@
   </div>
   <aside class="help-card" aria-labelledby="help-title">
     <h2 id="help-title">Ayuda</h2>
-    <p>
-      <strong>General</strong> se aplica al expediente completo y aparece en las fichas de sus
-      demandados.
-    </p>
-    <hr />
-    <p><strong>Individual</strong> corresponde a un único demandado del expediente seleccionado.</p>
     @if (editing) {
-      <hr />
       <p>
-        La edición conserva expediente, demandado y autor. Solo se modifican fecha y descripción.
+        La edición conserva el expediente, el autor y cualquier vínculo histórico con un demandado.
       </p>
+    } @else {
+      <p>La actuación aparecerá en el historial del expediente y en las fichas de sus demandados.</p>
     }
   </aside>
 </div>

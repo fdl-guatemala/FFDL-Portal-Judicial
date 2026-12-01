@@ -297,20 +297,27 @@ class ProteccionServiciosTests {
     @Test
     void documentosAuditanMetadatosYRelacionesConAutorOriginal() {
         autenticar(otro);
-        var entrada = new com.ffdl.webjudicial.documentos.dto.DocumentoDto(null, caso.getId(), null, "Doc", "/doc", "application/pdf", 5, admin.getId(), null, 0L);
-        var doc = documentos.crear(entrada);
-        documentos.actualizar(doc.id(), entrada);
+        var doc = documentos.crear(com.ffdl.webjudicial.support.DocumentoFixtures.pdf("Doc.pdf"),
+                caso.getId(), null, com.ffdl.webjudicial.support.DocumentoFixtures.CATEGORIA_OTRO);
+        documentos.actualizar(doc.id(), new com.ffdl.webjudicial.documentos.dto.DocumentoActualizacionDto(
+                doc.casoId(), null, doc.nombre(), doc.categoriaId(), doc.version()));
         assertThat(eventos.findByTablaAndRegistroIdOrderByFechaDesc("documentos", doc.id())).hasSize(1);
         autenticar(admin);
         var destino = casos.save(new Caso(sucursal, 2, LocalDate.of(2026, 1, 1)));
         destino.setDemandaPresentada(false);
-        documentos.actualizar(doc.id(), new com.ffdl.webjudicial.documentos.dto.DocumentoDto(null, destino.getId(), null, "Editado", "/nuevo", "application/pdf", 10, admin.getId(), null, 0L));
+        var editado = documentos.actualizar(doc.id(), new com.ffdl.webjudicial.documentos.dto.DocumentoActualizacionDto(
+                destino.getId(), null, "Editado", doc.categoriaId(), doc.version()));
+        assertThat(editado.ruta()).isEqualTo(doc.ruta());
+        assertThat(editado.subidoEn()).isEqualTo(doc.subidoEn());
         var registros = eventos.findByTablaAndRegistroIdOrderByFechaDesc("documentos", doc.id());
         assertThat(registros).hasSize(2);
         var cambio = registros.stream().filter(e -> e.getAccion().equals("MODIFICAR")).findFirst().orElseThrow();
         assertThat(cambio.getUsuario().getId()).isEqualTo(admin.getId());
         assertThat(cambio.getValorAnterior()).containsEntry("casoId", caso.getId());
         assertThat(cambio.getValorNuevo()).containsEntry("casoId", destino.getId()).containsEntry("subidoPor", otro.getId());
+        for (String campo : List.of("ruta", "tipo", "tamanoBytes")) {
+            assertThat(cambio.getValorNuevo()).containsEntry(campo, cambio.getValorAnterior().get(campo));
+        }
     }
 
     @Test

@@ -17,6 +17,49 @@ class PlanReportePostgresTests {
     @Autowired NamedParameterJdbcTemplate jdbc;
 
     @Test
+    void reporteDistingueExpedienteYVinculoHistoricoSinDuplicarFilas() {
+        var datos = jdbc.getJdbcTemplate();
+        Integer actor = datos.queryForObject("""
+                insert into usuarios(nombre, correo, contrasena_hash, rol_id)
+                select 'Autor M2', 'reportes-m2@example.test', 'sin-autenticacion', id
+                from roles where nombre = 'Admin' returning id
+                """, Integer.class);
+        Integer sucursal = datos.queryForObject("""
+                insert into sucursales(codigo, nombre) values ('REP-M2', 'Sucursal de prueba') returning id
+                """, Integer.class);
+        Integer caso = datos.queryForObject("""
+                insert into casos(sucursal_id, correlativo) values (?, 1) returning id
+                """, Integer.class, sucursal);
+        Integer vinculado = datos.queryForObject("""
+                insert into demandados(caso_id, nombre) values (?, 'Persona histórica') returning id
+                """, Integer.class, caso);
+        datos.update("insert into demandados(caso_id, nombre) values (?, 'Otro demandado')", caso);
+        datos.update("""
+                insert into actuaciones(caso_id, demandado_id, fecha, descripcion, usuario_id)
+                values (?, null, '2026-11-30', 'Del expediente', ?),
+                       (?, ?, '2026-11-29', 'Con vínculo histórico', ?)
+                """, caso, actor, caso, vinculado, actor);
+        var alcance = new Alcance(actor, sucursal, false, false);
+        var consulta = consolidada("""
+                {"modo":"consolidada","entidad":"actuaciones",
+                 "columnas":["alcance","demandado.nombre","autor"]}
+                """);
+        var plan = PlanReporte.consolidado(consulta, alcance, false);
+        assertThat(jdbc.query(plan.paginada(0, 25), plan.parametros(),
+                (rs, fila) -> rs.getString(1) + "|" + rs.getString(2) + "|" + rs.getString(3)))
+                .containsExactlyInAnyOrder("EXPEDIENTE|null|Autor M2", "DEMANDADO|Persona histórica|Autor M2");
+
+        var historicas = consolidada("""
+                {"modo":"consolidada","entidad":"actuaciones",
+                 "columnas":["alcance","demandado.nombre"],
+                 "filtros":[{"campo":"alcance","operador":"eq","valor":"DEMANDADO"}]}
+                """);
+        var filtrado = PlanReporte.consolidado(historicas, alcance, false);
+        assertThat(jdbc.query(filtrado.paginada(0, 25), filtrado.parametros(), (rs, fila) -> rs.getString(2)))
+                .containsExactly("Persona histórica");
+    }
+
+    @Test
     void explicaConteoYPaginasConDatosSinteticos() {
         var datos = jdbc.getJdbcTemplate();
         assertThat(datos.queryForObject("select current_database()", String.class)).isEqualTo("webjudicial_test");

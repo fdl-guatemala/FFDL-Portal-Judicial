@@ -121,12 +121,13 @@ class DemandadoServiceTests {
     }
 
     @Test
-    void creacionIgnoraDerivadosManipuladosInclusoDesdeServicio() {
+    void creacionAplicaCobranzaFijaEIgnoraDerivadosManipuladosInclusoDesdeServicio() {
         var creado = service.crear(financiero("100", "20", "5", "10", "3"));
         assertThat(creado.saldoSistema()).isEqualByComparingTo("125.00");
         assertThat(creado.costasProcesales()).isEqualByComparingTo("500.00");
-        assertThat(creado.totalCobrar()).isEqualByComparingTo("638.00");
-        assertThat(creado.montoDemanda()).isEqualByComparingTo("638.00");
+        assertThat(creado.gastosCobranza()).isEqualByComparingTo("350.00");
+        assertThat(creado.totalCobrar()).isEqualByComparingTo("978.00");
+        assertThat(creado.montoDemanda()).isEqualByComparingTo("978.00");
     }
 
     @Test
@@ -142,23 +143,28 @@ class DemandadoServiceTests {
         demandado.setCapital(new BigDecimal("100.00"));
         demandado.setSaldoSistema(new BigDecimal("777.00"));
         demandado.setCostasProcesales(new BigDecimal("33.00"));
-        var editado = service.actualizar(1, financiero("100.0", "0", "0", "0", "0"));
+        demandado.setGastosCobranza(new BigDecimal("10.00"));
+        var editado = service.actualizar(1, financiero("100.0", "0", "0", "350", "0"));
         assertThat(editado.saldoSistema()).isEqualByComparingTo("777");
         assertThat(editado.costasProcesales()).isEqualByComparingTo("33");
-        assertThat(editado.totalCobrar()).isEqualByComparingTo("810");
+        assertThat(editado.gastosCobranza()).isEqualByComparingTo("10");
+        assertThat(editado.totalCobrar()).isEqualByComparingTo("820");
         assertThat(editado.nombre()).isEqualTo("Editado");
     }
 
     @ParameterizedTest
-    @CsvSource({"1,0,0,0,0", "0,1,0,0,0", "0,0,1,0,0", "0,0,0,1,0", "0,0,0,0,1"})
-    void cambioDeCadaBaseRecalculaHistorico(String capital, String administrativos, String mora, String cobranza, String edictos) {
+    @CsvSource({"1,0,0,0", "0,1,0,0", "0,0,1,0", "0,0,0,1"})
+    void cambioDeCadaBaseRecalculaHistorico(String capital, String administrativos, String mora, String edictos) {
         demandado.setSaldoSistema(new BigDecimal("777"));
         demandado.setCostasProcesales(new BigDecimal("33"));
-        var editado = service.actualizar(1, financiero(capital, administrativos, mora, cobranza, edictos));
+        demandado.setGastosCobranza(new BigDecimal("10"));
+        var editado = service.actualizar(1, financiero(capital, administrativos, mora, "350", edictos));
         var esperado = com.ffdl.webjudicial.demandados.service.CalculoFinanciero.calcular(new BigDecimal(capital),
-                new BigDecimal(administrativos), new BigDecimal(mora), new BigDecimal(cobranza), new BigDecimal(edictos), new BigDecimal("33"));
+                new BigDecimal(administrativos), new BigDecimal(mora), new BigDecimal("10"), new BigDecimal(edictos), new BigDecimal("33"));
         assertThat(editado.saldoSistema()).isEqualTo(esperado.saldoSistema());
         assertThat(editado.costasProcesales()).isEqualTo(esperado.costasProcesales());
+        assertThat(editado.gastosCobranza()).isEqualByComparingTo("10");
+        assertThat(editado.totalCobrar()).isEqualTo(esperado.totalCobrar());
     }
 
     @Test

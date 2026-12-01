@@ -18,16 +18,25 @@ public final class LegacyExcelReader {
     public LegacyExcelReader(LegacyValidator validator) { this.validator = validator; }
 
     public LegacyReport read(byte[] bytes) {
-        return read(bytes, null);
+        return read(bytes, null, false);
     }
 
     public LegacyWorkbookAnalysis analyze(byte[] bytes) {
+        return analyze(bytes, false);
+    }
+
+    /** Analiza el contrato de cartera sin aplicar las reglas V/F de EnEjecucion. */
+    public LegacyWorkbookAnalysis analyzeCartera(byte[] bytes) {
+        return analyze(bytes, true);
+    }
+
+    private LegacyWorkbookAnalysis analyze(byte[] bytes, boolean cartera) {
         var rows = new ArrayList<LegacyWorkbookAnalysis.Row>();
-        LegacyReport report = read(bytes, rows);
+        LegacyReport report = read(bytes, rows, cartera);
         return new LegacyWorkbookAnalysis(report, report.fileValid() ? rows : List.of());
     }
 
-    private LegacyReport read(byte[] bytes, List<LegacyWorkbookAnalysis.Row> details) {
+    private LegacyReport read(byte[] bytes, List<LegacyWorkbookAnalysis.Row> details, boolean cartera) {
         if (bytes.length == 0) return LegacyReport.fileError("EMPTY_FILE");
         if (bytes.length > MAX_BYTES) return LegacyReport.fileError("FILE_TOO_LARGE");
         // Limita también el tamaño descomprimido antes de construir el modelo en memoria.
@@ -41,6 +50,7 @@ public final class LegacyExcelReader {
             if (sheet.getNumMergedRegions() > 0) return LegacyReport.fileError("MERGED_CELLS_UNSUPPORTED");
             var header = sheet.getRow(0);
             if (header == null) return LegacyReport.fileError("HEADER_MISSING");
+            var expected = cartera ? LegacyValidator.CARTERA_COLUMNS : LegacyValidator.COLUMNS;
             Map<String, Integer> columns = new LinkedHashMap<>();
             var issues = new ArrayList<Issue>();
             for (var cell : header) {
@@ -50,12 +60,18 @@ public final class LegacyExcelReader {
                 if (name.isEmpty()) continue;
                 if (columns.putIfAbsent(name, cell.getColumnIndex()) != null)
                     return LegacyReport.fileError("DUPLICATE_HEADER");
-                if (!LegacyValidator.COLUMNS.contains(name))
+                if (!expected.contains(name) && !(cartera && name.equals("des_cliente")))
                     issues.add(new Issue(0, "", WARNING, "UNKNOWN_COLUMN"));
             }
-            for (String required : LegacyValidator.COLUMNS)
-                if (!required.equals("codcre_mig") && !columns.containsKey(required)) issues.add(new Issue(0, required, ERROR, "COLUMN_MISSING"));
+            boolean aliasPresent = cartera && columns.containsKey("des_cliente");
+            for (String required : expected) {
+                if (!required.equals("codcre_mig") && !columns.containsKey(required)
+                        && !(aliasPresent && required.equals("des_client")))
+                    issues.add(new Issue(0, required, ERROR, "COLUMN_MISSING"));
+            }
             if (issues.stream().anyMatch(i -> i.severity() == ERROR)) return new LegacyReport(0, 0, 0, 0, issues);
+            var fields = new ArrayList<>(expected);
+            if (aliasPresent) fields.add("des_cliente");
             var rows = new ArrayList<LegacyValidator.Record>();
             for (int index = 1; index <= sheet.getLastRowNum(); index++) {
                 var row = sheet.getRow(index);
@@ -67,7 +83,7 @@ public final class LegacyExcelReader {
                 }
                 var values = new HashMap<String, String>();
                 var originals = details == null ? null : new HashMap<String, String>();
-                for (String name : LegacyValidator.COLUMNS) {
+                for (String name : fields) {
                     Cell cell = columns.containsKey(name) ? row.getCell(columns.get(name)) : null;
                     if (originals != null && cell != null) {
                         if (cell.getCellType() == CellType.STRING) originals.put(name, cell.getStringCellValue());
@@ -75,24 +91,40 @@ public final class LegacyExcelReader {
                                 && cell.getCellType() == CellType.NUMERIC && xssf.getRawValue() != null)
                             originals.put(name, xssf.getRawValue());
                     }
-                    try { values.put(name, value(cell, name, workbook.isDate1904())); }
+                    try { values.put(name, value(cell, name, workbook.isDate1904(), cartera)); }
                     catch (IllegalArgumentException e) {
                         values.put(name, "");
                         issues.add(new Issue(index + 1, name, ERROR, "CELL_TYPE_OR_FORMAT_INVALID"));
                     }
                 }
+                if (aliasPresent) unifyCustomerName(index + 1, values, originals, issues);
                 var record = new LegacyValidator.Record(index + 1, values);
                 rows.add(record);
                 if (details != null)
-                    details.add(new LegacyWorkbookAnalysis.Row(record, originals, columns.containsKey("codcre_mig")));
+                    details.add(new LegacyWorkbookAnalysis.Row(record, originals, !cartera && columns.containsKey("codcre_mig")));
             }
             if (rows.isEmpty()) return LegacyReport.fileError("NO_DATA_ROWS");
-            return validator.validate(rows, issues);
+            return cartera ? validator.validateCartera(rows, issues) : validator.validate(rows, issues);
         } catch (Exception e) {
             // No propagar mensajes de POI, rutas, contenido ni excepciones a logs.
             return LegacyReport.fileError("CORRUPT_OR_UNSUPPORTED_XLSX");
         }
     }
+
+    private static void unifyCustomerName(int row, Map<String, String> values, Map<String, String> originals, List<Issue> issues) {
+        String alias = values.remove("des_cliente");
+        String originalAlias = originals == null ? null : originals.remove("des_cliente");
+        String name = values.get("des_client");
+        if (name.isEmpty() && !alias.isEmpty()) {
+            values.put("des_client", alias);
+            if (originalAlias != null) originals.put("des_client", originalAlias);
+        } else if (name.isEmpty() && originalAlias != null) {
+            originals.putIfAbsent("des_client", originalAlias);
+        } else if (!alias.isEmpty() && !alias.equals(name)) {
+            issues.add(new Issue(row, "des_client", ERROR, "CONFLICTING_CUSTOMER_NAME"));
+        }
+    }
+
     private boolean boundedZip(byte[] bytes) {
         try (var zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
             long expanded = 0;
@@ -119,9 +151,10 @@ public final class LegacyExcelReader {
         }
         return true;
     }
-    private String value(Cell cell, String column, boolean date1904) {
+    private String value(Cell cell, String column, boolean date1904, boolean cartera) {
         if (cell == null || cell.getCellType() == CellType.BLANK) return "";
         if (cell.getCellType() == CellType.STRING) return cell.getStringCellValue().strip();
+        if (cartera && (column.equals("des_client") || column.equals("des_cliente"))) throw new IllegalArgumentException();
         if (cell.getCellType() != CellType.NUMERIC) throw new IllegalArgumentException();
         double number = cell.getNumericCellValue();
         if (!Double.isFinite(number)) throw new IllegalArgumentException();
@@ -142,7 +175,7 @@ public final class LegacyExcelReader {
                 return integer.toString();
             } catch (ArithmeticException e) { throw new IllegalArgumentException(); }
         }
-        if (LegacyValidator.AMOUNTS.contains(column))
+        if ((cartera ? LegacyValidator.CARTERA_AMOUNTS : LegacyValidator.AMOUNTS).contains(column))
             return new BigDecimal(((org.apache.poi.xssf.usermodel.XSSFCell) cell).getRawValue()).toPlainString();
         if (Set.of("codcre_mig", "cod_regist").contains(column)) throw new IllegalArgumentException();
         return BigDecimal.valueOf(number).stripTrailingZeros().toPlainString();

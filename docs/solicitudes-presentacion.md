@@ -1,5 +1,83 @@
 # Cambios solicitados durante la presentación
 
+## M3 · Correlativo por sucursal
+
+- El alta individual y el registro completo asignan el correlativo en Spring
+  Boot con un bloqueo sobre el contador de la sucursal. El expediente, el
+  incremento y la auditoría se confirman en la misma transacción. Si falla
+  el alta, un número que nunca llegó a asignarse puede usarse en el siguiente
+  intento. La clave única `(sucursal_id, correlativo)` sigue validando en base
+  de datos. Las sucursales pueden tener el mismo número.
+- Angular consulta `GET /api/sucursales/{id}/correlativo/siguiente` y pone el
+  número previsto junto a la sucursal en un campo de solo lectura. El endpoint
+  comparte la búsqueda del primer libre con el alta y responde sin cachear ni
+  consumir un número. Asistente y Asesor legal consultan su propia sucursal.
+  Un cambio de sucursal descarta la respuesta anterior. Al confirmar, Angular
+  muestra el correlativo definitivo devuelto por el alta, que puede ser
+  distinto si hubo actividad concurrente. El número de proceso judicial
+  mantiene su campo y su contrato.
+- El correlativo de un expediente registrado queda bloqueado. El contador
+  conserva la numeración consumida aunque el registro deje de existir. En un
+  traslado administrativo se conserva el número y se avanza, si hace falta,
+  el mínimo de ambas sucursales. Las dos filas se bloquean en orden de ID y se
+  confirman con el traslado. La interfaz administrativa conserva la reserva
+  de rangos para H2B y rechaza retrocesos.
+- H2B conserva el número histórico verificado. Solo admite un número libre
+  por debajo del contador de la sucursal. La propuesta 014 comparte el orden
+  de acceso de las escrituras ordinarias con un cerco sobre contador y casos,
+  y revalida la disponibilidad dentro de la importación. Un número ocupado
+  o fuera del rango reservado se bloquea. M3 usa el esquema existente, sin
+  rellenar ni renumerar históricos. El contador protege las asignaciones
+  registradas por el sistema. El portal prohíbe la baja física. Una baja
+  directa en la base requiere conciliación antes de importar históricos,
+  porque H2B verifica el rango reservado y los registros presentes.
+
+El marco de alta muestra el correlativo junto a la sucursal. Angular conserva
+su cuadrícula adaptable y usa un campo de solo lectura con estado accesible.
+La pantalla de reservas administrativas amplía el módulo existente de
+sucursales. [Formulario de expediente](https://www.figma.com/design/elduU9d8AJ2YnjV0eVsBrA/?node-id=25-100) ·
+[Sucursales](https://www.figma.com/design/elduU9d8AJ2YnjV0eVsBrA/?node-id=25-285).
+
+La verificación dirigida obtuvo 67 pruebas de backend y 79 de Angular
+aprobadas, y la compilación de Angular terminó correctamente. El backend
+ejercitó previsión sin reserva, autorización, concurrencia, rollback,
+intentos de retroceso, traslado y H2B en PostgreSQL desechable. Chrome
+verificó 1440, 768 y 390 px, cambió de sucursal, comprobó el bloqueo de
+escritura y mostró el valor definitivo 741 frente al previsto 740. El
+envío de prueba conservó el número de proceso judicial.
+
+## Gastos de cobranza en el alta manual
+
+- Spring Boot asigna **Q350.00 por cada demandado nuevo** en `POST /api/demandados`
+  y en `POST /api/casos/registro-completo`. El registro grupal aplica el cargo
+  completo a cada integrante. La respuesta y la auditoría de creación reflejan
+  el importe persistido.
+- En `PUT /api/demandados/{id}`, el servicio conserva el importe almacenado,
+  incluido Q0. Si cambian otras bases, el total se recalcula con la cobranza
+  registrada. Las solicitudes anteriores pueden seguir incluyendo
+  `gastosCobranza`, que Spring Boot ignora en altas y ediciones.
+- Angular muestra Q350.00 por persona al registrar y el valor del servidor al
+  editar. Ambos campos son de solo lectura. La vista previa usa ese mismo
+  valor dentro del total, y Angular omite `gastosCobranza` de sus solicitudes.
+  Los formularios existentes añaden la lectura del importe individual dentro
+  de su cuadrícula adaptable. El marco de registro muestra los campos del
+  caso y la ficha individual muestra los importes principales. [Formulario de expediente](https://www.figma.com/design/elduU9d8AJ2YnjV0eVsBrA/?node-id=25-100) ·
+  [Ficha individual](https://www.figma.com/design/elduU9d8AJ2YnjV0eVsBrA/?node-id=1-195).
+- El total de lectura incluye la cobranza persistida de cada demandado.
+  El resumen y los reportes aplican la definición de AT2. Legacy prepara sus datos
+  en tablas de integración. H2B escribe directamente la cobranza aprobada
+  en el plan de importación. El cargo fijo se limita al alta manual y no
+  requiere migración, relleno de históricos ni cambios de esquema.
+
+La verificación dirigida de backend obtuvo 113 pruebas aprobadas y dos
+omitidas. Incluyó altas individuales y grupales, recálculo con cobranza
+histórica, resumen, exportación, Legacy y H2B (7B–7E) con PostgreSQL
+desechable. La compilación de Angular pasó y Chrome verificó ambos
+formularios a 1440, 768 y 390 px, con foco de teclado y bloqueo de escritura.
+La suite Angular aprobó 827 pruebas y reprodujo en HEAD el fallo del menú
+de roles. En la suite general de backend persisten incidencias de
+documentos y una expectativa sobre costas ya registradas. [Cierre técnico H2B](importaciones-h2b-cierre.md#suite-general-y-defectos-corregidos).
+
 ## Implementación
 
 - `montoDemanda` es un resultado de solo lectura. Spring Boot suma capital,
@@ -7,19 +85,19 @@
   con `BigDecimal`, validación de rango y escala de dos decimales. Se ignora el
   monto enviado por el cliente. Se conserva el rechazo de entradas con más de
   dos decimales; el total monetario usa la política HALF_UP existente.
-- Costas procesales: Q500 solo al crear si no se proporcionó un importe. Son
-  editables; Q0 y cantidades explícitas válidas se respetan. Desaparece el 10 %.
+- En el alta ordinaria, si se omiten las costas, se aplica el 10 % de capital,
+  gastos administrativos y mora, con mínimo de Q500 y redondeo HALF_UP a dos
+  decimales. Se respetan Q0 y los importes explícitos válidos. [AT2](at2-calculo-financiero.md)
 - Angular muestra la vista previa con centavos enteros (`BigInt`), sin sumar
   saldoSistema ni metadatos. El servidor confirma y persiste los resultados.
 - Una edición sin cambios financieros conserva los importes históricos y sus
   derivados, incluso cuando un valor derivado sea desconocido. Si se cambia
-  cualquiera de los seis conceptos, se recalculan saldo y monto de demanda.
+  cualquiera de los cinco conceptos editables, se recalculan saldo y monto de demanda.
   Una base histórica desconocida no se convierte en cero: se exige su corrección
   explícita. No se ejecutó ningún recálculo masivo.
-- Correlativos automáticos por sucursal: inicio provisional **actual 350,
-  siguiente 351**, interpretando el ejemplo solicitado. Cada sucursal puede
-  configurar su siguiente valor desde `/sucursales/correlativos`, exclusivamente
-  como Admin y con confirmación. El enlace aparece en el registro de expedientes.
+- Correlativos automáticos por sucursal: inicio configurable, con **actual 350
+  y siguiente 351** como valores por defecto. Admin puede reservar un rango
+  al avanzar el contador desde `/sucursales/correlativos` con confirmación.
 - El contador se inicializa y bloquea dentro de la transacción que crea el caso.
   Busca el primer número libre desde su valor configurado; nunca usa MAX+1.
   Un QA con correlativo 990001 no desplaza el inicio operativo a ese rango.

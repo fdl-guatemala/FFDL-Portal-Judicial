@@ -59,6 +59,11 @@ class CalculoFinancieroTests {
     void totalHistoricoNoRecalculaDerivadosNiInventaSaldo() {
         assertThat(CalculoFinanciero.total(new BigDecimal("777.00"), new BigDecimal("10.00"),
                 new BigDecimal("33.00"), new BigDecimal("5.00"))).isEqualTo(new BigDecimal("825.00"));
-        assertThat(CalculoFinanciero.total(null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)).isNull();
+        var cero = BigDecimal.ZERO;
+        assertThat(CalculoFinanciero.total(cero, cero, cero, cero)).isEqualByComparingTo(cero);
+        assertThat(CalculoFinanciero.total(null, cero, cero, cero)).isNull();
+        assertThat(CalculoFinanciero.total(cero, null, cero, cero)).isNull();
+        assertThat(CalculoFinanciero.total(cero, cero, null, cero)).isNull();
+        assertThat(CalculoFinanciero.total(cero, cero, cero, null)).isNull();
     }
 }

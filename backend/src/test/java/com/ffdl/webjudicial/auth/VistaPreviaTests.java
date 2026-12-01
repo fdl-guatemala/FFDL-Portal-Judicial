@@ -1,5 +1,7 @@
 package com.ffdl.webjudicial.auth;
 
+import com.ffdl.webjudicial.actuaciones.entity.Actuacion;
+import com.ffdl.webjudicial.auditoria.service.AuditoriaExportaciones;
 import com.ffdl.webjudicial.auth.config.VistaPreviaConfig;
 import com.ffdl.webjudicial.auth.dto.VistaPreviaDto;
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
@@ -30,6 +32,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.*;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -65,6 +68,7 @@ class VistaPreviaTests {
     // cuya validacion de entorno se prueba por separado sin conexion externa.
     @MockitoBean VistaPreviaConfig config;
     @MockitoBean Clock clock;
+    @MockitoSpyBean AuditoriaExportaciones auditoriaExportaciones;
     Usuario admin, asistente;
     Sucursal a, b;
     Caso ca, cb;
@@ -91,6 +95,90 @@ class VistaPreviaTests {
         docb = documentos.saveAndFlush(new com.ffdl.webjudicial.documentos.entity.Documento(cb.getId(), db.getId(), "Documento B", "/b", "application/pdf", 1, admin.getId()));
         session = login(admin);
     }
+    @Test
+    void paginaExpedientesBuscaEnTodasLasFilasConAlcanceYDesempate() throws Exception {
+        var editor = login(asistente);
+        var global = session;
+        jdbc.update("update casos set no_expediente='Búsqueda 10', estado_id=null where id=?", ca.getId());
+        jdbc.update("update casos set no_expediente='Búsqueda 2', estado_id=null where id=?", cb.getId());
+        jdbc.update("update demandados set nombre='Ana AT61 literal_100%' where id=?", da.getId());
+        mvc.perform(get("/api/casos/pagina").session(global).param("q", "búsqueda").param("estado", "unknown")
+                        .param("orden", "noExpediente").param("tamano", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.filas[0].caso.id").value(cb.getId()))
+                .andExpect(jsonPath("$.filas[0].etiquetas.sucursalId").value(b.getNombre()));
+        mvc.perform(get("/api/casos/pagina").session(global).param("q", "búsqueda")
+                        .param("orden", "noExpediente").param("pagina", "9999").param("tamano", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pagina").value(2))
+                .andExpect(jsonPath("$.filas[0].caso.id").value(ca.getId()));
+        mvc.perform(get("/api/casos/pagina").session(editor).param("q", "literal_100%"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.filas[0].demandados").value("Ana AT61 literal_100%"));
+        mvc.perform(get("/api/casos/pagina").session(editor).param("sucursalId", b.getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.hayRegistros").value(true));
+        mvc.perform(get("/api/casos/pagina").session(editor).param("orden", "c.id desc"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/casos/pagina").session(editor).param("tamano", "51"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/casos/pagina").session(editor).param("desde", "2026-06-02").param("hasta", "2026-06-01"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void paginaActuacionesMantieneEnlacesHistoricosYOpcionesDentroDeSucursal() throws Exception {
+        var editor = login(asistente);
+        var fecha = LocalDate.of(2026, 8, 4);
+        var primera = actuaciones.saveAndFlush(new Actuacion(ca.getId(), null, fecha, "Gestión AT61", admin.getId()));
+        var segunda = actuaciones.saveAndFlush(new Actuacion(ca.getId(), da.getId(), fecha, "Gestión AT61", admin.getId()));
+        actuaciones.saveAndFlush(new Actuacion(cb.getId(), db.getId(), fecha, "Gestión AT61", admin.getId()));
+        try {
+            mvc.perform(get("/api/actuaciones/pagina").session(editor).param("q", "GESTION AT61")
+                            .param("desde", fecha.toString()).param("hasta", fecha.toString()).param("tamano", "1"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+                    .andExpect(jsonPath("$.filas[0].actuacion.id").value(segunda.getId()))
+                    .andExpect(jsonPath("$.filas[0].demandado.id").value(da.getId()));
+            mvc.perform(get("/api/actuaciones/pagina").session(editor).param("q", "gestion at61")
+                            .param("orden", "fecha-asc").param("tamano", "1"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.filas[0].actuacion.id").value(primera.getId()));
+            mvc.perform(get("/api/actuaciones/pagina").session(editor).param("alcance", "individual")
+                            .param("demandadoId", db.getId().toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+            mvc.perform(get("/api/actuaciones/referencias/expedientes").session(editor)
+                            .param("elegida", cb.getId().toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.seleccionada").isEmpty())
+                    .andExpect(jsonPath("$.resultados.filas[0].id").value(ca.getId()));
+            mvc.perform(get("/api/actuaciones/referencias/demandados").session(editor)
+                            .param("q", "ninguna coincidencia").param("elegida", da.getId().toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.resultados.total").value(0))
+                    .andExpect(jsonPath("$.seleccionada.id").value(da.getId()));
+            mvc.perform(get("/api/actuaciones/referencias/demandados").session(editor)
+                            .param("casoId", cb.getId().toString()).param("elegida", db.getId().toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.resultados.total").value(0))
+                    .andExpect(jsonPath("$.seleccionada").isEmpty());
+        } finally {
+            jdbc.update("delete from actuaciones where descripcion = ? and fecha = ? and caso_id in (?, ?)",
+                    "Gestión AT61", fecha, ca.getId(), cb.getId());
+        }
+    }
+
+    @Test
+    void lasPaginasRespetanLaSucursalYRevisionDeLaVistaPrevia() throws Exception {
+        cambiar("Asistente", a.getId());
+        String anterior = revision;
+        mvc.perform(get("/api/casos/pagina").session(session).header(VistaPreviaService.REVISION, anterior))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.filas[0].caso.id").value(ca.getId()));
+        mvc.perform(get("/api/actuaciones/pagina").session(session).header(VistaPreviaService.REVISION, anterior))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.filas[0].actuacion.id").value(aa.getId()));
+        cambiar("Asistente", b.getId());
+        mvc.perform(get("/api/casos/pagina").session(session).header(VistaPreviaService.REVISION, anterior))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/actuaciones/pagina").session(session).header(VistaPreviaService.REVISION, revision))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.filas[0].actuacion.id").value(ab.getId()));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"Admin", "Asistente", "Asesor legal", "Gerente de sucursal",
             "Gerencia general", "Auditoria", "Jefe de operaciones"})
@@ -111,7 +199,9 @@ class VistaPreviaTests {
                     .andExpect(jsonPath("$.entidades.length()").value(5))
                     .andExpect(jsonPath("$.tamanoPredeterminado").value(25))
                     .andExpect(jsonPath("$.tamanoMaximo").value(100))
-                    .andExpect(jsonPath("$.limites.filasPorHoja").value(25000));
+                    .andExpect(jsonPath("$.limites.filasPorHoja").value(25000))
+                    .andExpect(jsonPath("$.limites.exportacionesSimultaneasGlobales").value(1))
+                    .andExpect(jsonPath("$.limites.exportacionesSimultaneasPorUsuario").value(1));
             for (String entidad : List.of("expedientes", "demandados", "actuaciones", "documentos")) {
                 String body = """
                         {"entidad":"%s","columnas":["sucursal","correlativo"],
@@ -683,8 +773,53 @@ class VistaPreviaTests {
                     .andExpect(jsonPath("$[0].hojas[0].entidadesRelacionadas[0]").value("expedientes"));
         } finally {
             jdbc.update("delete from auditoria_exportaciones_reportes where actor_id = ?", usuario.getId());
+            jdbc.update("delete from auditoria where usuario_id = ? and accion = 'ENTREGAR_REPORTE'", usuario.getId());
             sesiones.invalidar(sesionReporte);
             usuarios.deleteById(usuario.getId());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void exportacionGeneradaNoSeEntregaTrasRevocarOCambiarSucursal(boolean desactivar) throws Exception {
+        var sesionReporte = login(asistente);
+        int actor = asistente.getId();
+        var generado = new CountDownLatch(1);
+        var continuar = new CountDownLatch(1);
+        doAnswer(llamada -> {
+            generado.countDown();
+            assertThat(continuar.await(10, TimeUnit.SECONDS)).isTrue();
+            return llamada.callRealMethod();
+        }).when(auditoriaExportaciones).registrar(argThat(auditoria -> auditoria.usuarioId() == actor),
+                anyList(), anyInt(), anyInt(), eq(AuditoriaExportaciones.Resultado.GENERADO));
+        try (var ejecutor = Executors.newSingleThreadExecutor()) {
+            var respuesta = ejecutor.submit(() -> mvc.perform(exportar("""
+                    {"hojas":[{"entidad":"demandados","columnas":["nombre"]}]}
+                    """).session(sesionReporte)).andReturn().getResponse());
+            try {
+                assertThat(generado.await(10, TimeUnit.SECONDS)).isTrue();
+                if (desactivar) jdbc.update("update usuarios set activo=false where id=?", actor);
+                else jdbc.update("update usuarios set sucursal_id=? where id=?", b.getId(), actor);
+            } finally {
+                continuar.countDown();
+            }
+            var rechazo = respuesta.get(10, TimeUnit.SECONDS);
+            assertThat(rechazo.getStatus()).isEqualTo(401);
+            assertThat(rechazo.getHeader("Content-Disposition")).isNull();
+            assertThat(rechazo.getContentAsString()).doesNotContain("Demandado A", "Demandado B");
+            long exportacion = jdbc.queryForObject("""
+                    select id from auditoria_exportaciones_reportes
+                    where actor_id=? and sucursal_id=? and resultado='GENERADO'
+                    """, Long.class, actor, a.getId());
+            assertThat(jdbc.queryForList("""
+                    select accion from auditoria where usuario_id=?
+                        and valor_nuevo->>'exportacionId' = cast(? as text)
+                    """, String.class, actor, exportacion)).containsExactly("DENEGAR_ENTREGA");
+        } finally {
+            jdbc.update("update usuarios set activo=true, sucursal_id=? where id=?", a.getId(), actor);
+            jdbc.update("delete from auditoria where usuario_id=? and accion='DENEGAR_ENTREGA'", actor);
+            jdbc.update("delete from auditoria_exportaciones_reportes where actor_id=?", actor);
+            sesiones.invalidar(sesionReporte);
         }
     }
 
@@ -807,6 +942,8 @@ class VistaPreviaTests {
             actuaciones.deleteAllById(List.of(aa.getId(), ab.getId()));
             demandados.deleteAllById(List.of(da.getId(), db.getId()));
             casos.deleteAllById(List.of(ca.getId(), cb.getId()));
+            jdbc.update("delete from auditoria where usuario_id in (?,?) and accion in ('ENTREGAR_REPORTE','DENEGAR_ENTREGA','FALLAR_ENTREGA')",
+                    admin.getId(), asistente.getId());
             usuarios.deleteAllById(List.of(admin.getId(), asistente.getId()));
             sucursales.deleteAllById(List.of(a.getId(), b.getId()));
         });
@@ -939,7 +1076,7 @@ class VistaPreviaTests {
         var started = new CountDownLatch(1);
         try (var pool = Executors.newSingleThreadExecutor()) {
             Future<MvcResult> future;
-            synchronized (session) {
+            synchronized (sesiones.monitorContexto(session)) {
                 future = pool.submit(() -> { started.countDown(); return mvc.perform(post("/api/auth/preview/switch").session(session)
                         .with(csrf().asHeader()).contentType("application/json").content("{\"rolId\":1}")).andReturn(); });
                 assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();

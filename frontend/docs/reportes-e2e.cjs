@@ -146,7 +146,14 @@ async function run() {
   try {
     const activo = path.join(temporal, 'DevToolsActivePort');
     const puerto = await hasta(
-      () => fs.existsSync(activo) && Number(fs.readFileSync(activo, 'utf8').split('\n')[0]),
+      () => {
+        try {
+          return Number(fs.readFileSync(activo, 'utf8').split('\n')[0]);
+        } catch (error) {
+          if (error.code === 'ENOENT' || error.code === 'EBUSY') return 0;
+          throw error;
+        }
+      },
       'puerto de depuración',
     );
     tab = await conectar(puerto);
@@ -297,20 +304,43 @@ async function run() {
     await esperar(
       "document.activeElement.getAttribute('aria-label') === 'Bajar columna Código de sucursal'",
     );
-    const puntos = await evaluar(
-      "(() => { const asas = [...document.querySelectorAll('.orden-columnas .asa')]; asas[0].scrollIntoView({block:'center'}); return [asas[0], asas[2]].map(asa => { const r = asa.getBoundingClientRect(); return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}; }); })()",
+    const puntoOrigen = await evaluar(
+      "(() => { const asa = document.querySelector('.orden-columnas .asa'); asa.scrollIntoView({block:'center',behavior:'instant'}); const r = asa.getBoundingClientRect(); return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}; })()",
     );
     await enviar('Input.dispatchMouseEvent', {
       type: 'mousePressed',
-      ...puntos[0],
+      ...puntoOrigen,
       button: 'left',
       buttons: 1,
       clickCount: 1,
     });
-    await enviar('Input.dispatchMouseEvent', { type: 'mouseMoved', ...puntos[1], buttons: 1 });
+    await esperar("document.querySelector('.orden-columnas li.destino')?.dataset.columna === 'correlativo'");
+    await enviar('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: puntoOrigen.x,
+      y: puntoOrigen.y + 2,
+      button: 'left',
+      buttons: 1,
+    });
+    const columnaDestino = JSON.stringify(inicial[2]);
+    let intento = 0;
+    const puntoDestino = await hasta(async () => {
+      const punto = await evaluar(`(() => {
+        const fila = [...document.querySelectorAll('.orden-columnas li')].find(li => li.dataset.columna === ${columnaDestino});
+        fila.scrollIntoView({block:'nearest',behavior:'instant'});
+        const r = fila.getBoundingClientRect();
+        const x = Math.round(r.x + r.width / 2) + ${intento++ % 2};
+        const y = Math.round(r.y + r.height / 2);
+        return document.elementFromPoint(x,y)?.closest('li[data-columna]') === fila ? {x,y} : null;
+      })()`);
+      if (!punto) return null;
+      await enviar('Input.dispatchMouseEvent', { type: 'mouseMoved', ...punto, button: 'left', buttons: 1 });
+      return (await evaluar(`document.querySelector('.orden-columnas li.destino')?.dataset.columna === ${columnaDestino}`))
+        ? punto : null;
+    }, 'destino visible del arrastre de columnas');
     await enviar('Input.dispatchMouseEvent', {
       type: 'mouseReleased',
-      ...puntos[1],
+      ...puntoDestino,
       button: 'left',
       clickCount: 1,
     });

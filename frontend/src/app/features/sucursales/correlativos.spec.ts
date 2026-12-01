@@ -70,6 +70,14 @@ describe('Configuración administrativa de correlativos', () => {
     expect(form.current()?.siguiente).toBe(351);
     expect(form.next()).toBe(800);
   });
+  it('impide solicitar un retroceso de la numeración', () => {
+    const { form, http } = setup();
+    form.next.set(350);
+    form.confirm();
+    expect(form.error()).toContain('solo puede avanzar');
+    expect(form.dialog().open).not.toHaveBeenCalled();
+    http.expectNone((request) => request.method === 'PUT');
+  });
   for (const rol of [
     'Asistente',
     'Asesor legal',

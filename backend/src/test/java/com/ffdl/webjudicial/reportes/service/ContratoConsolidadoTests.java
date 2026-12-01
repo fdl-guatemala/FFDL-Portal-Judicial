@@ -29,7 +29,10 @@ class ContratoConsolidadoTests {
             assertThat(perfil.campos()).extracting(CatalogoConsolidado.Campo::encabezadoExcel).doesNotHaveDuplicates();
             assertThat(perfil.campos().stream().flatMap(c -> c.alias().stream())).doesNotHaveDuplicates();
             for (var campo : entidad.campos()) assertThat(perfil.resolver(campo.clave())).isNotNull();
-            if (!entidad.clave().equals("demandados"))
+            if (entidad.clave().equals("expedientes"))
+                assertThat(perfil.campos().stream().filter(c -> c.tipo() == CatalogoReportes.Tipo.DECIMAL))
+                        .extracting(CatalogoConsolidado.Campo::clave).containsExactly("expediente.totalACobrar");
+            else if (!entidad.clave().equals("demandados"))
                 assertThat(perfil.campos()).noneMatch(c -> c.tipo() == CatalogoReportes.Tipo.DECIMAL);
         }
         var documentos = perfiles.getLast();
@@ -39,6 +42,9 @@ class ContratoConsolidadoTests {
         assertThat(documentos.columnas()).anyMatch(c -> c.clave().equals("documento.nombre") && !c.admiteNulos());
         assertThat(perfiles.get(2).columnas())
                 .anyMatch(c -> c.clave().equals("expediente.correlativo") && c.admiteNulos());
+        assertThat(perfiles.get(1).columnas().stream().filter(c ->
+                c.clave().equals("demandado.totalCobrar") || c.clave().equals("expediente.totalACobrar")))
+                .hasSize(2).allMatch(c -> c.admiteNulos() && c.operadores().contains("esNulo"));
     }
 
     @Test

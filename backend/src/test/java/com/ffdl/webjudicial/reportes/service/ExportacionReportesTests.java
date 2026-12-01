@@ -23,15 +23,16 @@ class ExportacionReportesTests {
     void impideLaEntregaSiFallaElRegistroDeAuditoria() throws Exception {
         var reportes = mock(ReporteService.class);
         var auditoria = mock(AuditoriaExportaciones.class);
-        var limites = new LimitesReportes(10, 10, 100, 8192, 1, 1, 30, 8192);
+        var limites = new LimitesReportes(10, 10, 100, 8192, 1, 30, 8192);
         var servicio = new ExportacionReportes(reportes, auditoria, limites);
-        when(reportes.autorizarExportacion()).thenReturn(new AccesoExpedientes.Lectura(
-                new AccesoExpedientes.Alcance(5, null, true, false), "Auditoria"));
+        var lectura = new AccesoExpedientes.Lectura(new AccesoExpedientes.Alcance(5, null, true, false), "Auditoria");
+        when(reportes.autorizarExportacion()).thenReturn(lectura);
+        when(reportes.autorizarEntrega(isNull())).thenReturn(lectura);
         var archivo = new LibroExcel.Archivo(8192, new LimitesExportacion(limites));
         archivo.write(1);
         when(reportes.generar(anyList(), any())).thenReturn(new ReporteService.LibroGenerado(archivo, List.of(1)));
-        doThrow(IllegalStateException.class).doNothing().when(auditoria).registrar(any(), anyList(), eq(1), eq(1),
-                eq(AuditoriaExportaciones.Resultado.GENERADO));
+        when(auditoria.registrar(any(), anyList(), eq(1), eq(1), eq(AuditoriaExportaciones.Resultado.GENERADO)))
+                .thenThrow(IllegalStateException.class).thenReturn(7L);
         var solicitud = JsonMapper.builder().build().readTree("""
                 {"hojas":[{"modo":"consolidada","entidad":"grupos","columnas":["expediente.correlativo"]}]}
                 """);
@@ -43,13 +44,40 @@ class ExportacionReportesTests {
         var salida = new ByteArrayOutputStream();
         servicio.exportar(solicitud, bytes -> salida);
         assertThat(salida.toByteArray()).containsExactly((byte) 1);
+        verify(auditoria).registrarEntrega(any(), eq(7L), eq(AuditoriaExportaciones.Entrega.ENTREGAR_REPORTE));
+    }
+
+    @Test
+    void rechazaCambioDeAlcanceAntesDeAbrirLaEntrega() throws Exception {
+        var reportes = mock(ReporteService.class);
+        var auditoria = mock(AuditoriaExportaciones.class);
+        var limites = new LimitesReportes(10, 10, 100, 8192, 1, 30, 8192);
+        var servicio = new ExportacionReportes(reportes, auditoria, limites);
+        var anterior = new AccesoExpedientes.Lectura(new AccesoExpedientes.Alcance(5, 1, false, false), "Asistente");
+        var actual = new AccesoExpedientes.Lectura(new AccesoExpedientes.Alcance(5, 2, false, false), "Asistente");
+        when(reportes.autorizarExportacion()).thenReturn(anterior);
+        when(reportes.autorizarEntrega(isNull())).thenReturn(actual);
+        var archivo = new LibroExcel.Archivo(8192, new LimitesExportacion(limites));
+        archivo.write(1);
+        when(reportes.generar(anyList(), eq(anterior))).thenReturn(new ReporteService.LibroGenerado(archivo, List.of(1)));
+        when(auditoria.registrar(any(), anyList(), eq(1), eq(1), eq(AuditoriaExportaciones.Resultado.GENERADO)))
+                .thenReturn(7L);
+        var solicitud = JsonMapper.builder().build().readTree("""
+                {"hojas":[{"modo":"consolidada","entidad":"grupos","columnas":["expediente.correlativo"]}]}
+                """);
+        var entrega = mock(ExportacionReportes.Entrega.class);
+        assertThatThrownBy(() -> servicio.exportar(solicitud, entrega))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verifyNoInteractions(entrega);
+        verify(auditoria).registrarEntrega(new AuditoriaExportaciones.Actor(5, "Asistente", 1), 7,
+                AuditoriaExportaciones.Entrega.DENEGAR_ENTREGA);
     }
 
     @Test
     void limitaConcurrenciaYLiberaElCupoAlInterrumpirseLaEntrega() throws Exception {
         var reportes = mock(ReporteService.class);
         var auditoria = mock(AuditoriaExportaciones.class);
-        var limites = new LimitesReportes(10, 10, 100, 8192, 1, 1, 30, 8192);
+        var limites = new LimitesReportes(10, 10, 100, 8192, 1, 30, 8192);
         var servicio = new ExportacionReportes(reportes, auditoria, limites);
         var actor = new AccesoExpedientes.Lectura(new AccesoExpedientes.Alcance(5, 1, false, false), "Asistente");
         var otroActor = new AccesoExpedientes.Lectura(new AccesoExpedientes.Alcance(6, 1, false, false), "Asistente");
@@ -57,6 +85,7 @@ class ExportacionReportesTests {
                 {"hojas":[{"modo":"consolidada","entidad":"grupos","columnas":["expediente.correlativo"]}]}
                 """);
         when(reportes.autorizarExportacion()).thenReturn(actor, actor, otroActor, actor);
+        when(reportes.autorizarEntrega(isNull())).thenReturn(actor);
         var archivo = new LibroExcel.Archivo(8192, new LimitesExportacion(limites));
         archivo.write(1);
         when(reportes.generar(anyList(), any())).thenReturn(new ReporteService.LibroGenerado(archivo, List.of(1)));
@@ -89,6 +118,7 @@ class ExportacionReportesTests {
         assertThat(salida.toByteArray()).containsExactly((byte) 1);
         verify(auditoria, times(2)).registrar(any(), anyList(), eq(1), eq(1),
                 eq(AuditoriaExportaciones.Resultado.GENERADO));
+        verify(auditoria).registrarEntrega(any(), anyLong(), eq(AuditoriaExportaciones.Entrega.FALLAR_ENTREGA));
         verify(auditoria, times(2)).registrar(any(), anyList(), isNull(), isNull(),
                 eq(AuditoriaExportaciones.Resultado.RECHAZADO));
         verify(auditoria, times(2)).registrar(any(),

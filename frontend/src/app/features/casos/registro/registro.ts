@@ -10,12 +10,12 @@ import {
 } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, finalize, map, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Session } from '../../../core/services/session';
 import { RegistroApi } from '../../../core/services/registro-api';
 import { RegistroCatalogos } from '../../../core/services/registro-catalogos';
-import { ApiError } from '../../../core/http/api-error';
+import { ApiError, isUncertainWrite } from '../../../core/http/api-error';
 import { GrupoDto } from '../../../core/models/expediente-api';
 import { RegistroCompleto, RegistroRespuesta } from '../../../core/models/registro-api';
 import { Field, Option } from '../../../core/models/prototype';
@@ -75,6 +75,52 @@ export class Registro {
     () => this.allowed() && ['Admin', 'Asistente', 'Asesor legal'].includes(this.session.profile().rol),
   );
   readonly caso = caseForm();
+  private readonly retryCorrelativo = signal(0);
+  private readonly sucursalSeleccionada = toSignal(this.caso.controls.sucursalId.valueChanges, {
+    initialValue: this.caso.controls.sucursalId.value,
+  });
+  private readonly solicitudCorrelativo = computed(() => {
+    const perfil = this.session.profile();
+    const id = this.session.admin() ? this.sucursalSeleccionada() : perfil.sucursalId;
+    return this.allowed() &&
+      !this.session.contextChanging() &&
+      !this.result() &&
+      this.options()['sucursalId']?.some((sucursal) => sucursal.value === id) &&
+      id !== null
+      ? { id, perfil, intento: this.retryCorrelativo() }
+      : null;
+  });
+  private readonly respuestaCorrelativo = toSignal(
+    toObservable(this.solicitudCorrelativo).pipe(
+      switchMap((solicitud) =>
+        solicitud
+          ? this.api.siguienteCorrelativo(solicitud.id).pipe(
+              map(({ siguiente }) => ({ solicitud, numero: siguiente, error: '' })),
+              catchError((error: unknown) =>
+                of({
+                  solicitud,
+                  numero: null,
+                  error: error instanceof ApiError && error.status === 409
+                    ? 'Numeración agotada para esta sucursal.'
+                    : 'No se pudo consultar el correlativo previsto.',
+                }),
+              ),
+            )
+          : of(null),
+      ),
+    ),
+  );
+  readonly correlativoPrevisto = computed(() => {
+    const solicitud = this.solicitudCorrelativo();
+    const respuesta = this.respuestaCorrelativo();
+    if (!solicitud) return { numero: null, aviso: 'Seleccione una sucursal.', error: '' };
+    if (respuesta?.solicitud !== solicitud)
+      return { numero: null, aviso: 'Consultando correlativo…', error: '' };
+    return { ...respuesta, aviso: 'El servidor confirma el número definitivo al guardar.' };
+  });
+  reintentarCorrelativo(): void {
+    this.retryCorrelativo.update((intento) => intento + 1);
+  }
   readonly grupo = new FormGroup({
     codigo: new FormControl('', {
       nonNullable: true,
@@ -102,6 +148,7 @@ export class Registro {
   readonly flags = feature.fields.filter((f) => f.type === 'checkbox');
   constructor() {
     this.grupo.disable();
+    this.caso.controls.correlativo.disable();
     if (!this.session.admin()) {
       this.caso.controls.sucursalId.setValue(this.session.profile().sucursalId);
       this.caso.controls.sucursalId.disable();
@@ -181,11 +228,6 @@ export class Registro {
     if (choice === 'none') {
       while (this.demandados.length > 1) this.demandados.removeAt(this.demandados.length - 1);
     }
-  }
-  private clearGroup(): void {
-    while (this.demandados.length > 1) this.demandados.removeAt(this.demandados.length - 1);
-    this.grupo.reset();
-    this.grupo.disable();
   }
   addDefendant(): void {
     if (
@@ -292,16 +334,24 @@ export class Registro {
       )
       .subscribe({
         next: (response) => {
-          this.result.set(response);
           this.review.set(null);
+          if (
+            !response?.caso ||
+            !Number.isInteger(response.caso.id) ||
+            response.caso.id <= 0 ||
+            response.caso.sucursalId !== payload.caso.sucursalId ||
+            !Array.isArray(response.demandados) ||
+            response.demandados.length !== payload.demandados.length
+          ) {
+            this.markUncertain(payload.caso.sucursalId);
+            return;
+          }
+          this.result.set(response);
         },
         error: (failure: unknown) => {
           this.review.set(null);
-          if (failure instanceof ApiError && failure.status === 0) {
-            this.uncertain.set(true);
-            this.error.set(
-              `No se pudo confirmar el resultado. El expediente podría haberse creado. Revise los expedientes recientes de la sucursal ${payload.caso.sucursalId} antes de intentar nuevamente.`,
-            );
+          if (isUncertainWrite(failure)) {
+            this.markUncertain(payload.caso.sucursalId);
           } else
             this.error.set(
               failure instanceof ApiError
@@ -310,5 +360,12 @@ export class Registro {
             );
         },
       });
+  }
+
+  private markUncertain(sucursalId: number): void {
+    this.uncertain.set(true);
+    this.error.set(
+      `No se pudo confirmar el resultado. El expediente podría haberse creado. Revise los expedientes recientes de la sucursal ${sucursalId} antes de intentar nuevamente.`,
+    );
   }
 }

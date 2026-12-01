@@ -26,8 +26,8 @@ const reads = {
   grupo: () => of(null),
 };
 function dialog(e: ActuacionEditor) {
-  vi.spyOn(e.confirm(), 'open').mockImplementation(() => undefined);
-  Object.defineProperty(e.confirm().dialog().nativeElement, 'close', {
+  vi.spyOn(e.confirm()!, 'open').mockImplementation(() => undefined);
+  Object.defineProperty(e.confirm()!.dialog().nativeElement, 'close', {
     value: vi.fn(),
     configurable: true,
   });
@@ -40,7 +40,7 @@ describe('Navegación de las fichas con actuaciones 3G', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Session, useExisting: TestSession },
-        { provide: FichaApi, useValue: reads },
+        { provide: FichaApi, useFactory: () => Object.assign(new FichaApi(), reads) },
         { provide: RegistroCatalogos, useValue: { load: () => of(catalogueFixture) } },
       ],
     }),
@@ -59,7 +59,7 @@ describe('Navegación de las fichas con actuaciones 3G', () => {
       dialog(e);
       e.form.patchValue({ fecha: '2026-11-04', descripcion: 'Local' });
       const leaving = h.navigateByUrl('/casos');
-      await vi.waitFor(() => expect(e.confirm().open).toHaveBeenCalled());
+      await vi.waitFor(() => expect(e.confirm()!.open).toHaveBeenCalled());
       e.answer(false);
       await leaving;
       expect(TestBed.inject(Router).url).toBe(url);
@@ -76,7 +76,7 @@ describe('Navegación de las fichas con actuaciones 3G', () => {
       dialog(e);
       e.form.controls.descripcion.setValue('Local');
       const leaving = h.navigateByUrl(target);
-      await vi.waitFor(() => expect(e.confirm().open).toHaveBeenCalled());
+      await vi.waitFor(() => expect(e.confirm()!.open).toHaveBeenCalled());
       e.answer(false);
       await leaving;
       expect(TestBed.inject(Router).url).toContain('80?tab=actuaciones');
@@ -91,7 +91,7 @@ describe('Navegación de las fichas con actuaciones 3G', () => {
     dialog(e);
     e.form.controls.descripcion.setValue('Local');
     const leaving = h.navigateByUrl('/casos/registrados/80?tab=general');
-    await vi.waitFor(() => expect(e.confirm().open).toHaveBeenCalled());
+    await vi.waitFor(() => expect(e.confirm()!.open).toHaveBeenCalled());
     e.answer(true);
     await leaving;
     h.detectChanges();
@@ -130,7 +130,7 @@ describe('Actuaciones con sesión e interceptores reales', () => {
           withInterceptors([apiErrorInterceptor, credentialsInterceptor, sessionInterceptor]),
         ),
         provideHttpClientTesting(),
-        { provide: FichaApi, useValue: reads },
+        { provide: FichaApi, useFactory: () => Object.assign(new FichaApi(), reads) },
         { provide: RegistroCatalogos, useValue: { load: () => of(catalogueFixture) } },
       ],
     });

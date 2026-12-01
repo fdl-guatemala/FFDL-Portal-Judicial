@@ -17,8 +17,8 @@ final class CatalogoConsolidado {
         EXPEDIENTE("expedientes", "expediente", "Expediente", Set.of(
                 "numeroExpediente", "numeroProceso", "numeroAsistenciaFinanciera", "estado", "juzgado",
                 "oficial", "tipoJuicio", "tipoGarantia", "fechaTrasladoJuridico", "fechaPresentacionDemanda",
-                "cancelado", "transaccion")),
-        DEMANDADO("demandados", "demandado", "Demandado", Set.of("montoDemanda", "saldoSistema")),
+                "cancelado", "transaccion", "totalACobrar")),
+        DEMANDADO("demandados", "demandado", "Demandado", Set.of("montoDemanda", "saldoSistema", "totalCobrar")),
         GRUPO("grupos", "grupo", "Grupo", Set.of("nombre")),
         ACTUACION("actuaciones", "actuacion", "Actuación", Set.of()),
         DOCUMENTO("documentos", "documento", "Documento", Set.of());
@@ -114,6 +114,7 @@ final class CatalogoConsolidado {
                     (origen != Origen.EXPEDIENTE && (clave.equals("sucursal") || clave.equals("correlativo"))))
                 continue;
             if (ruta != null && origen == Origen.DEMANDADO && !clave.equals("nombre")) continue;
+            if (ruta != null && clave.equals("totalACobrar") && principal != Origen.DEMANDADO) continue;
 
             String alias = null;
             if (ruta == null || (origen == Origen.EXPEDIENTE && (clave.equals("sucursal") || clave.equals("correlativo"))))

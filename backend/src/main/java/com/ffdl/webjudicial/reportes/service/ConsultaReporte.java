@@ -1,5 +1,6 @@
 package com.ffdl.webjudicial.reportes.service;
 
+import com.ffdl.webjudicial.consultas.PaginacionSql;
 import com.ffdl.webjudicial.reportes.service.CatalogoReportes.Campo;
 import com.ffdl.webjudicial.reportes.service.CatalogoReportes.CampoElegible;
 import com.ffdl.webjudicial.reportes.service.CatalogoReportes.Entidad;
@@ -135,7 +136,7 @@ record ConsultaReporte(Entidad entidad, List<Campo> columnas, List<Filtro<Campo>
         JsonNode valor = nodo.path("valor");
         try {
             Object tipado = switch (campo.tipo()) {
-                case TEXTO -> texto(valor, 255);
+                case TEXTO -> texto(valor, PaginacionSql.TEXTO_MAXIMO);
                 case ENTERO -> entero(valor);
                 case DECIMAL -> {
                     if (!valor.isNumber()) throw invalido("Se requiere un número");
@@ -184,8 +185,8 @@ record ConsultaReporte(Entidad entidad, List<Campo> columnas, List<Filtro<Campo>
     }
 
     private static String texto(JsonNode nodo, int maximo) {
-        if (!nodo.isString() || nodo.asString().isBlank() || nodo.asString().length() > maximo
-                || nodo.asString().indexOf(0) >= 0) throw invalido("Texto inválido");
+        if (!nodo.isString() || nodo.asString().isBlank() || !PaginacionSql.textoAcotado(nodo.asString(), maximo))
+            throw invalido("Texto inválido");
         return nodo.asString();
     }
 

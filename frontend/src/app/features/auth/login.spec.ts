@@ -30,21 +30,7 @@ describe('Login, rutas privadas y navegación', () => {
         provideRouter(routes),
         {
           provide: CasosConsultaApi,
-          useValue: {
-            load: () =>
-              of({
-                casos: [],
-                demandados: [],
-                grupos: [],
-                catalogos: {
-                  sucursalId: [],
-                  estadoId: [],
-                  tipoGarantiaId: [],
-                  tipoJuicioId: [],
-                  oficialId: [],
-                },
-              }),
-          },
+          useValue: consultaExpedientesVacia,
         },
         provideHttpClient(
           withInterceptors([apiErrorInterceptor, credentialsInterceptor, sessionInterceptor]),
@@ -273,7 +259,8 @@ describe('Login, rutas privadas y navegación', () => {
     expect(menu.querySelector('a[href="/usuarios"]')).toBeNull();
     expect(menu.querySelector('a[href="/auditoria"]')).toBeNull();
     expect(menu.querySelector('a[href="/grupos"]')).toBeTruthy();
-    expect(menu.querySelector('a[href="/roles"]')).toBeTruthy();
+    expect(menu.querySelector('a[href="/roles"]')).toBeNull();
+    expect(menu.textContent).not.toContain('Usuarios y roles');
     const navbar = TestBed.createComponent(Navbar);
     navbar.detectChanges();
     const header = navbar.nativeElement as HTMLElement;
@@ -295,10 +282,11 @@ describe('Login, rutas privadas y navegación', () => {
     await TestBed.inject(Router).navigateByUrl('/dashboard');
     await app.whenStable();
     const root = app.nativeElement as HTMLElement;
-    expect(root.querySelector('a[href="/usuarios"]')).toBeTruthy();
+    expect(root.querySelector('a[href="/usuarios"]')?.textContent).toContain('Usuarios y roles');
+    expect(root.querySelector('a[href="/roles"]')).toBeNull();
     expect(root.querySelector('a[href="/auditoria"]')).toBeTruthy();
     expect(root.querySelector('app-navbar')).toBeTruthy();
   });
 });
-import { of } from 'rxjs';
+import { consultaExpedientesVacia } from '../casos/registro/registro.testing';
 import { CasosConsultaApi } from '../../core/services/casos-consulta-api';

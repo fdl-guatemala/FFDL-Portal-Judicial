@@ -2,21 +2,27 @@ package com.ffdl.webjudicial.reportes.service;
 
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
 import com.ffdl.webjudicial.auth.security.AutorizacionEfectiva;
+import com.ffdl.webjudicial.auth.service.SesionService;
+import com.ffdl.webjudicial.auth.service.VistaPreviaService;
 import com.ffdl.webjudicial.reportes.dto.LimitesReportes;
 import com.ffdl.webjudicial.reportes.dto.ReporteDto;
 import com.ffdl.webjudicial.reportes.service.CatalogoReportes.CampoElegible;
 import com.ffdl.webjudicial.reportes.service.CatalogoReportes.Entidad;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,15 +31,21 @@ import tools.jackson.databind.JsonNode;
 @Service
 @EnableConfigurationProperties(LimitesReportes.class)
 public class ReporteService {
+    private static final String PLAZO_VISTA = "La vista previa excedió el plazo o fue interrumpida";
     private final AccesoExpedientes acceso;
+    private final SesionService sesiones;
+    private final VistaPreviaService contextos;
     private final LimitesReportes limites;
     private final NamedParameterJdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate cursor;
 
-    public ReporteService(AccesoExpedientes acceso, LimitesReportes limites, NamedParameterJdbcTemplate jdbc) {
+    public ReporteService(AccesoExpedientes acceso, LimitesReportes limites, NamedParameterJdbcTemplate jdbc,
+                          SesionService sesiones, VistaPreviaService contextos) {
         this.acceso = acceso;
         this.limites = limites;
         this.jdbc = jdbc;
+        this.sesiones = sesiones;
+        this.contextos = contextos;
         var lectura = new JdbcTemplate(jdbc.getJdbcTemplate().getDataSource());
         lectura.setFetchSize(16);
         this.cursor = new NamedParameterJdbcTemplate(lectura);
@@ -48,34 +60,49 @@ public class ReporteService {
                 ConsultaReporte.modalidades(), CatalogoConsolidado.perfiles(), CatalogoConsolidado.operadoresNulos());
     }
 
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ,
+            timeoutString = "${app.reportes.segundos-generacion:30}")
     public ReporteDto.Pagina previsualizar(JsonNode solicitud) {
-        var alcance = alcance();
-        var hoja = ConsultaReporte.validarVista(solicitud);
-        verificarCardinalidad(hoja.entidad());
+        long vencimiento = LimitesExportacion.vencimiento(limites);
+        try {
+            var alcance = alcance();
+            var hoja = ConsultaReporte.validarVista(solicitud);
+            LimitesExportacion.verificarPlazo(vencimiento, PLAZO_VISTA);
+            verificarCardinalidad(hoja.entidad());
+            return previsualizar(hoja, alcance, vencimiento);
+        } catch (QueryTimeoutException | TransactionTimedOutException error) {
+            throw LimitesExportacion.exceso(PLAZO_VISTA);
+        }
+    }
+
+    private ReporteDto.Pagina previsualizar(ConsultaReporte.HojaValidada hoja, AccesoExpedientes.Alcance alcance,
+                                          long vencimiento) {
         return switch (hoja) {
             case ConsultaReporte.Independiente independiente -> {
                 var consulta = independiente.consulta();
                 yield pagina(PlanReporte.independiente(consulta, alcance, false), consulta.columnas(),
                         consulta.columnas().stream().map(CatalogoReportes.Campo::dto).toList(),
-                        consulta.pagina(), consulta.tamano());
+                        consulta.pagina(), consulta.tamano(), vencimiento);
             }
             case ConsultaReporte.Consolidada consulta -> {
                 var campos = consulta.seleccion().columnas();
                 yield pagina(PlanReporte.consolidado(consulta, alcance, false), campos,
                         campos.stream().map(CatalogoConsolidado.Campo::columnaVista).toList(),
-                        consulta.pagina(), consulta.tamano());
+                        consulta.pagina(), consulta.tamano(), vencimiento);
             }
         };
     }
 
     private ReporteDto.Pagina pagina(PlanReporte plan, List<? extends CampoElegible> campos,
-                                     List<ReporteDto.Columna> columnas, int pagina, int tamano) {
+                                     List<ReporteDto.Columna> columnas, int pagina, int tamano, long vencimiento) {
+        LimitesExportacion.verificarPlazo(vencimiento, PLAZO_VISTA);
         long total = jdbc.queryForObject(plan.conteo(), plan.parametros(), Long.class);
+        LimitesExportacion.verificarPlazo(vencimiento, PLAZO_VISTA);
         long totalPaginas = Math.ceilDiv(total, tamano);
         List<List<Object>> filas = List.of();
         if (pagina < totalPaginas)
             filas = jdbc.query(plan.paginada(pagina, tamano), plan.parametros(), (rs, numeroFila) -> fila(campos, rs));
+        LimitesExportacion.verificarPlazo(vencimiento, PLAZO_VISTA);
         return new ReporteDto.Pagina(columnas, filas, pagina, tamano, total, totalPaginas);
     }
 
@@ -109,6 +136,18 @@ public class ReporteService {
     AccesoExpedientes.Lectura autorizarExportacion() {
         if (AutorizacionEfectiva.vistaPrevia() != null) throw AccesoExpedientes.denegado();
         return acceso.lecturaConRol();
+    }
+
+    AccesoExpedientes.Lectura autorizarEntrega(HttpServletRequest request) {
+        var lectura = autorizarExportacion();
+        if (request != null) {
+            var sesion = request.getSession(false);
+            if (sesion == null) throw new BadCredentialsException("Sesion invalida");
+            var actual = sesiones.validar(sesion);
+            contextos.exigirContextoRealVigente(request, actual);
+            if (!lectura.alcance().usuarioId().equals(actual.usuario().id())) throw AccesoExpedientes.denegado();
+        }
+        return lectura;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ,

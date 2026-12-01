@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { Session } from './session';
-import { apiErrorInterceptor, ApiError } from '../http/api-error';
+import { apiErrorInterceptor } from '../http/api-error';
 import { credentialsInterceptor } from '../http/credentials-interceptor';
 import { sessionInterceptor } from '../http/session-interceptor';
 import { UsuarioAutenticadoDto } from '../models/auth-api';

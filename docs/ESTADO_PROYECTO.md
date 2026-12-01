@@ -1,5 +1,23 @@
 # Estado técnico de webJudicial
 
+## Actualización 01/12/2026 · Cierre AT8
+
+La auditoría técnica cerró con 18 hallazgos corregidos, seis mitigados,
+uno pendiente y uno aceptado justificadamente. La matriz A01–A26, las
+verificaciones y métricas consolidadas y los pendientes priorizados se
+mantienen en el [informe de cierre AT8](at8-cierre-auditoria.md).
+
+La repetición general aprobó 875 pruebas de backend y 829 de Angular.
+El ensayo aislado de inicialización aprobó las 14 comprobaciones del esquema,
+catálogos y privilegios.
+
+M4 sigue pendiente. Legacy y H2B conservan su configuración operativa
+desactivada. El esquema consolidado de `database/schema.sql` y
+`database/data.sql` es la referencia para instalaciones nuevas. La
+sustitución de la base de desarrollo sigue **NO-GO** hasta conciliar estructura,
+catálogos y privilegios, y completar los requisitos de cambio y reversión.
+[Informe del esquema](schema-consolidation-report.md#diferencias-de-la-base-de-desarrollo)
+
 ## Actualización 03/11/2026 — Fase 2C
 
 Actuaciones, documentos y usuarios incorporan @Version Long y versión esperada
@@ -48,7 +66,7 @@ Para abreviar rutas: **SRC** = `backend/src/main/java/com/ffdl/webjudicial`; **T
 | Maven | Distribución 3.10.0; wrapper 3.3.4 en `backend/.mvn/wrapper/maven-wrapper.properties` |
 | PostgreSQL | Imagen `postgres:17-alpine`; servidor consultado: 17.11 |
 | Persistencia/web | Spring Data JPA/Hibernate, MVC, Validation, driver PostgreSQL; versiones subordinadas al BOM de Boot |
-| Seguridad | Spring Security, OAuth2 Resource Server/Jose, JWT HS256, BCrypt |
+| Seguridad | Spring Security, sesiones del servidor con cookies y CSRF, BCrypt |
 | Otros | Actuator, DevTools; Flyway y soporte PostgreSQL declarados, pero migración deshabilitada |
 | Pruebas | JUnit Jupiter/parametrizadas, Mockito, AssertJ, MockMvc y utilidades de Spring Boot |
 
@@ -81,20 +99,19 @@ No hay dependencias de Angular, MySQL, FoxPro, almacenamiento externo, OpenAPI, 
 - No existe FK compuesta que garantice que el demandado y la actuación/documento pertenecen al mismo caso: se comprueba en Service. `auditoria.registro_id` no tiene FK polimórfica al registro auditado.
 - Índices sobre estado/traslado/grupo de casos, caso/nombre de demandados, caso/fecha de actuaciones, relaciones documentales y tabla/registro de auditoría.
 - Hibernate: `ddl-auto=validate`, `open-in-view=false`; no crea ni actualiza tablas. `actualizadoEn` usa `@UpdateTimestamp`; el SQL tiene valor por defecto, sin trigger de actualización declarado.
-- Flyway está deshabilitado; no hay scripts versionados de migración. El SQL inicial no es idempotente y solo debe usarse en una base nueva.
+- Flyway permanece deshabilitado por defecto. Los scripts versionados están en `database/migrations/` y su ejecución es controlada. El SQL inicial se usa en una base nueva.
 - Docker Compose ejecuta únicamente PostgreSQL, con volumen `postgres_data`, inicialización SQL montada en lectura y puerto limitado a loopback. Volúmenes existentes no reciben nuevas estructuras automáticamente.
 - Riesgos: evolución manual del esquema, ausencia de control de concurrencia explícito y divergencia potencial entre esquema de entidad y SQL. `ddl-auto=validate` no equivale a verificar toda la integridad de negocio.
 
 ## 3. AUTENTICACIÓN Y AUTORIZACIÓN
 
-Evidencia: `SRC/config/SecurityConfig.java`, `SRC/auth/config/JwtConfig.java`, `SRC/auth/service/*`, `SRC/auth/security/{UsuarioJwtConverter,AccesoExpedientes,SecurityErrors}.java`.
+Evidencia en `SRC/config/SecurityConfig.java`, `SRC/auth/service/SesionService.java` y `SRC/auth/security/{SesionFilter,AccesoExpedientes,SecurityErrors}.java`.
 
-- `POST /api/auth/login` autentica correo/contraseña y devuelve JWT Bearer. Claims emitidos: issuer, subject=ID del usuario, emisión y expiración; no transporta el rol como fuente de autoridad.
-- HS256 con secreto Base64 de al menos 32 bytes; verifica firma, issuer y expiración obligatoria. TTL configurable, mayor que cero y máximo 24 horas; predeterminado una hora.
-- En cada petición se consulta al usuario actual en BD: cambios de rol/sucursal, desactivación o eliminación afectan el acceso sin esperar a que expire el JWT.
+- `POST /api/auth/login` autentica correo y contraseña y crea una sesión del servidor. El cliente usa la cookie de sesión y obtiene la identidad vigente mediante `GET /api/auth/me`.
+- Cada petición protegida comprueba el usuario activo y su contexto efectivo. Un cambio de rol o sucursal invalida el contexto previo conforme al contrato de sesión.
 - BCrypt mediante PasswordEncoder existente; se rechazan hashes legados no reconocidos. Contraseñas: no vacías y máximo 72 bytes UTF-8; sin política adicional de complejidad.
-- Sesiones stateless; Basic, formulario, logout y caché de solicitudes deshabilitados; CSRF deshabilitado para esta API Bearer. Login/me y errores de seguridad envían `no-store`; errores 401/403 uniformes.
-- Contraseñas DTO write-only, hashes ocultos y `toString` de credenciales/token redactados. No hay registro público, refresh token ni endpoint de revocación individual de tokens.
+- La cookie de sesión es HttpOnly y Secure por defecto. `GET /api/auth/csrf` prepara el token de CSRF para las escrituras. `POST /api/auth/logout` revoca la sesión.
+- Los DTO de contraseña admiten escritura y ocultan hashes en las respuestas. Las pruebas negativas generan tokens Bearer de prueba para comprobar su rechazo.
 
 | Rol real en PostgreSQL | Acceso efectivo |
 | --- | --- |
@@ -107,13 +124,13 @@ Evidencia: `SRC/config/SecurityConfig.java`, `SRC/auth/config/JwtConfig.java`, `
 | 7 Jefe de operaciones | Lectura global de expedientes; sin escrituras |
 
 - Ningún rol puede eliminar casos, grupos, demandados, actuaciones o documentos: se niega en HTTP y Service.
-- Todos los autenticados leen catálogos; solo Admin los modifica/elimina. Usuarios: CRUD HTTP exclusivo de Admin, incluida eliminación física sujeta a FK.
+- La escritura de catálogos depende del recurso y la operación. Usuarios tiene CRUD HTTP exclusivo de Admin, incluida eliminación física sujeta a FK. [Matriz efectiva de catálogos](at1-documentos-permisos.md)
 - Grupos huérfanos: visibles solo para Admin. Asistente y Asesor legal editan grupos vinculados a su sucursal y crean grupos mediante un caso de esa sucursal; la creación independiente y las operaciones especiales de vinculación siguen reservadas a Admin.
 - Asistente, Asesor legal y Gerente de sucursal sin sucursal no pueden consultar expedientes; recursos ajenos se resuelven como 404. Los lectores globales no requieren sucursal. Un parámetro enviado no amplía acceso.
 - La vista previa del Admin es siempre de lectura y permite fichas individuales dentro del alcance efectivo; conserva el contexto al recargar y descarta respuestas antiguas al cambiar de contexto.
 - `UsuarioService` obliga a suministrar contraseña también en PUT; cambiar nombre/rol requiere volver a enviarla y se genera otro hash. No hay endpoint de cambio de contraseña separado ni auditoría general de administración de usuarios.
-- Pendientes: HTTPS/proxy, política CORS para frontend, limitación de intentos, MFA si se requiere, rotación de claves y política de sesión tras cambio de contraseña. Cambiar contraseña por sí solo no invalida un JWT existente.
-- La autorización general de usuarios/catálogos/auditoría reside en HTTP; no hay una capa general de seguridad por método para proteger futuras llamadas internas a sus servicios.
+- Pendientes operativos de despliegue y endurecimiento: HTTPS/proxy, política CORS para frontend, limitación de intentos y MFA si se requiere.
+- Las escrituras de catálogos se verifican en HTTP y en sus servicios. Roles y sucursales exigen escritura administrativa. Los cuatro catálogos operativos y las categorías de documentos usan las comprobaciones de escritura y eliminación de catálogos. Estados deniega escrituras en ambas capas.
 
 ## 4. API REST
 
@@ -126,20 +143,22 @@ Convención: L=GET colección; O=GET `/{id}`; C=POST colección; U=PUT `/{id}`; 
 | `/usuarios` | L/O/C/U/D, solo Admin |
 | `/roles` | L/O autenticados; C/U/D Admin |
 | `/sucursales` | L/O autenticados; C/U/D Admin |
-| `/estados` | L/O autenticados; C/U/D Admin |
-| `/tiposJuicio` | L/O autenticados; C/U/D Admin; respetar mayúscula de la ruta |
-| `/tiposGarantia` | L/O autenticados; C/U/D Admin; respetar mayúscula de la ruta |
-| `/oficiales` | L/O autenticados; C/U/D Admin |
+| `/estados` | L/O autenticados; C/U/D denegados |
+| `/tiposJuicio` | L/O autenticados; C/U Admin o editores con sucursal; D Admin sin referencias |
+| `/tiposGarantia` | L/O autenticados; C/U Admin o editores con sucursal; D Admin sin referencias |
+| `/oficiales` | L/O autenticados; C/U Admin o editores con sucursal; D Admin sin referencias |
+| `/juzgados` | L/O según alcance de lectura; C/U Admin o editores con sucursal; D Admin sin referencias |
+| `/categorias-documentos` | L/O autenticados; C/U Admin o editores con sucursal según código vigente; D Admin sin referencias. Alias `/categorias-documento`. Ratificación funcional pendiente |
 | `/casos` | L/O/C/U bajo alcance; no D; traslado por PUT, sin endpoint separado |
 | `/grupos` | L/O/U bajo alcance; C Admin; no D |
 | `/demandados` | L/O/C/U bajo alcance; filtro opcional `casoId`; no D |
 | `/actuaciones` | L/O/C/U bajo alcance; `casoId` y/o `demandadoId`; no D |
-| `/documentos` | L/O/C/U de metadatos; filtro opcional `casoId`; no D ni subida/descarga de archivos |
+| `/documentos` | L/O y U de metadatos públicos, C multipart, GET `/{id}/ver` y `/{id}/descargar`; filtro opcional `casoId`; D denegado |
 | `/auditoria` | Solo L/O Admin; filtros opcionales `tabla`, `registroId`; C/U/D declarados pero HTTP los deniega |
 
 - Respuestas usuales: C=201 con Location, lectura/PUT=200, D permitido=204; validación DTO=400, no autenticado=401, denegación=403, inexistente/ajeno=404, conflicto=409.
 - `IntegridadExpedienteHandler` convierte DataIntegrityViolationException a 409 solo en casos/grupos/demandados. No hay manejo homogéneo equivalente para todos los módulos; violaciones FK en catálogos/usuarios pueden terminar en 500.
-- Contratos frontend: JSON, fechas `yyyy-MM-dd`, timestamps sin zona, ID y campos de creación/autoría read-only, contraseña write-only; login responde `accessToken`, `tokenType`, `expiresIn`, `usuario`.
+- Los contratos usan JSON, fechas `yyyy-MM-dd` y timestamps sin zona. Los ID y campos de creación y autoría son de solo lectura. Login devuelve `usuario`, `expiresAt`, `persistente` y el contexto de sesión, junto con la cookie.
 - PUT copia el DTO completo, no implementa PATCH. Booleanos primitivos omitidos se interpretan como false; campos opcionales null pueden borrar relaciones/valores. El cliente debe enviar el estado completo deliberadamente.
 - Validación: correlativo e IDs positivos; fechas/nombres obligatorios según DTO; longitudes y precisión monetaria. Importes opcionales específicos de demandados se convierten a cero; saldo de sistema admite negativos.
 - Listados son arrays sin paginación ni búsqueda textual general. No hay documentación OpenAPI generada ni versionado de API. Errores de negocio y de seguridad no comparten un contrato universal.
@@ -156,7 +175,7 @@ Evidencia principal: `SRC/casos/service/{CasoService,RelacionesExpediente}.java`
 - El bloqueo de presentación anterior aplica a reasignación, **no** impone coherencia al guardar cualquier caso. Un caso aún puede tener booleano/fecha contradictorios.
 - Actuación GENERAL: `demandadoId=null`; INDIVIDUAL: un solo ID perteneciente al caso. No existe columna tipo ni arreglo/intermedia de demandados.
 - Historial de caso: todas sus actuaciones visibles. Historial de demandado: individuales propias más generales de su caso actual; excluye actuaciones de otros demandados. Orden fecha e ID descendentes.
-- Autor de actuación y documento: obtenido del contexto JWT al crear; no del cliente. Editar conserva autor original; auditoría de actuación identifica al editor.
+- El autor de actuación y documento se obtiene de la sesión al crear. La edición conserva al autor original y la auditoría identifica al editor.
 - Las relaciones caso/demandado inconsistentes se rechazan al escribir y se excluyen de consultas visibles de actuaciones/documentos; ocultarlas no repara datos externos inconsistentes.
 - Estados: solo se valida existencia de `estadoId`; no hay máquina de estados, sincronización automática ni bloqueo por `esFinal`. Fechas futuras, orden traslado/presentación y compatibilidad de indicadores no se validan globalmente.
 - `actualizadoEn`: automático mediante Hibernate, read-only; no sirve como versión de concurrencia ni historial y no se incluye como causa de auditoría.
@@ -170,10 +189,10 @@ Evidencia principal: `SRC/casos/service/{CasoService,RelacionesExpediente}.java`
 
 | Fase/área | Estado y evidencia | Completado | Pendiente / problema conocido |
 | --- | --- | --- | --- |
-| 1: autenticación | IMPLEMENTADO / PROBADO histórico; auth + `AuthSecurityTests` | JWT, BCrypt, login/me, bootstrap, usuario activo | Endurecimiento productivo; no revocación individual ni refresh |
+| 1: autenticación | IMPLEMENTADO y probado por `AuthSecurityTests` | Sesiones, CSRF, BCrypt, login/me/logout, bootstrap y usuario activo | Endurecimiento productivo |
 | 2: autorización | IMPLEMENTADO / PROBADO histórico; SecurityConfig, AccesoExpedientes, AutorizacionSucursalTests | Roles, alcance por sucursal, lectura global, eliminación restringida | Seguridad de futuras llamadas internas; ampliar pruebas concurrentes |
 | 3.1: traslados/reasignaciones | IMPLEMENTADO / PROBADO histórico; CasoService, DemandadoService | Condiciones confirmadas, auditoría, visibilidad, conflictos | Carreras de concurrencia; pruebas de restauración de registros preexistentes |
-| 3.2: actuaciones | IMPLEMENTADO / PROBADO histórico; ActuacionService y sus tests | General/individual, historiales, autor JWT y auditoría | Paginación; no adjudicar cobertura de estrés o navegador |
+| 3.2: actuaciones | IMPLEMENTADO y probado por `ActuacionService` y sus pruebas | Alta en el expediente, historial individual conservado, autor de sesión y auditoría | Paginación |
 | 3.3: reglas/auditoría | PARCIAL; CasoService y FASE-3.3-REVISION.md | Auditoría de casos, timestamps automáticos, pruebas de permisos/rollback | Reglas judiciales y transiciones sin aprobación ni implementación |
 | Documentos | PARCIAL / metadatos PROBADOS históricamente | JSON, referencias, autor y visibilidad | Binarios, descarga, storage, verificación de tamaño/tipo reales y auditoría |
 | FoxPro/MySQL | PENDIENTE | Solo campos de origen en demandados | No conectores, proceso de importación ni sincronización |
@@ -200,7 +219,7 @@ Fuentes: `TEST/auth/*Tests.java`, `TEST/WebjudicialApplicationTests.java`; evide
 
 - **Ejecución en esta revisión: ninguna.** Maven modifica `target`; integración inserta fixtures en la BD configurada y consume secuencias aunque haga rollback. Se respetó la restricción de modificar solo el informe.
 - No asumir que esos resultados prueban cambios posteriores a los reportes: no existe commit/hash de código asociado verificable en esta copia.
-- Integración usa `@SpringBootTest`, MockMvc y transacciones con rollback; secretos JWT aleatorios por contexto; conexión por configuración general, sin BD de pruebas aislada provisionada por el proyecto.
+- Actualmente las integraciones usan MockMvc y PostgreSQL de Testcontainers. El inicializador de pruebas instala los SQL de fixtures y protege el destino aislado. [Pruebas recientes](at4-verificacion-suites.md)
 - Tests de rollback terminan/revierten también la transacción que creó las fixtures: evidencian rollback conjunto, pero no prueban exhaustivamente restauración de datos preexistentes tras una llamada transaccional independiente.
 - Falta: concurrencia y escrituras paralelas, migraciones, cobertura numérica instrumentada, catálogos completos, manejo homogéneo de errores, carga/paginación, almacenamiento real, sincronización externa y E2E.
 
@@ -209,16 +228,15 @@ Fuentes: `TEST/auth/*Tests.java`, `TEST/WebjudicialApplicationTests.java`; evide
 Evidencia: `compose.yaml`, `backend/src/main/resources/application.properties`, `application-dev.properties`, `SRC/dev/DevSeed.java`, `SRC/auth/config/AdminBootstrap.java`.
 - Compose observado: contenedor PostgreSQL saludable, loopback 5433→5432; volumen persistente. No se modificó ni reinició durante esta revisión.
 - Backend escucha en 8080; JDBC apunta a localhost con parámetros de entorno; dentro de otro contenedor requeriría cambiar host a `db`. No hay TLS configurado en el repositorio.
-- Perfiles: archivo `application-dev.properties` contiene actualmente solo comentario; no hay `application-prod` ni perfil de test con conexión independiente. La bandera del seed está en `application.properties`, desactivada por defecto.
+- El perfil de pruebas usa una conexión independiente provisionada por Testcontainers. El seed operativo está desactivado por defecto.
 
 | Uso | Variables de entorno (solo nombres) |
 | --- | --- |
 | Conexión PostgreSQL / Compose | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` |
-| JWT | `JWT_SECRET`, `JWT_TTL` |
 | Bootstrap Admin opcional | `BOOTSTRAP_ADMIN_ENABLED`, `BOOTSTRAP_ADMIN_NOMBRE`, `BOOTSTRAP_ADMIN_CORREO`, `BOOTSTRAP_ADMIN_PASSWORD` |
 | Seed de desarrollo opcional | `SPRING_PROFILES_ACTIVE`, `DEV_SEED_ENABLED`, `DEV_SEED_PASSWORD` |
 
-- Compose exige DB/usuario/contraseña; aplicación exige contraseña y secreto JWT, con defaults para varios parámetros no secretos. `.env` de Compose no se carga automáticamente en Spring Boot ejecutado desde el IDE.
+- Compose usa los parámetros de PostgreSQL. El archivo `.env` de Compose debe cargarse por separado si Spring Boot se ejecuta desde el IDE.
 - Bootstrap: opt-in, sin perfil exclusivo; crea Admin solo si correo libre; no convierte ni reemplaza contraseñas existentes; verifica compatibilidad si ya existe. Debe apagarse tras aprovisionar.
 - Seed: exige `dev` como único perfil, bandera y contraseña; usa roles existentes y dos sucursales de menor ID; normalmente 11 cuentas y dos casos/demandados. BCrypt y omisión de correos existentes, sin sobrescritura; casos identificados por marcador. Transaccional y sin cambios de esquema.
 - Perfil exclusivo protege el seed, pero no verifica que la conexión apunte realmente a una BD de desarrollo. Idempotencia depende de correos/marcadores; no ejecutar concurrentemente.

@@ -3,7 +3,7 @@
   [actionsAside]="true"
   breadcrumb="Portal judicial / Actuaciones"
   title="Actuaciones judiciales"
-  description="Historial por caso y por demandado, con trazabilidad del usuario responsable."
+  description="Historial de expedientes con autoría y vínculos históricos con demandados."
 >
   @if (session.canWrite('actuaciones', true)) {
     <a class="action-button primary" routerLink="/actuaciones/nuevo" [queryParams]="returnParams()"
@@ -11,14 +11,7 @@
     >
   }
 </app-page-header>
-@if (state().loading) {
-  <section class="feedback" aria-label="Cargando actuaciones"><app-loading /></section>
-} @else if (state().error) {
-  <section class="feedback" aria-label="Error de consulta">
-    <app-message [text]="state().error" [error]="true" />
-    <button class="action-button" type="button" (click)="retry.next()">Reintentar consulta</button>
-  </section>
-} @else if (state().data; as data) {
+@if (session.reader()) {
   <section class="filter-card" aria-label="Filtros de actuaciones">
     <div class="primary-filters">
       <app-search-bar
@@ -29,10 +22,10 @@
         (queryChange)="setFilter('q', $event)"
       />
       <label
-        >Alcance<select [value]="filters().alcance" (change)="setFilter('alcance', value($event))">
-          <option value="">Todos los alcances</option>
-          <option value="general">General</option>
-          <option value="individual">Individual</option>
+        >Vínculo<select [value]="filters().alcance" (change)="setFilter('alcance', value($event))">
+          <option value="">Todos los vínculos</option>
+          <option value="general">Expediente</option>
+          <option value="individual">Individual histórico</option>
         </select></label
       >
       <label
@@ -67,27 +60,37 @@
       [hidden]="!moreFilters() && !filterError()"
     >
       <label
-        >Expediente<select [value]="filters().casoId" (change)="setFilter('casoId', value($event))">
+        >Expediente<select [value]="filters().casoId" (change)="setReference('casoId', $event)">
           <option value="">Todos los autorizados</option>
-          @for (c of data.casos; track c.id) {
+          @if (filters().q.trim()) {
+            <option value="alternar-busqueda">{{ buscarEnReferencias() ? 'Explorar todo el catálogo…' : 'Buscar en las opciones…' }}</option>
+          }
+          @if (expedientes().anterior) { <option value="anterior">Expedientes anteriores…</option> }
+          @for (c of expedientes().filas; track c.id) {
             <option [value]="c.id" [selected]="filters().casoId === '' + c.id">
               Sucursal {{ c.sucursalId }} · {{ c.correlativo
               }}{{ c.noExpediente ? ' · ' + c.noExpediente : '' }}
             </option>
           }
+          @if (expedientes().siguiente) { <option value="siguiente">Más expedientes…</option> }
         </select></label
       >
       <label
-        >Demandado<select
+        >Demandado histórico<select
           [value]="filters().demandadoId"
-          (change)="setFilter('demandadoId', value($event))"
+          (change)="setReference('demandadoId', $event)"
         >
           <option value="">Todos</option>
-          @for (d of people(); track d.id) {
+          @if (filters().q.trim()) {
+            <option value="alternar-busqueda">{{ buscarEnReferencias() ? 'Explorar todo el catálogo…' : 'Buscar en las opciones…' }}</option>
+          }
+          @if (people().anterior) { <option value="anterior">Demandados anteriores…</option> }
+          @for (d of people().filas; track d.id) {
             <option [value]="d.id" [selected]="filters().demandadoId === '' + d.id">
               {{ d.nombre }} · ID {{ d.id }}
             </option>
           }
+          @if (people().siguiente) { <option value="siguiente">Más demandados…</option> }
         </select></label
       >
       <label
@@ -100,14 +103,26 @@
     <div class="filter-actions">
       <button class="action-button" type="button" (click)="clearFilters()">Limpiar filtros</button>
     </div>
+    @if (expedientes().error || people().error) {
+      <app-message [text]="expedientes().error || people().error" [error]="true" />
+      <button class="action-button" type="button" (click)="retry.next()">Reintentar consulta</button>
+    }
   </section>
-  @if (filterError()) {
+}
+@if (filterError() && session.reader()) {
     <section class="feedback"><app-message [text]="filterError()" [error]="true" /></section>
-  } @else {
+} @else if (state().loading) {
+  <section class="feedback" aria-label="Cargando actuaciones"><app-loading /></section>
+} @else if (state().error) {
+  <section class="feedback" aria-label="Error de consulta">
+    <app-message [text]="state().error" [error]="true" />
+    <button class="action-button" type="button" (click)="retry.next()">Reintentar consulta</button>
+  </section>
+} @else if (state().data; as data) {
     <section class="history" aria-labelledby="history-title">
       <div class="history-heading">
         <h2 id="history-title">Historial registrado</h2>
-        <p role="status">{{ filtered().length }} actuaciones encontradas</p>
+        <p role="status">{{ data.total }} actuaciones encontradas</p>
       </div>
       <div
         class="table-wrap"
@@ -132,7 +147,7 @@
           <thead>
             <tr>
               <th scope="col">Fecha</th>
-              <th scope="col">Alcance</th>
+              <th scope="col">Vínculo</th>
               <th scope="col">Expediente</th>
               <th scope="col">Demandado</th>
               <th scope="col">Descripción</th>
@@ -150,7 +165,7 @@
                 </td>
                 <td>
                   <span class="scope-badge" [class.individual]="row.demandado !== null">{{
-                    row.demandado ? 'Individual' : 'General'
+                    row.demandado ? 'Individual histórico' : 'Expediente'
                   }}</span>
                 </td>
                 <td>
@@ -205,7 +220,7 @@
               <tr>
                 <td colspan="7" class="empty-state">
                   {{
-                    data.filas.length
+                    data.hayRegistros
                       ? 'No hay actuaciones para los filtros seleccionados.'
                       : 'No hay actuaciones registradas dentro de su alcance autorizado.'
                   }}
@@ -219,16 +234,14 @@
         #pager
         [integrated]="true"
         recordLabel="actuaciones"
-        [total]="filtered().length"
+        [total]="data.total"
         [size]="size()"
         [page]="page()"
         (sizeChange)="setPagination(1, $event)"
         (pageChange)="setPagination($event, pager.size())"
       />
       <p class="scope-note">
-        Las actuaciones generales afectan a todo el expediente; las individuales, al demandado
-        indicado.
+        El filtro por demandado muestra los vínculos individuales históricos.
       </p>
     </section>
-  }
 }

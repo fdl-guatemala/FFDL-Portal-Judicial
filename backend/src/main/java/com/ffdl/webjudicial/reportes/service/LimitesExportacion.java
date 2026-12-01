@@ -15,7 +15,7 @@ final class LimitesExportacion {
 
     LimitesExportacion(LimitesReportes limites) {
         this.limites = limites;
-        vencimiento = System.nanoTime() + TimeUnit.SECONDS.toNanos(limites.segundosGeneracion());
+        vencimiento = vencimiento(limites);
     }
 
     void contarHoja(long cantidad, int columnas) {
@@ -46,8 +46,16 @@ final class LimitesExportacion {
     }
 
     void plazo() {
+        verificarPlazo(vencimiento, "La generación de Excel excedió el plazo o fue interrumpida");
+    }
+
+    static long vencimiento(LimitesReportes limites) {
+        return System.nanoTime() + TimeUnit.SECONDS.toNanos(limites.segundosGeneracion());
+    }
+
+    static void verificarPlazo(long vencimiento, String mensaje) {
         if (Thread.currentThread().isInterrupted() || System.nanoTime() - vencimiento >= 0)
-            throw exceso("La generación de Excel excedió el plazo o fue interrumpida");
+            throw exceso(mensaje);
     }
 
     static ResponseStatusException exceso(String mensaje) {

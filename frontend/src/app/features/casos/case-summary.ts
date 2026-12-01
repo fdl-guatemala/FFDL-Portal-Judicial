@@ -22,7 +22,7 @@ import { Message } from '../../components/message/message';
 import { ExpedientesTable } from './components/expedientes-table';
 import { feature } from './casos.config';
 
-type Consulta = ReturnType<CasosConsultaApi['load']> extends Observable<infer T> ? T : never;
+type Consulta = ReturnType<CasosConsultaApi['pagina']> extends Observable<infer T> ? T : never;
 interface ReadState {
   loading: boolean;
   data: Consulta | null;
@@ -41,12 +41,45 @@ export class CaseSummary {
   private readonly scope = computed(() => ({
     user: this.session.profile(),
     allowed: this.session.reader(),
+    global: this.session.global(),
+  }));
+  readonly query = signal('');
+  readonly branch = signal('');
+  readonly stateFilter = signal('');
+  readonly trial = signal('');
+  readonly from = signal('');
+  readonly to = signal('');
+  readonly order = signal('correlativo');
+  readonly descending = signal(false);
+  readonly size = signal(5);
+  readonly moreFilters = signal(false);
+  readonly invalidDates = computed(() => !!this.from() && !!this.to() && this.from() > this.to());
+  private readonly filtros = computed(() => ({
+    q: this.query().trim(),
+    ...(this.scope().global && this.branch() ? { sucursalId: this.branch() } : {}),
+    estado: this.stateFilter(),
+    ...(this.trial() ? { tipoJuicioId: this.trial() } : {}),
+    ...(this.from() ? { desde: this.from() } : {}),
+    ...(this.to() ? { hasta: this.to() } : {}),
+    orden: this.order(),
+    descendente: this.descending(),
+    tamano: this.size(),
+  }));
+  readonly page = linkedSignal({
+    source: () => ({ filtros: this.filtros(), scope: this.scope() }),
+    computation: () => 1,
+  });
+  private readonly request = computed(() => ({
+    scope: this.scope(),
+    params: { ...this.filtros(), pagina: this.page() },
+    invalid: this.invalidDates(),
   }));
   private readonly result = toSignal(
-    combineLatest([toObservable(this.scope), this.retry.pipe(startWith(undefined))]).pipe(
-      switchMap(([scope]) => {
-        const wrap = (state: ReadState) => ({ ...state, scope });
-        if (!scope.allowed)
+    combineLatest([toObservable(this.request), this.retry.pipe(startWith(undefined))]).pipe(
+      switchMap(([request]) => {
+        const wrap = (state: ReadState) => ({ ...state, request });
+        if (request.invalid) return of(wrap({ loading: false, data: null, error: '' }));
+        if (!request.scope.allowed)
           return of(
             wrap({
               loading: false,
@@ -54,8 +87,13 @@ export class CaseSummary {
               error: 'No tiene permiso para consultar expedientes.',
             }),
           );
-        return this.api.load(this.session.global(), scope.user.sucursalId).pipe(
-          map((data) => wrap({ loading: false, data, error: '' })),
+        return this.api.pagina(request.params).pipe(
+          map((data) => {
+            if (!request.scope.global &&
+                data.filas.some(({ caso }) => caso.sucursalId !== request.scope.user.sucursalId))
+              return wrap({ loading: false, data: null, error: 'La respuesta contiene expedientes fuera de su alcance.' });
+            return wrap({ loading: false, data, error: '' });
+          }),
           catchError((error: unknown) =>
             of(
               wrap({
@@ -76,21 +114,26 @@ export class CaseSummary {
   // Hide stale data before the observable cancels a request after identity changes.
   readonly state = computed<ReadState>(() => {
     const result = this.result();
-    return result?.scope === this.scope()
+    return result?.request === this.request()
       ? result
-      : { loading: this.session.reader(), data: null, error: '' };
+      : { loading: this.session.reader() && !this.invalidDates(), data: null, error: '' };
   });
-  readonly query = signal('');
-  readonly branch = signal('');
-  readonly stateFilter = signal('');
-  readonly trial = signal('');
-  readonly from = signal('');
-  readonly to = signal('');
-  readonly order = signal('correlativo');
-  readonly descending = signal(false);
-  readonly size = signal(5);
-  readonly moreFilters = signal(false);
-  readonly invalidDates = computed(() => !!this.from() && !!this.to() && this.from() > this.to());
+  private readonly catalogoResult = toSignal(
+    combineLatest([toObservable(this.scope), this.retry.pipe(startWith(undefined))]).pipe(
+      switchMap(([scope]) =>
+        scope.allowed
+          ? this.api.filtros(scope.global, scope.user.sucursalId).pipe(
+              map((data) => ({ scope, data, error: '' })),
+              catchError(() => of({ scope, data: null, error: 'No se pudieron consultar los filtros.' })),
+            )
+          : of(null),
+      ),
+    ),
+  );
+  readonly catalogos = computed(() => {
+    const result = this.catalogoResult();
+    return result?.scope === this.scope() ? result : null;
+  });
   readonly advancedFilterCount = computed(
     () => [this.trial(), this.from(), this.to()].filter(Boolean).length,
   );
@@ -129,105 +172,16 @@ export class CaseSummary {
   readonly orderFields = this.allFields.filter(
     (field) => !['ultimaGestion', 'totalACobrar'].includes(field.key),
   );
-  readonly branches = computed(
-    () =>
-      this.state().data?.catalogos.sucursalId.filter(
-        (b) => this.session.global() || b.id === this.session.profile().sucursalId,
-      ) ?? [],
-  );
-  readonly source = computed<Row[]>(() => {
-    const data = this.state().data;
-    if (!data) return [];
-    const names = new Map<number, string[]>();
-    for (const d of data.demandados) {
-      const list = names.get(d.casoId) ?? [];
-      list.push(d.nombre);
-      names.set(d.casoId, list);
-    }
-    return data.casos
-      .filter((c) => this.session.global() || c.sucursalId === this.session.profile().sucursalId)
-      .map((c) => ({
-        ...c,
-        demandados: (names.get(c.id) ?? []).join(', '),
-        demandadosResumen:
-          (names.get(c.id)?.[0] ?? '') +
-          ((names.get(c.id)?.length ?? 0) > 1
-            ? ' y ' + (names.get(c.id)!.length - 1) + ' más'
-            : ''),
-        ultimaGestion: c.ultimaGestion ?? null,
-        totalACobrar: c.totalACobrar ?? null,
-      }));
-  });
-  readonly filtered = computed(() =>
-    this.invalidDates()
-      ? []
-      : this.source().filter(
-          (r) =>
-            (!this.branch() || String(r['sucursalId']) === this.branch()) &&
-            (!this.stateFilter() || (this.stateFilter() === 'unknown'
-              ? r['estadoId'] == null : String(r['estadoId']) === this.stateFilter())) &&
-            (!this.trial() || String(r['tipoJuicioId']) === this.trial()) &&
-            (!this.from() ||
-              (r['fechaTrasladoJuridico'] != null &&
-                String(r['fechaTrasladoJuridico']) >= this.from())) &&
-            (!this.to() ||
-              (r['fechaTrasladoJuridico'] != null &&
-                String(r['fechaTrasladoJuridico']) <= this.to())) &&
-            ['correlativo', 'noExpediente', 'noAsistenciaFinanciera', 'demandados'].some((key) =>
-              String(r[key] ?? '')
-                .toLocaleLowerCase('es-GT')
-                .includes(this.query().trim().toLocaleLowerCase('es-GT')),
-            ),
-        ),
-  );
-  readonly displayRows = computed(() => {
-    const data = this.state().data;
-    if (!data) return [];
-    const labels = new Map<string, Map<number, string>>();
-    for (const key of [
-      'sucursalId',
-      'estadoId',
-      'tipoGarantiaId',
-      'tipoJuicioId',
-      'oficialId',
-      'juzgadoId',
-    ] as const)
-      labels.set(key, new Map(data.catalogos[key].map((item) => [item.id, item.nombre])));
-    labels.set(
-      'grupoId',
-      new Map(data.grupos.map((g) => [g.id, g.codigo + (g.nombre ? ' · ' + g.nombre : '')])),
-    );
-    return this.filtered().map((row) => {
-      const result: Row = { ...row };
-      result['estadoFinal'] =
-        data.catalogos.estadoId.find((estado) => estado.id === row['estadoId'])?.esFinal ?? null;
-      for (const [key, lookup] of labels) {
-        const id = row[key];
-        result[key] =
-          id == null
-            ? key === 'juzgadoId'
-              ? (row['juzgado'] ?? null)
-              : null
-            : (lookup.get(Number(id)) ?? 'ID ' + id);
-      }
-      return result;
-    });
-  });
-  readonly sorted = computed(() =>
-    [...this.displayRows()].sort((a, b) => {
-      const key = this.order();
-      return (
-        String(a[key] ?? '').localeCompare(String(b[key] ?? ''), 'es-GT', { numeric: true }) *
-          (this.descending() ? -1 : 1) || a.id - b.id
-      );
-    }),
-  );
-  readonly page = linkedSignal({
-    source: () => ({ rows: this.sorted(), size: this.size() }),
-    computation: () => 1,
-  });
-  readonly rows = computed(() =>
-    this.sorted().slice((this.page() - 1) * this.size(), this.page() * this.size()),
+  readonly branches = computed(() => this.catalogos()?.data?.sucursalId ?? []);
+  readonly total = computed(() => this.state().data?.total ?? 0);
+  readonly rows = computed<Row[]>(() =>
+    (this.state().data?.filas ?? []).map(({ caso, etiquetas, demandados, demandadosResumen, estadoFinal }) => ({
+      ...caso,
+      ...etiquetas,
+      demandados,
+      demandadosResumen,
+      estadoFinal,
+    })),
   );
   value(event: Event) {
     return (event.target as HTMLInputElement).value;

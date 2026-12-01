@@ -41,6 +41,13 @@ h3 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 32px;
 }
+.correlativo input {
+  background: #f4f6fa;
+}
+.correlativo p {
+  margin: 6px 0 0;
+  color: #526581;
+}
 .flag {
   display: flex;
   align-items: center;

@@ -42,6 +42,7 @@ class SolicitudesPresentacionTests {
     @Autowired CasoRepository casos;
     @Autowired SesionService sesiones;
     @Autowired AuditoriaRepository auditoria;
+    @Autowired com.ffdl.webjudicial.correlativos.repository.CorrelativoRepository contadores;
     final JsonMapper json = JsonMapper.builder().build();
     Sucursal sede;
     @BeforeEach void preparar() {
@@ -66,12 +67,43 @@ class SolicitudesPresentacionTests {
         sede = sucursales.saveAndFlush(new Sucursal(UUID.randomUUID().toString().substring(0,8), "Otra"));
         assertThat(crear(session,"").get("correlativo").asInt()).isEqualTo(351);
     }
+
+    @Test void previsionesNoReservanYCoincidenConLaAsignacionSiNoHayCambios() throws Exception {
+        var session = sesion("Asistente");
+        String path = "/api/sucursales/" + sede.getId() + "/correlativo/siguiente";
+        casos.saveAndFlush(new Caso(sede, 351, null));
+        mvc.perform(get(path).session(session)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("siguiente").value(352));
+        mvc.perform(get(path).session(session)).andExpect(jsonPath("siguiente").value(352));
+        assertThat(contadores.existsById(sede.getId())).isFalse();
+        var otra = sucursales.saveAndFlush(new Sucursal("N" + sede.getCodigo(), "Fuera de alcance"));
+        mvc.perform(get("/api/sucursales/" + otra.getId() + "/correlativo/siguiente").session(session))
+                .andExpect(status().isForbidden());
+        assertThat(crear(session, ",\"correlativo\":999").get("correlativo").asInt()).isEqualTo(352);
+        mvc.perform(get(path).session(session)).andExpect(jsonPath("siguiente").value(353));
+    }
+
+    @Test void noReutilizaUnCorrelativoConsumidoAunqueYaNoEsteOcupado() throws Exception {
+        var admin = sesion("Admin");
+        var registrado = crear(admin, "");
+        int numero = registrado.path("correlativo").asInt();
+        // Simula una baja física fuera del portal únicamente sobre el dato sintético de la prueba.
+        casos.deleteById(registrado.path("id").asInt());
+        casos.flush();
+        assertThat(casos.existsBySucursalIdAndCorrelativo(sede.getId(), numero)).isFalse();
+        mvc.perform(put("/api/sucursales/" + sede.getId() + "/correlativo").session(admin).with(csrf().asHeader())
+                        .contentType("application/json").content("{\"siguiente\":" + numero + ",\"anterior\":" + (numero + 1) + "}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("error").value("La numeración solo puede avanzar"));
+        assertThat(crear(admin, "").path("correlativo").asInt()).isEqualTo(numero + 1);
+    }
     @ParameterizedTest @ValueSource(strings={"Admin","Asistente","Asesor legal","Gerente de sucursal","Gerencia general","Auditoria","Jefe de operaciones"})
     void configuracionSoloAdminYJuzgadosSegunPermisos(String rol) throws Exception {
         var session = sesion(rol);
         boolean admin=rol.equals("Admin"), editor=admin||rol.equals("Asistente")||rol.equals("Asesor legal");
         String contador="/api/sucursales/"+sede.getId()+"/correlativo";
         mvc.perform(get(contador).session(session)).andExpect(status().is(admin?200:403));
+        mvc.perform(get(contador + "/siguiente").session(session)).andExpect(status().is(editor?200:403));
         mvc.perform(put(contador).session(session).with(csrf().asHeader()).contentType("application/json").content("{\"siguiente\":800,\"anterior\":351}"))
                 .andExpect(status().is(admin?200:403));
         if(admin) {
@@ -132,16 +164,17 @@ class SolicitudesPresentacionTests {
         var body=json.createObjectNode().put("casoId",caso).put("nombre","Persona").put("capital",5000).put("gastosAdministrativos",300)
                 .put("mora",400).put("gastosCobranza",200).put("edictos",100).put("montoDemanda",1).put("saldoSistema",99999).put("origenDatos","FOXPRO");
         var creado=json.readTree(mvc.perform(post("/api/demandados").session(session).with(csrf().asHeader()).contentType("application/json").content(json.writeValueAsString(body)))
-                .andExpect(status().isCreated()).andExpect(jsonPath("montoDemanda").value(6500))
-                .andExpect(jsonPath("costasProcesales").value(500)).andExpect(jsonPath("origenDatos").value("MANUAL"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("montoDemanda").value(6720))
+                .andExpect(jsonPath("costasProcesales").value(570)).andExpect(jsonPath("gastosCobranza").value(350))
+                .andExpect(jsonPath("origenDatos").value("MANUAL"))
                 .andReturn().getResponse().getContentAsString());
         int id=creado.get("id").asInt();
         body.put("costasProcesales",750).put("version",creado.get("version").asLong());
         mvc.perform(put("/api/demandados/"+id).session(session).with(csrf().asHeader()).contentType("application/json").content(json.writeValueAsString(body)))
-                .andExpect(status().isOk()).andExpect(jsonPath("montoDemanda").value(6750));
+                .andExpect(status().isOk()).andExpect(jsonPath("montoDemanda").value(6900));
         body.put("costasProcesales",0).put("version",1);
         mvc.perform(put("/api/demandados/"+id).session(session).with(csrf().asHeader()).contentType("application/json").content(json.writeValueAsString(body)))
-                .andExpect(status().isOk()).andExpect(jsonPath("montoDemanda").value(6000)).andExpect(jsonPath("costasProcesales").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("montoDemanda").value(6150)).andExpect(jsonPath("costasProcesales").value(0));
         body.put("costasProcesales",-1).put("version",2);
         mvc.perform(put("/api/demandados/"+id).session(session).with(csrf().asHeader()).contentType("application/json").content(json.writeValueAsString(body)))
                 .andExpect(status().isBadRequest());

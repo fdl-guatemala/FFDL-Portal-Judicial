@@ -25,6 +25,7 @@ const person = {
   ...registrationFixture.demandados[0],
   version: 7,
   saldoSistema: null,
+  gastosCobranza: 10,
   costasProcesales: 33,
   totalCobrar: null,
   origenDatos: 'LEGACY',
@@ -60,8 +61,8 @@ describe('Edición real 3F (HTTP simulado)', () => {
     const fixture = TestBed.createComponent(RecordEditor);
     fixture.detectChanges();
     const form = fixture.componentInstance;
-    vi.spyOn(form.confirm(), 'open').mockImplementation(() => undefined);
-    Object.defineProperty(form.confirm().dialog().nativeElement, 'close', {
+    vi.spyOn(form.confirm()!, 'open').mockImplementation(() => undefined);
+    Object.defineProperty(form.confirm()!.dialog().nativeElement, 'close', {
       value: vi.fn(),
       configurable: true,
     });
@@ -162,11 +163,13 @@ describe('Edición real 3F (HTTP simulado)', () => {
     form.personForm.controls.origenDatos.setValue('OTRO');
     await form.requestSave();
     const request = http.expectOne('/api/demandados/90');
-    const { id, saldoSistema, totalCobrar, ...original } = person;
+    const { id, montoDemanda, saldoSistema, totalCobrar, gastosCobranza, ...original } = person;
     expect(request.request.body).toEqual({ ...original, nombre: 'Nombre corregido' });
     request.flush({ ...person, nombre: 'Nombre corregido', version: 8 });
     expect(form.record()?.person?.saldoSistema).toBeNull();
+    expect(form.record()?.person?.montoDemanda).toBeNull();
     expect(form.record()?.person?.costasProcesales).toBe(33);
+    expect(form.record()?.person?.gastosCobranza).toBe(gastosCobranza);
     expect(form.record()?.person?.totalCobrar).toBeNull();
     expect(form.record()?.person?.version).toBe(8);
   });
@@ -191,6 +194,7 @@ describe('Edición real 3F (HTTP simulado)', () => {
         for (const other of baseKeys.filter((k) => k !== key))
           expect(body[other]).toBe(person[other]);
         expect(body).not.toHaveProperty('saldoSistema');
+        expect(body).not.toHaveProperty('gastosCobranza');
         expect(body.costasProcesales).toBe(
           key === 'costasProcesales' ? 210.05 : person.costasProcesales,
         );
@@ -207,6 +211,17 @@ describe('Edición real 3F (HTTP simulado)', () => {
       },
     );
   }
+  it('muestra la cobranza histórica de solo lectura y la conserva en la vista previa', () => {
+    const { fixture, form } = setup(true);
+    load(true);
+    enable(form);
+    form.personForm.controls.capital.setValue('200');
+    fixture.detectChanges();
+    const cobranza = fixture.nativeElement.querySelector('#edit-gastos-cobranza') as HTMLInputElement;
+    expect(cobranza.readOnly).toBe(true);
+    expect(cobranza.value).toBe(form.money(10));
+    expect(form.montoPreview()).toBe('271.00');
+  });
   for (const key of baseKeys) {
     for (const invalid of [null, undefined, '100', -1, 1.234, 10000000000]) {
       if (key === 'costasProcesales' && invalid === null) continue;
@@ -230,7 +245,7 @@ describe('Edición real 3F (HTTP simulado)', () => {
     await form.requestSave();
     const r = http.expectOne('/api/demandados/90');
     expect(r.request.body.capital).toBe(0);
-    expect(r.request.body.montoDemanda).toBeNull();
+    expect(r.request.body).not.toHaveProperty('montoDemanda');
     r.flush({ ...person, capital: 0, version: 8 });
   });
   for (const invalid of ['', '-1', '1.234', '10000000000', '1e3', 'NaN']) {

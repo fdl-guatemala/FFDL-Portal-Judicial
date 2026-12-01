@@ -3,6 +3,7 @@ package com.ffdl.webjudicial.auth.service;
 import com.ffdl.webjudicial.auth.config.VistaPreviaConfig;
 import com.ffdl.webjudicial.auth.dto.*;
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
+import com.ffdl.webjudicial.auth.security.SesionFilter;
 import com.ffdl.webjudicial.roles.dto.RolDto;
 import com.ffdl.webjudicial.roles.repository.RolRepository;
 import com.ffdl.webjudicial.sucursales.repository.SucursalRepository;
@@ -52,6 +53,16 @@ public class VistaPreviaService {
     public void exigirRevision(HttpServletRequest request, VistaPreviaDto vista) {
         String supplied = request.getHeader(REVISION);
         if ((vista.activa() || supplied != null || !"0".equals(vista.revision())) && !vista.revision().equals(supplied))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Contexto cambiado; recupere la sesion");
+    }
+    public void exigirContextoRealVigente(HttpServletRequest request, SesionResponse actual) {
+        if (!(request.getAttribute(SesionFilter.SESION) instanceof SesionResponse original)
+                || original.vistaPrevia().activa() || !original.usuario().id().equals(actual.usuario().id()))
+            throw AccesoExpedientes.denegado();
+        var vista = estado(request.getSession(false));
+        if (vista.activa()) throw AccesoExpedientes.denegado();
+        exigirRevision(request, vista);
+        if (!vista.revision().equals(original.vistaPrevia().revision()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Contexto cambiado; recupere la sesion");
     }
     private void exigirAdmin(SesionResponse sesion, HttpServletRequest request) {

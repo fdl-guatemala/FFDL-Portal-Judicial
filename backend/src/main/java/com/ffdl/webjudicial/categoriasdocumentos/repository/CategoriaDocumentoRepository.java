@@ -15,5 +15,4 @@ public interface CategoriaDocumentoRepository extends JpaRepository<CategoriaDoc
     Optional<CategoriaDocumento> buscarParaEditar(@Param("id") Integer id);
     boolean existsByNombre(String nombre);
     boolean existsByNombreAndIdNot(String nombre, Integer id);
-    Optional<CategoriaDocumento> findByNombre(String nombre);
 }

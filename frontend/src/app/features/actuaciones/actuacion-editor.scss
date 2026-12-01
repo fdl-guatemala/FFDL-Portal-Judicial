@@ -65,80 +65,16 @@ legend {
   overflow: hidden;
   clip-path: inset(50%);
 }
-label {
-  display: block;
-  margin: 12px 0 6px;
-  color: #526581;
-  font-size: 12px;
-}
-select {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid #8494aa;
-  border-radius: 7px;
-  color: #172b47;
-  background: #fff;
-  font-size: 14px;
-  transition: border-color 120ms ease;
-}
-select:hover:not(:disabled) {
-  border-color: #526581;
-}
-select:disabled {
-  background: #f4f6fa;
-  color: #526581;
-  cursor: not-allowed;
-}
 :focus-visible {
   outline: 3px solid #285e9a;
   outline-offset: 3px;
 }
-.context-date,
-.scope-options {
+.context-date {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 20px;
 }
-.scope-options {
-  gap: 12px;
-  margin: 24px 0 12px;
-}
-.scope-options label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 12px;
-  margin: 0;
-  border: 1px solid #8494aa;
-  border-radius: 8px;
-  color: #00234b;
-  font-size: 13px;
-  cursor: pointer;
-  transition:
-    border-color 120ms ease,
-    background-color 120ms ease;
-}
-.scope-options input {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  margin: 0;
-  padding: 0;
-  accent-color: #00234b;
-}
-.scope-options .chosen {
-  background: #fff5d7;
-  border-color: #b08010;
-  font-weight: 700;
-}
-.scope-options label:hover {
-  border-color: #00234b;
-}
-.scope-note,
 .author-note {
   margin: 8px 0 20px;
   color: #526581;
@@ -222,8 +158,7 @@ select:disabled {
   }
 }
 @container (max-width: 600px) {
-  .context-date,
-  .scope-options {
+  .context-date {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
@@ -245,9 +180,7 @@ select:disabled {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .action-button,
-  select,
-  .scope-options label {
+  .action-button {
     transition: none;
   }
 }

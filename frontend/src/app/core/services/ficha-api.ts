@@ -1,6 +1,6 @@
 ﻿import { HttpClient } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
-import { map } from 'rxjs';
+import { map, Observable, of, switchMap } from 'rxjs';
 import { API_BASE_URL, apiUrl } from '../http/api-config';
 import { CasoDto, DemandadoDto, GrupoDto } from '../models/expediente-api';
 
@@ -31,6 +31,26 @@ export class FichaApi {
   demandado(id: number) {
     return this.http.get<DemandadoDto>(apiUrl(this.base, 'demandados/' + id));
   }
+  expediente(
+    id: number,
+    individual: boolean,
+    casoEsperado: number | null,
+    alcance: { global: boolean; sucursalId: number | null },
+  ) {
+    const persona: Observable<DemandadoDto | null> = individual ? this.demandado(id) : of(null);
+    return persona.pipe(
+      switchMap((person) => {
+        if (individual && (!person || person.id !== id || (casoEsperado !== null && person.casoId !== casoEsperado)))
+          throw new Error('El demandado no pertenece al caso indicado.');
+        const casoId = person ? person.casoId : id;
+        return this.caso(casoId).pipe(map((caso) => {
+          if (caso.id !== casoId || (!alcance.global && caso.sucursalId !== alcance.sucursalId))
+            throw new Error('El expediente no está disponible para su sucursal.');
+          return { caso, person };
+        }));
+      }),
+    );
+  }
   grupo(id: number) {
     return this.http.get<GrupoDto>(apiUrl(this.base, 'grupos/' + id));
   }
@@ -49,8 +69,7 @@ export class FichaApi {
   }
   documentos(casoId: number) {
     // Allowlist: ruta, returned by the existing backend, never enters view state.
-    return this.http
-      .get<DocumentoMetadatos[]>(apiUrl(this.base, 'documentos'), { params: { casoId } })
+    return this.documentosApi.listar(casoId)
       .pipe(
         map((rows) =>
           rows.map((d) => ({

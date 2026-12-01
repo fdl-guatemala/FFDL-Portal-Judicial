@@ -27,7 +27,7 @@ Desde la raíz, crear `.env` **solo si todavía no existe**:
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Editar `.env`: elegir `POSTGRES_PASSWORD` y reemplazar `JWT_SECRET` por un secreto aleatorio en Base64 de al menos 32 bytes. La plantilla JWT es un marcador deliberadamente inválido. No publicar `.env`.
+Configurar `POSTGRES_PASSWORD` en `.env`. La autenticación usa sesiones del servidor con cookies y CSRF. Mantener `.env` fuera del control de versiones.
 
 ```powershell
 docker compose config --quiet
@@ -35,7 +35,7 @@ docker compose up -d db
 docker compose ps
 ```
 
-PostgreSQL escucha en localhost:5433 por defecto. Compose ejecuta `database/DB_judicial.sql` solo al inicializar un volumen vacío. No volver a importar el esquema sobre tablas existentes. `docker compose stop` detiene el servicio conservando datos; no borrar volúmenes.
+PostgreSQL escucha en localhost:5433 por defecto. Compose ejecuta `database/schema.sql` y `database/data.sql` solo al inicializar un volumen vacío. No volver a importar el esquema sobre tablas existentes. `docker compose stop` detiene el servicio conservando datos; no borrar volúmenes.
 
 ## Backend
 
@@ -90,8 +90,6 @@ pnpm test --watch=false
 | POSTGRES_USER | Usuario local; predeterminado webjudicial |
 | POSTGRES_PASSWORD | Contraseña obligatoria, compartida por Compose y backend |
 | POSTGRES_PORT | Puerto local; predeterminado 5433 |
-| JWT_SECRET | Secreto Base64 obligatorio, al menos 32 bytes aleatorios |
-| JWT_TTL | Duración del token; PT1H por defecto |
 | BOOTSTRAP_ADMIN_ENABLED | false por defecto; habilita creación inicial de administrador |
 | BOOTSTRAP_ADMIN_NOMBRE / CORREO / PASSWORD | Requeridas al habilitar bootstrap |
 | DEV_SEED_ENABLED / PASSWORD | Datos ficticios locales, desactivados por defecto |

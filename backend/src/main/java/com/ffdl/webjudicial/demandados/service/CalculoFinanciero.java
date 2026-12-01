@@ -5,10 +5,11 @@ import java.math.RoundingMode;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Importes individuales: seis conceptos, sin porcentajes ni suma de metadatos. */
+/** Cálculo de importes individuales y lectura de sus componentes almacenados. */
 public final class CalculoFinanciero {
     private static final BigDecimal LIMITE = new BigDecimal("9999999999.99");
-    public static final BigDecimal COSTAS_INICIALES = new BigDecimal("500.00");
+    private static final BigDecimal COSTAS_INICIALES = new BigDecimal("500.00");
+    public static final BigDecimal GASTOS_COBRANZA_ALTA_MANUAL = new BigDecimal("350.00");
 
     private CalculoFinanciero() {}
 
@@ -40,18 +41,18 @@ public final class CalculoFinanciero {
                 ? saldo.multiply(new BigDecimal("0.10")).setScale(2, RoundingMode.HALF_UP)
                         .max(COSTAS_INICIALES)
                 : base(costasIngresadas);
-        BigDecimal total = total(saldo, cobranza, costas, edictos);
+        BigDecimal total = total(saldo, cobranza == null ? BigDecimal.ZERO : cobranza,
+                costas, edictos == null ? BigDecimal.ZERO : edictos);
         validar(saldo);
         validar(costas);
         validar(total);
         return new Resultado(saldo, costas, total);
     }
 
-    /** Usa los derivados almacenados. Un saldo historico desconocido conserva total desconocido. */
+    /** Usa los componentes almacenados y propaga el desconocimiento de cualquiera de ellos. */
     public static BigDecimal total(BigDecimal saldo, BigDecimal cobranza, BigDecimal costas, BigDecimal edictos) {
-        if (saldo == null || costas == null) return null;
-        return saldo.add(cobranza == null ? BigDecimal.ZERO : cobranza).add(costas)
-                .add(edictos == null ? BigDecimal.ZERO : edictos).setScale(2, RoundingMode.HALF_UP);
+        if (saldo == null || cobranza == null || costas == null || edictos == null) return null;
+        return saldo.add(cobranza).add(costas).add(edictos).setScale(2, RoundingMode.HALF_UP);
     }
 
     public record Resultado(BigDecimal saldoSistema, BigDecimal costasProcesales, BigDecimal totalCobrar) {}

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
-import { Component, Service, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { PageHeader } from '../../components/page-header/page-header';

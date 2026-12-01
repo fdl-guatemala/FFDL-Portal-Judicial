@@ -35,15 +35,15 @@ describe('Rutas reales y abandono 3F', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Session, useExisting: TestSession },
-        { provide: FichaApi, useValue: reads },
+        { provide: FichaApi, useFactory: () => Object.assign(new FichaApi(), reads) },
         { provide: RegistroCatalogos, useValue: { load: () => of(catalogueFixture) } },
       ],
     });
   });
   afterEach(() => TestBed.resetTestingModule());
   function dialog(editor: RecordEditor) {
-    vi.spyOn(editor.confirm(), 'open').mockImplementation(() => undefined);
-    Object.defineProperty(editor.confirm().dialog().nativeElement, 'close', {
+    vi.spyOn(editor.confirm()!, 'open').mockImplementation(() => undefined);
+    Object.defineProperty(editor.confirm()!.dialog().nativeElement, 'close', {
       value: vi.fn(),
       configurable: true,
     });
@@ -74,13 +74,13 @@ describe('Rutas reales y abandono 3F', () => {
     dialog(editor);
     editor.caseForm.controls.juzgado.setValue('Local');
     const rejected = h.navigateByUrl('/casos/registrados/81/editar');
-    await vi.waitFor(() => expect(editor.confirm().open).toHaveBeenCalled());
+    await vi.waitFor(() => expect(editor.confirm()!.open).toHaveBeenCalled());
     editor.answer(false);
     await rejected;
     expect(TestBed.inject(Router).url).toBe('/casos/registrados/80/editar');
     expect(editor.caseForm.controls.juzgado.value).toBe('Local');
     const accepted = h.navigateByUrl('/casos/registrados/81/editar');
-    await vi.waitFor(() => expect(editor.confirm().open).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(editor.confirm()!.open).toHaveBeenCalledTimes(2));
     editor.answer(true);
     await accepted;
     expect(TestBed.inject(Router).url).toBe('/casos/registrados/81/editar');
@@ -140,7 +140,7 @@ describe('PUT 401 con sesión e interceptores reales de 3B', () => {
           withInterceptors([apiErrorInterceptor, credentialsInterceptor, sessionInterceptor]),
         ),
         provideHttpClientTesting(),
-        { provide: FichaApi, useValue: reads },
+        { provide: FichaApi, useFactory: () => Object.assign(new FichaApi(), reads) },
         { provide: RegistroCatalogos, useValue: { load: () => of(catalogueFixture) } },
       ],
     });

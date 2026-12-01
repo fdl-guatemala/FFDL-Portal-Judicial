@@ -51,11 +51,12 @@ public class RegistroExpedienteService {
                     ? casos.crearConGrupoNuevo(dto.caso(),dto.grupo(),presentes)
                     : dto.grupoId()==null ? casos.crear(dto.caso(),presentes)
                     : casos.crearConGrupoExistente(dto.caso(),dto.grupoId(),presentes);
-        for (var demandado : dto.demandados()) demandados.crear(demandado.paraCaso(caso.id()));
+        int casoId = caso.id();
+        var altas = demandados.crearParaCaso(casoId, dto.demandados().stream().map(d -> d.paraCaso(casoId)).toList());
         // La creacion de demandados puede provocar flush. Responder con versiones finales.
         caso = casos.obtener(caso.id());
         return new RegistroCompletoRespuesta(caso, caso.grupoId() == null ? null : grupos.obtener(caso.grupoId()),
-                demandados.listar(caso.id()));
+                altas);
     }
 
     public RegistroCompletoRespuesta vincular(Integer casoId, VincularGrupoDto dto) {

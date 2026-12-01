@@ -1,16 +1,11 @@
 import { FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
-import { costasProcesalesCalculadas, montoCalculado } from './importe-calculado';
+import { costasProcesalesCalculadas } from './importe-calculado';
+import { money } from '../../../core/models/importe';
 import { Field } from '../../../core/models/prototype';
 import { CasoNuevo, DemandadoRegistro } from '../../../core/models/registro-api';
 
 export const nonBlank: ValidatorFn = (control) =>
   typeof control.value === 'string' && !control.value.trim() ? { required: true } : null;
-export const money: ValidatorFn = (control) =>
-  control.value === '' ||
-  control.value === null ||
-  /^\d{1,10}(\.\d{1,2})?$/.test(String(control.value))
-    ? null
-    : { money: true };
 export const positiveInteger: ValidatorFn = (control) =>
   control.value === null ||
   (Number.isInteger(control.value) && control.value > 0 && control.value <= 2147483647)
@@ -24,7 +19,7 @@ const text = (max: number, required = false) =>
 const amount = (required = true) =>
   new FormControl('', {
     nonNullable: true,
-    validators: [money, ...(required ? [Validators.required] : [])],
+    validators: [money(), ...(required ? [Validators.required] : [])],
   });
 const reference = (required = false) =>
   new FormControl<number | null>(null, [
@@ -78,14 +73,10 @@ export function defendantForm() {
   return new FormGroup({
     nombre: text(150, true),
     montoDemanda: amount(false),
-    costasProcesales: new FormControl('', {
-      nonNullable: true,
-      validators: [money, Validators.required],
-    }),
+    costasProcesales: amount(),
     capital: amount(),
     gastosAdministrativos: amount(),
     mora: amount(),
-    gastosCobranza: amount(),
     edictos: amount(),
     origenDatos: text(30),
     referenciaOrigen: text(150),
@@ -99,7 +90,6 @@ export const defendantFields: Field[] = [
     ['capital', 'Capital'],
     ['gastosAdministrativos', 'Gastos administrativos'],
     ['mora', 'Mora'],
-    ['gastosCobranza', 'Gastos de cobranza'],
     ['edictos', 'Edictos'],
     ['costasProcesales', 'Costas procesales (automático, editable)'],
   ].map(([key, label]) => ({ key, label, required: true })),
@@ -109,7 +99,6 @@ export const moneyKeys = [
   'capital',
   'gastosAdministrativos',
   'mora',
-  'gastosCobranza',
   'edictos',
   'montoDemanda',
   'costasProcesales',
@@ -128,12 +117,10 @@ export function defendantPayload(form: DefendantForm): DemandadoRegistro {
   // Transport conversion only, after lexical validation. No arithmetic, rounding or derived amounts.
   return {
     nombre: value.nombre.trim(),
-    montoDemanda: montoCalculado(value) ? Number(montoCalculado(value)) : null,
     costasProcesales: form.controls.costasProcesales.dirty ? Number(value.costasProcesales) : null,
     capital: Number(value.capital),
     gastosAdministrativos: Number(value.gastosAdministrativos),
     mora: Number(value.mora),
-    gastosCobranza: Number(value.gastosCobranza),
     edictos: Number(value.edictos),
     origenDatos: null,
     referenciaOrigen: optionalText(value.referenciaOrigen),

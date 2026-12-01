@@ -62,16 +62,47 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     http.verify();
     TestBed.resetTestingModule();
   });
-  function flushList(rows = [actuacion(), actuacion(31, 90)], cases = [caso], people = [person]) {
-    http.expectOne('/api/actuaciones').flush(rows);
-    http.expectOne('/api/casos').flush(cases);
-    http.expectOne('/api/demandados').flush(people);
+  function flushReferences(cases = [caso], people = [person]) {
+    const referencias = http.match((r) => r.url.startsWith('/api/actuaciones/referencias/'));
+    for (const ref of referencias) {
+      const elegida = Number(ref.request.params.get('elegida'));
+      const items = ref.request.url.endsWith('/expedientes') ? cases : people;
+      ref.flush({
+        resultados: { filas: items, total: items.length, pagina: 1, hayRegistros: items.length > 0 },
+        seleccionada: items.find((i) => i.id === elegida) ?? null,
+      });
+    }
+  }
+  function flushList(rows = [actuacion(), actuacion(31, 90)], cases = [caso], people = [person],
+                     filtros: Record<string, string> = {}, hayRegistros = rows.length > 0) {
+    const req = http.expectOne((r) => r.url === '/api/actuaciones/pagina');
+    for (const [key, value] of Object.entries(filtros)) expect(req.request.params.get(key)).toBe(value);
+    const get = (key: string) => req.request.params.get(key);
+    const orden = get('orden') === 'fecha-asc' ? 1 : -1;
+    const tamano = Number(get('tamano'));
+    // Fixture de transporte. La semántica de los filtros y el aislamiento se prueban en PostgreSQL.
+    const resultados = rows
+      .filter((a) => (!get('casoId') || a.casoId === Number(get('casoId'))) &&
+        (!get('demandadoId') || a.demandadoId === Number(get('demandadoId'))) &&
+        (!get('alcance') || (get('alcance') === 'general') === (a.demandadoId === null)) &&
+        (get('q') !== 'maria' || a.demandadoId === 90))
+      .sort((a, b) => (a.fecha.localeCompare(b.fecha) || a.id - b.id) * orden);
+    const pagina = Math.min(Number(get('pagina')), Math.max(1, Math.ceil(resultados.length / tamano)));
+    req.flush({
+      filas: resultados.slice((pagina - 1) * tamano, pagina * tamano).map((a) => ({
+        actuacion: a, caso: cases.find((c) => c.id === a.casoId),
+        demandado: people.find((d) => d.id === a.demandadoId) ?? null,
+      })),
+      total: resultados.length, pagina, hayRegistros,
+    });
+    flushReferences(cases, people);
   }
   async function list(url = '/actuaciones', rows = [actuacion(), actuacion(31, 90)]) {
     const harness = await RouterTestingHarness.create();
     const page = await harness.navigateByUrl(url, ActuacionesList);
     harness.detectChanges();
-    flushList(rows);
+    if (!page.filterError()) flushList(rows, [caso], [person],
+      Object.fromEntries([...new URL(url, 'http://example.test').searchParams].filter(([k]) => k !== 'page' && k !== 'size')));
     harness.detectChanges();
     return { harness, page };
   }
@@ -86,7 +117,7 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     const { harness, page } = await list();
     expect(page.rows().map((r) => r.actuacion.id)).toEqual([31, 30]);
     const el = harness.routeNativeElement!;
-    expect(el.textContent).toContain('General');
+    expect(el.textContent).toContain('Expediente');
     expect(el.textContent).toContain('Individual');
     expect(el.textContent).toContain('María López');
     expect(el.querySelector('a[href="/casos/registrados/80"]')?.textContent?.trim()).toBe('126');
@@ -104,7 +135,7 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     expect(root.querySelector('h2')?.textContent).toBe('Historial registrado');
     expect([...root.querySelectorAll('thead th')].map((th) => th.textContent?.trim())).toEqual([
       'Fecha',
-      'Alcance',
+      'Vínculo',
       'Expediente',
       'Demandado',
       'Descripción',
@@ -124,7 +155,7 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     );
     http.expectNone(() => true);
   });
-  it('despliega filtros sin consultar HTTP ni cambiar la URL', async () => {
+  it('carga referencias al desplegar filtros y conserva la URL', async () => {
     const { harness } = await list('/actuaciones?casoId=80&orden=fecha-asc');
     const root = harness.routeNativeElement!;
     const panel = root.querySelector<HTMLElement>('#actuation-advanced-filters')!;
@@ -132,14 +163,48 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     expect(panel.hidden).toBe(true);
     toggle.click();
     harness.detectChanges();
+    flushReferences();
+    harness.detectChanges();
     expect(panel.hidden).toBe(false);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(root.querySelector<HTMLSelectElement>('.secondary-filters select')!.value).toBe('80');
     toggle.click();
     harness.detectChanges();
+    flushReferences();
     expect(panel.hidden).toBe(true);
     expect(router.url).toBe('/actuaciones?casoId=80&orden=fecha-asc');
     http.expectNone(() => true);
+  });
+  it('pagina las referencias sin cambiar los filtros ni descargar todos los expedientes', async () => {
+    const { harness, page } = await list('/actuaciones?q=memorial');
+    page.moreFilters.set(true);
+    harness.detectChanges();
+    const inicial = http.expectOne((r) => r.url.endsWith('/referencias/expedientes'));
+    expect(inicial.request.params.get('pagina')).toBe('1');
+    expect(inicial.request.params.get('q')).toBe('memorial');
+    inicial.flush({ resultados: { filas: [caso], total: 51, pagina: 1, hayRegistros: true }, seleccionada: null });
+    flushReferences();
+    harness.detectChanges();
+    const select = harness.routeNativeElement!.querySelector<HTMLSelectElement>('.secondary-filters select')!;
+    select.value = 'siguiente';
+    select.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    const segunda = http.expectOne((r) => r.url.endsWith('/referencias/expedientes'));
+    expect(segunda.request.params.get('pagina')).toBe('2');
+    segunda.flush({ resultados: { filas: [otroCaso], total: 51, pagina: 2, hayRegistros: true }, seleccionada: null });
+    harness.detectChanges();
+    expect(select.querySelector('option[value="81"]')).toBeTruthy();
+    expect(select.querySelector('option[value="anterior"]')).toBeTruthy();
+    select.value = 'alternar-busqueda';
+    select.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    const catalogo = http.expectOne((r) => r.url.endsWith('/referencias/expedientes'));
+    expect(catalogo.request.params.get('q')).toBe('');
+    expect(catalogo.request.params.get('pagina')).toBe('1');
+    catalogo.flush({ resultados: { filas: [caso], total: 1, pagina: 1, hayRegistros: true }, seleccionada: null });
+    flushReferences();
+    expect(router.url).toBe('/actuaciones?q=memorial');
+    http.expectNone((r) => r.url === '/api/casos' || r.url === '/api/demandados' || r.url.endsWith('/pagina'));
   });
   it('conserva descripciones extensas, saltos de línea e identificadores largos sin alterar enlaces', async () => {
     const description = 'Descripción extensa de una actuación judicial. '.repeat(30) + '\nSegunda línea.';
@@ -153,7 +218,7 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     expect(root.querySelector('td.description')?.textContent).toBe(description);
     expect(root.textContent).toContain(identifier);
     expect(root.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-05');
-    expect(root.querySelector('.scope-badge')?.textContent?.trim()).toBe('General');
+    expect(root.querySelector('.scope-badge')?.textContent?.trim()).toBe('Expediente');
     expect(page.rows()[0].actuacion.descripcion).toBe(description);
     expect([...root.querySelectorAll<HTMLAnchorElement>('tbody a')].map((link) => link.pathname))
       .toEqual(['/casos/registrados/80', '/actuaciones/30', '/actuaciones/30/editar']);
@@ -189,6 +254,8 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     input.dispatchEvent(new Event('input'));
     await harness.fixture.whenStable();
     harness.detectChanges();
+    flushList(undefined, undefined, undefined, { q: 'maria', pagina: '1' });
+    harness.detectChanges();
     expect(page.rows().map((row) => row.actuacion.id)).toEqual([31]);
     expect(router.parseUrl(router.url).queryParams['q']).toBe('maria');
     const clear = [
@@ -196,6 +263,8 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     ].find((b) => b.textContent?.includes('Limpiar filtros'))!;
     clear.click();
     await harness.fixture.whenStable();
+    harness.detectChanges();
+    flushList();
     harness.detectChanges();
     expect(router.url).toBe('/actuaciones');
     expect(page.rows().length).toBe(2);
@@ -216,6 +285,8 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    flushList(undefined, undefined, undefined, { q: 'maria' });
     expect(router.parseUrl(router.url).queryParams['q']).toBe('maria');
     expect(document.activeElement).toBe(input);
     http.expectNone(() => true);
@@ -233,6 +304,8 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     flushList();
     harness.detectChanges();
     await router.navigateByUrl('/actuaciones?q=sin-coincidencias');
+    harness.detectChanges();
+    flushList([], undefined, undefined, { q: 'sin-coincidencias' }, true);
     harness.detectChanges();
     expect(harness.routeNativeElement?.textContent).toContain(
       'No hay actuaciones para los filtros',
@@ -252,13 +325,15 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     expect(h.routeNativeElement?.querySelector('a[href="/casos/registrados/81"]')).toBeTruthy();
     await router.navigateByUrl('/actuaciones?casoId=81');
     h.detectChanges();
+    flushList([{ ...actuacion(32, 91), casoId: 81 }], [caso, otroCaso], [person, otraPersona], { casoId: '81' });
+    h.detectChanges();
     expect(page.rows().map((row) => row.actuacion.id)).toEqual([32]);
     http.expectNone(() => true);
   });
   for (const q of ['memorial', 'MEMORIAL', 'maria', 'JUD-126']) {
     it('busca sin depender de mayúsculas ni acentos: ' + q, async () => {
       const { page } = await list('/actuaciones?q=' + q);
-      expect(page.filtered().length).toBe(q === 'maria' ? 1 : 2);
+      expect(page.state().data?.total).toBe(q === 'maria' ? 1 : 2);
       http.expectNone(() => true);
     });
   }
@@ -281,12 +356,13 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
       harness.routeNativeElement?.querySelector('a[href^="/actuaciones?"]')?.getAttribute('href'),
     ).toBe(url);
   });
-  it('filtra solo generales, cambia filtros sin nuevas consultas y restablece la página', async () => {
+  it('filtra solo generales y solicita la primera página al cambiar filtros', async () => {
     const { harness, page } = await list('/actuaciones?alcance=general&page=3');
     expect(page.rows().map((r) => r.actuacion.id)).toEqual([30]);
     page.setFilter('casoId', 80);
     await harness.fixture.whenStable();
     harness.detectChanges();
+    flushList(undefined, undefined, undefined, { casoId: '80', alcance: 'general', pagina: '1' });
     expect(router.parseUrl(router.url).queryParams['page']).toBeUndefined();
     expect(router.parseUrl(router.url).queryParams['casoId']).toBe('80');
     http.expectNone(() => true);
@@ -300,10 +376,14 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     expect(page.rows().map((r) => r.actuacion.id)).toEqual([16, 15, 14, 13, 12, 11, 10, 9, 8, 7]);
     await router.navigateByUrl('/actuaciones?orden=fecha-asc&size=25&page=1');
     harness.detectChanges();
+    flushList(rows, undefined, undefined, { orden: 'fecha-asc', tamano: '25', pagina: '1' });
+    harness.detectChanges();
     expect(page.rows()[0].actuacion.id).toBe(27);
     expect(page.rows()[1].actuacion.id).toBe(1);
     expect(page.rows().length).toBe(25);
     await router.navigateByUrl('/actuaciones?page=999&size=10');
+    harness.detectChanges();
+    flushList(rows, undefined, undefined, { pagina: '999', tamano: '10' });
     harness.detectChanges();
     expect(page.page()).toBe(3);
     expect(page.rows().length).toBe(7);
@@ -317,6 +397,8 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     select.value = '25';
     select.dispatchEvent(new Event('change'));
     await harness.fixture.whenStable();
+    harness.detectChanges();
+    flushList(rows, undefined, undefined, { tamano: '25', pagina: '1' });
     harness.detectChanges();
     expect(page.size()).toBe(25);
     expect(page.page()).toBe(1);
@@ -343,7 +425,7 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     it('listado HTTP ' + status + ' no se convierte en una lista vacía', async () => {
       const harness = await RouterTestingHarness.create();
       const page = await harness.navigateByUrl('/actuaciones', ActuacionesList);
-      const request = http.expectOne('/api/actuaciones');
+      const request = http.expectOne((r) => r.url === '/api/actuaciones/pagina');
       if (status === 0) request.error(new ProgressEvent('error'));
       else request.flush({}, { status, statusText: 'Error' });
       harness.detectChanges();
@@ -351,16 +433,16 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
       expect(page.state().data).toBeNull();
       expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
       expect(harness.routeNativeElement?.textContent).not.toContain('0 actuaciones encontradas');
-      // forkJoin cancels the complementary requests after a failure.
-      http.match((r) => r.url === '/api/casos' || r.url === '/api/demandados');
+      http.expectNone((r) => r.url === '/api/casos' || r.url === '/api/demandados');
     });
   }
   it('un fallo en las relaciones se informa y se puede reintentar', async () => {
     const harness = await RouterTestingHarness.create();
     const page = await harness.navigateByUrl('/actuaciones', ActuacionesList);
-    http.expectOne('/api/actuaciones').flush([actuacion()]);
-    http.expectOne('/api/casos').flush({}, { status: 500, statusText: 'Error' });
-    http.match('/api/demandados');
+    http.expectOne((r) => r.url === '/api/actuaciones/pagina').flush({
+      filas: [{ actuacion: actuacion(31, 90), caso, demandado: { ...person, casoId: 81 } }],
+      total: 1, pagina: 1, hayRegistros: true,
+    });
     harness.detectChanges();
     expect(page.state().data).toBeNull();
     expect(page.state().error).not.toBe('');
@@ -423,7 +505,7 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
     http.expectOne('/api/casos/80').flush(caso);
     harness.detectChanges();
     expect(page.state().data?.demandado).toBeNull();
-    expect(harness.routeNativeElement?.textContent).toContain('General del expediente');
+    expect(harness.routeNativeElement?.textContent).toContain('Del expediente');
     expect(
       harness.routeNativeElement?.querySelector('a[href="/casos/registrados/80?tab=actuaciones"]'),
     ).toBeTruthy();
@@ -487,14 +569,12 @@ describe('Bloque 2, etapa 1: listado y detalle HTTP real (transporte simulado)',
   it('una respuesta pendiente de otra identidad no publica datos de la sesión anterior', async () => {
     const h = await RouterTestingHarness.create();
     const page = await h.navigateByUrl('/actuaciones', ActuacionesList);
-    const oldRows = http.expectOne('/api/actuaciones');
-    const oldCases = http.expectOne('/api/casos');
-    const oldPeople = http.expectOne('/api/demandados');
+    const oldRows = http.expectOne((r) => r.url === '/api/actuaciones/pagina');
     const session = TestBed.inject(TestSession);
     session.profile.set({ ...session.profile(), id: 99, rol: 'Asistente', sucursalId: 1 });
-    oldRows.flush([{ ...actuacion(32, 91), casoId: 81 }]);
-    oldCases.flush([otroCaso]);
-    oldPeople.flush([otraPersona]);
+    oldRows.flush({ total: 1, pagina: 1, hayRegistros: true, filas: [
+      { actuacion: { ...actuacion(32, 91), casoId: 81 }, caso: otroCaso, demandado: otraPersona },
+    ] });
     expect(page.state().data).toBeNull();
     h.detectChanges();
     flushList([actuacion(40)]);
@@ -552,6 +632,7 @@ describe('Actuaciones con recuperación real de Session y navegación inicial', 
       const navigation = h.navigateByUrl(url);
       await vi.waitFor(() => expect(TestBed.inject(Session).recovering()).toBe(true));
       http.expectNone('/api/actuaciones');
+      http.expectNone((r) => r.url === '/api/actuaciones/pagina');
       http.expectNone('/api/actuaciones/30');
       http.expectOne('/api/auth/me').flush({
         usuario: {
@@ -568,9 +649,10 @@ describe('Actuaciones con recuperación real de Session y navegación inicial', 
       await navigation;
       h.detectChanges();
       if (url.startsWith('/actuaciones?')) {
-        http.expectOne('/api/actuaciones').flush([actuacion(30, 90)]);
-        http.expectOne('/api/casos').flush([caso]);
-        http.expectOne('/api/demandados').flush([person]);
+        http.expectOne((r) => r.url === '/api/actuaciones/pagina').flush({
+          total: 1, pagina: 1, hayRegistros: true,
+          filas: [{ actuacion: actuacion(30, 90), caso, demandado: person }],
+        });
       } else {
         http.expectOne('/api/actuaciones/30').flush(actuacion());
         http.expectOne('/api/casos/80').flush(caso);

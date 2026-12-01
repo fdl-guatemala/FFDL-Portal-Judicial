@@ -9,6 +9,7 @@ import { TestSession } from '../../core/services/session.testing';
 import { CatalogoEditor } from './catalogo-editor';
 import { pendingEditGuard } from '../../core/guards/pending-edit';
 import { apiErrorInterceptor } from '../../core/http/api-error';
+import { esperarNavegacion } from './catalogos.testing';
 
 @Component({ template: 'listado' })
 class CatalogoListadoFake {}
@@ -171,8 +172,11 @@ describe('CatalogoEditor', () => {
         expect(request.request.method).toBe('PUT');
         expect(request.request.headers.get('If-Match')).toBe('"revision"');
         expect(request.request.body).toEqual({ nombre: 'Modificado' });
+        const router = TestBed.inject(Router);
+        const navigation = esperarNavegacion(router, '/' + catalog);
         request.flush({ id: 8, nombre: 'Modificado' });
-        await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/' + catalog));
+        await navigation;
+        expect(router.url).toBe('/' + catalog);
       });
     }
     it('valida vacío y longitud máxima de ' + catalog, async () => {
@@ -206,12 +210,18 @@ describe('CatalogoEditor', () => {
     editor.beforeUnload(event);
     expect(event.defaultPrevented).toBe(true);
     const router = TestBed.inject(Router);
+    const open = vi.mocked(editor.confirm().open);
+    const waitForOpen = () => new Promise<void>((resolve) => open.mockImplementationOnce(resolve));
+    const beforeCancel = waitForOpen();
     const cancel = router.navigateByUrl('/oficiales');
-    await vi.waitFor(() => expect(editor.confirm().open).toHaveBeenCalledOnce());
+    await beforeCancel;
+    expect(open).toHaveBeenCalledOnce();
     editor.dismissed();
     expect(await cancel).toBe(false);
+    const beforeLeave = waitForOpen();
     const leave = router.navigateByUrl('/oficiales');
-    await vi.waitFor(() => expect(editor.confirm().open).toHaveBeenCalledTimes(2));
+    await beforeLeave;
+    expect(open).toHaveBeenCalledTimes(2);
     editor.confirmed();
     expect(await leave).toBe(true);
   });

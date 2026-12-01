@@ -31,7 +31,7 @@ describe('Navegación del prototipo', () => {
         provideRouter(routes),
         {
           provide: FichaApi,
-          useValue: {
+          useFactory: () => Object.assign(new FichaApi(), {
             caso: (id: number) => of({ ...registrationFixture.caso, id }),
             demandado: (id: number) => of({ ...registrationFixture.demandados[0], id, casoId: 1 }),
             demandados: (casoId: number) =>
@@ -73,13 +73,14 @@ describe('Navegación del prototipo', () => {
                   version: 0,
                 },
               ]),
-          },
+          }),
         },
         { provide: Session, useExisting: TestSession },
         {
           provide: ActuacionesApi,
           useValue: {
             listar: () => of([]),
+            pagina: () => of({ filas: [], pagina: 1, total: 0, hayRegistros: false }),
             obtener: (id: number) =>
               of({
                 id,
@@ -117,19 +118,19 @@ describe('Navegación del prototipo', () => {
           useValue: {
             listar: () =>
               of([1, 2].map((id) => ({ ...registrationFixture.caso, id, correlativo: id }))),
-            load: () =>
-              of({
-                casos: [1, 2].map((id) => ({ ...registrationFixture.caso, id, correlativo: id })),
-                demandados: [
-                  {
-                    ...registrationFixture.demandados[0],
-                    casoId: 1,
-                    nombre: 'Persona de ejemplo A',
-                  },
-                ],
-                grupos: [],
-                catalogos: catalogueFixture,
-              }),
+            filtros: () => of(catalogueFixture),
+            pagina: ({ q, tamano, pagina }: { q: string; tamano: number; pagina: number }) => {
+              const ids = q ? [1] : [1, 2];
+              return of({
+                total: ids.length, pagina, hayRegistros: true,
+                filas: ids.slice((pagina - 1) * tamano, pagina * tamano).map((id) => ({
+                  caso: { ...registrationFixture.caso, id, correlativo: id },
+                  demandados: id === 1 ? 'Persona de ejemplo A' : '',
+                  demandadosResumen: id === 1 ? 'Persona de ejemplo A' : '',
+                  etiquetas: {}, estadoFinal: false,
+                })),
+              });
+            },
           },
         },
       ],
@@ -140,11 +141,13 @@ describe('Navegación del prototipo', () => {
     const summary = await harness.navigateByUrl('/casos', CaseSummary);
     summary.query.set('Persona de ejemplo A');
     harness.detectChanges();
-    expect(summary.filtered().map((c) => c.id)).toEqual([1]);
+    expect(summary.rows().map((c) => c.id)).toEqual([1]);
     summary.query.set('');
     summary.size.set(1);
+    harness.detectChanges();
     expect(summary.rows().length).toBe(1);
     summary.page.set(2);
+    harness.detectChanges();
     expect(summary.rows()[0].id).toBe(2);
     await harness.navigateByUrl('/casos/1?tab=demandados', CaseDetail);
     const link = harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
@@ -162,7 +165,7 @@ describe('Navegación del prototipo', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/casos/1?tab=actuaciones', CaseDetail);
     expect(harness.routeNativeElement?.querySelectorAll('.chronology article').length).toBe(2);
-    expect(harness.routeNativeElement?.textContent).toContain('General del expediente');
+    expect(harness.routeNativeElement?.textContent).toContain('Del expediente');
     expect(harness.routeNativeElement?.textContent).toContain('Individual');
     expect(
       harness.routeNativeElement?.querySelector('.tabs [aria-current="page"]')?.textContent,
@@ -254,10 +257,12 @@ describe('Navegación del prototipo', () => {
     expect(form.form.invalid).toBe(true);
     expect(form.error()).toContain('Revise');
     fillRegistration(form);
+    harness.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.match('/api/sucursales/1/correlativo/siguiente').forEach((request) => request.flush({ siguiente: 10 }));
     expect(form.form.valid).toBe(true);
     form.requestReview();
     form.save();
-    const http = TestBed.inject(HttpTestingController);
     http.expectOne('/api/casos/registro-completo').flush(registrationFixture);
     http.verify();
     await harness.fixture.whenStable();

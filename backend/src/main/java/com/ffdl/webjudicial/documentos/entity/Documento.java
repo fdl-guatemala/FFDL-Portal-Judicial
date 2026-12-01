@@ -38,10 +38,10 @@ public class Documento {
     @Column(nullable = false, length = 255)
     private String nombre;
 
-    @Column(nullable = false, length = 500)
+    @Column(nullable = false, length = 500, updatable = false)
     private String ruta;
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = 100, updatable = false)
     private String tipo;
 
     @Column(name = "categoria_id", nullable = false)
@@ -51,7 +51,7 @@ public class Documento {
     @JoinColumn(name = "categoria_id", insertable = false, updatable = false)
     private CategoriaDocumento categoria;
 
-    @Column(name = "tamano_bytes", nullable = false)
+    @Column(name = "tamano_bytes", nullable = false, updatable = false)
     private Integer tamanoBytes;
 
     @Column(name = "subido_por", nullable = false)
@@ -94,15 +94,12 @@ public class Documento {
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
     public String getRuta() { return ruta; }
-    public void setRuta(String ruta) { this.ruta = ruta; }
     public String getTipo() { return tipo; }
-    public void setTipo(String tipo) { this.tipo = tipo; }
     public Integer getCategoriaId() { return categoriaId; }
     public void setCategoriaId(Integer categoriaId) { this.categoriaId = categoriaId; }
     public CategoriaDocumento getCategoria() { return categoria; }
     public void setCategoria(CategoriaDocumento categoria) { this.categoria = categoria; }
     public Integer getTamanoBytes() { return tamanoBytes; }
-    public void setTamanoBytes(Integer tamanoBytes) { this.tamanoBytes = tamanoBytes; }
     public Integer getSubidoPor() { return subidoPor; }
     public void setSubidoPor(Integer subidoPor) { this.subidoPor = subidoPor; }
     public Usuario getUsuarioSubida() { return usuarioSubida; }

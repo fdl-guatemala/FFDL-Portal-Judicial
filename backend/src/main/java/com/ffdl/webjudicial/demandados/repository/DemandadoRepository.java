@@ -20,5 +20,4 @@ public interface DemandadoRepository extends JpaRepository<Demandado, Integer> {
             + "or exists (select doc.id from Documento doc where doc.demandadoId = d.id))")
     boolean tieneReferencias(Integer id);
 
-    List<Demandado> findByCasoIdOrderById(Integer casoId);
 }

@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import com.ffdl.webjudicial.auditoria.service.ValoresAuditoria;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -48,16 +49,36 @@ public class DemandadoService {
     @Transactional
     public DemandadoDto crear(DemandadoDto dto) {
         var alcance = acceso.escritura();
-        relaciones.caso(dto.casoId(), alcance);
-        relaciones.protegerCasos(dto.casoId());
+        return toDto(persistirAlta(dto, autorizarAlta(dto.casoId(), alcance)));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<DemandadoDto> crearParaCaso(Integer casoId, List<DemandadoDto> datos) {
+        var alcance = acceso.escritura();
+        if (datos.stream().anyMatch(dto -> dto == null || !Objects.equals(casoId, dto.casoId())))
+            throw AccesoExpedientes.denegado();
+        var autorizado = autorizarAlta(casoId, alcance);
+        var altas = datos.stream().map(dto -> persistirAlta(dto, autorizado)).toList();
+        repository.flush();
+        relaciones.caso(casoId, acceso.escritura());
+        return altas.stream().map(this::toDto).toList();
+    }
+
+    private Alcance autorizarAlta(Integer casoId, Alcance alcance) {
+        relaciones.caso(casoId, alcance);
+        relaciones.protegerCasos(casoId);
         alcance = acceso.escritura();
-        relaciones.caso(dto.casoId(), alcance);
+        relaciones.caso(casoId, alcance);
+        return alcance;
+    }
+
+    private Demandado persistirAlta(DemandadoDto dto, Alcance alcance) {
         Demandado demandado = new Demandado(dto.casoId(), dto.nombre());
         copiar(dto, demandado, true);
         repository.save(demandado);
         auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CREAR", "demandados", demandado.getId(),
                 null, valores(demandado), null));
-        return toDto(demandado);
+        return demandado;
     }
 
     @Transactional
@@ -113,19 +134,18 @@ public class DemandadoService {
         BigDecimal capital = base(dto.capital(), demandado.getCapital(), nuevo);
         BigDecimal administrativos = base(dto.gastosAdministrativos(), demandado.getGastosAdministrativos(), nuevo);
         BigDecimal mora = base(dto.mora(), demandado.getMora(), nuevo);
-        BigDecimal cobranza = base(dto.gastosCobranza(), demandado.getGastosCobranza(), nuevo);
+        BigDecimal cobranza = nuevo ? CalculoFinanciero.GASTOS_COBRANZA_ALTA_MANUAL : demandado.getGastosCobranza();
         BigDecimal edictos = base(dto.edictos(), demandado.getEdictos(), nuevo);
         BigDecimal costas = dto.costasProcesales() == null
-                ? (nuevo ? CalculoFinanciero.COSTAS_INICIALES : demandado.getCostasProcesales())
+                ? (nuevo ? null : demandado.getCostasProcesales())
                 : CalculoFinanciero.base(dto.costasProcesales());
         boolean recalcular = nuevo || distinto(capital, demandado.getCapital())
                 || distinto(administrativos, demandado.getGastosAdministrativos())
                 || distinto(mora, demandado.getMora())
-                || distinto(cobranza, demandado.getGastosCobranza())
                 || distinto(edictos, demandado.getEdictos())
                 || !ValoresAuditoria.iguales(java.util.Collections.singletonMap("costas", costas),
                         java.util.Collections.singletonMap("costas", demandado.getCostasProcesales()));
-        if (recalcular && costas == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+        if (!nuevo && recalcular && costas == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Las costas históricas son desconocidas; indique su valor antes de recalcular");
         var calculado = recalcular ? CalculoFinanciero.calcular(capital, administrativos, mora, cobranza, edictos, costas) : null;
         demandado.setCasoId(dto.casoId());
@@ -134,13 +154,13 @@ public class DemandadoService {
         demandado.setCapital(capital);
         demandado.setGastosAdministrativos(administrativos);
         demandado.setMora(mora);
-        demandado.setGastosCobranza(cobranza);
         demandado.setEdictos(edictos);
         if (recalcular) {
             demandado.setSaldoSistema(calculado.saldoSistema());
             demandado.setCostasProcesales(calculado.costasProcesales());
         }
         if (nuevo) {
+            demandado.setGastosCobranza(cobranza);
             demandado.setOrigenDatos("MANUAL");
             demandado.setReferenciaOrigen(dto.referenciaOrigen());
         }

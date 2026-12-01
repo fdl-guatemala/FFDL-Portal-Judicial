@@ -5,8 +5,9 @@ import com.ffdl.webjudicial.actuaciones.entity.Actuacion;
 import com.ffdl.webjudicial.actuaciones.service.ActuacionService;
 import com.ffdl.webjudicial.auditoria.service.AuditoriaService;
 import com.ffdl.webjudicial.casos.entity.Caso;
+import com.ffdl.webjudicial.categoriasdocumentos.entity.CategoriaDocumento;
 import com.ffdl.webjudicial.demandados.entity.Demandado;
-import com.ffdl.webjudicial.documentos.dto.DocumentoDto;
+import com.ffdl.webjudicial.documentos.dto.DocumentoActualizacionDto;
 import com.ffdl.webjudicial.documentos.entity.Documento;
 import com.ffdl.webjudicial.documentos.service.DocumentoService;
 import com.ffdl.webjudicial.roles.entity.Rol;
@@ -16,12 +17,15 @@ import com.ffdl.webjudicial.usuarios.entity.Usuario;
 import com.ffdl.webjudicial.usuarios.service.UsuarioService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,19 +33,22 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.*;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.*;
+import static com.ffdl.webjudicial.support.DocumentoFixtures.CATEGORIA_OTRO;
+import static com.ffdl.webjudicial.support.DocumentoFixtures.pdf;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -51,6 +58,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class VersionesModulosTests {
+    @TempDir static Path almacenamientoDocumentos;
+
+    @DynamicPropertySource
+    static void almacenamiento(DynamicPropertyRegistry propiedades) {
+        propiedades.add("app.documentos.storage-path", () -> almacenamientoDocumentos.toString());
+    }
+
     @Autowired ActuacionService actuaciones;
     @Autowired DocumentoService documentos;
     @Autowired UsuarioService usuarios;
@@ -93,7 +107,11 @@ class VersionesModulosTests {
             var expediente = new Caso(sede, 1, fecha); em.persist(expediente); caso = expediente.getId();
             var persona = new Demandado(caso, "Persona"); em.persist(persona); demandado = persona.getId();
             var a = new Actuacion(caso, demandado, fecha, "Original", admin); em.persist(a); actuacion = a.getId();
-            var d = new Documento(caso, demandado, "Original", "/original", "application/pdf", 5, admin); em.persist(d); documento = d.getId();
+            var d = new Documento(caso, demandado, "Original", "/original", "application/pdf",
+                    CATEGORIA_OTRO, 5, admin);
+            d.setCategoria(em.getReference(CategoriaDocumento.class, CATEGORIA_OTRO));
+            em.persist(d);
+            documento = d.getId();
         });
         autenticar();
     }
@@ -133,7 +151,8 @@ class VersionesModulosTests {
     private long editar(String modulo, Long version, String texto) {
         return switch (modulo) {
             case "actuaciones" -> actuaciones.actualizar(actuacion, new ActuacionDto(null, caso, demandado, fecha, texto, null, version)).version();
-            case "documentos" -> documentos.actualizar(documento, new DocumentoDto(null, caso, demandado, texto, "/" + texto, "application/pdf", 10, null, null, version)).version();
+            case "documentos" -> documentos.actualizar(documento,
+                    new DocumentoActualizacionDto(caso, demandado, texto, CATEGORIA_OTRO, version)).version();
             default -> usuarios.actualizar(usuario, new UsuarioDto(null, texto, correo, PASSWORD, rol, sucursal, true, null, version)).version();
         };
     }
@@ -264,7 +283,7 @@ class VersionesModulosTests {
         else {
             nodo.put("casoId", caso).put("demandadoId", demandado);
             if (modulo.equals("actuaciones")) nodo.put("fecha", "2026-01-01").put("descripcion", "HTTP");
-            else nodo.put("nombre", "HTTP").put("ruta", "/http").put("tipo", "application/pdf").put("tamanoBytes", 9);
+            else nodo.put("nombre", "HTTP").put("categoriaId", CATEGORIA_OTRO);
         }
         if (version != null) nodo.put("version", version);
         return JSON.writeValueAsString(nodo);
@@ -289,12 +308,72 @@ class VersionesModulosTests {
         for (Long enviada : new Long[]{null, 900L}) {
             var nodo = (tools.jackson.databind.node.ObjectNode) JSON.readTree(body(modulo, enviada));
             if (modulo.equals("usuarios")) nodo.put("correo", UUID.randomUUID() + "@example.test");
-            String respuesta = mvc.perform(post("/api/" + modulo).session(session(token())).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(nodo)))
+            var solicitud = modulo.equals("documentos")
+                    ? multipart("/api/documentos").file(pdf("HTTP.pdf")).param("casoId", String.valueOf(caso))
+                            .param("demandadoId", String.valueOf(demandado)).param("categoriaId", String.valueOf(CATEGORIA_OTRO))
+                    : post("/api/" + modulo).contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(nodo));
+            if (modulo.equals("documentos") && enviada != null) {
+                solicitud.param("version", enviada.toString());
+            }
+            String respuesta = mvc.perform(solicitud.session(session(token())).with(csrf().asHeader()))
                     .andExpect(status().isCreated()).andExpect(jsonPath("$.version").value(0)).andReturn().getResponse().getContentAsString();
             if (modulo.equals("usuarios")) {
                 int creado = JSON.readTree(respuesta).get("id").asInt();
                 autenticar(); usuarios.eliminar(creado, 0L);
             }
+        }
+    }
+
+    @Test
+    void revierteArchivoFilaYAuditoriaSiPostgresqlRechazaElCommit() {
+        var creado = new java.util.concurrent.atomic.AtomicReference<com.ffdl.webjudicial.documentos.dto.DocumentoDto>();
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+            jdbc.execute("create temporary table at1_padre (id integer primary key) on commit drop");
+            jdbc.execute("""
+                    create temporary table at1_hijo (
+                        id integer,
+                        constraint at1_fk_diferida foreign key (id) references at1_padre
+                            deferrable initially deferred
+                    ) on commit drop
+                    """);
+            jdbc.update("insert into at1_hijo values (1)");
+            var carga = documentos.crear(pdf("Rollback.pdf"), caso, demandado, CATEGORIA_OTRO);
+            creado.set(carga);
+            assertThat(almacenamientoDocumentos.resolve(carga.ruta())).exists();
+            assertThat(jdbc.queryForObject("select count(*) from documentos where id=?", Integer.class, carga.id())).isOne();
+            assertThat(jdbc.queryForObject("select count(*) from auditoria where tabla='documentos' and registro_id=?",
+                    Integer.class, carga.id())).isOne();
+        })).hasStackTraceContaining("at1_fk_diferida");
+
+        var carga = creado.get();
+        assertThat(almacenamientoDocumentos.resolve(carga.ruta())).doesNotExist();
+        assertThat(jdbc.queryForObject("select count(*) from documentos where id=?", Integer.class, carga.id())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from auditoria where tabla='documentos' and registro_id=?",
+                Integer.class, carga.id())).isZero();
+    }
+
+    @Test
+    void documentoConfirmadoSirveTipoDetectadoYProtegeHistoricosDesconocidos() throws Exception {
+        var pdf = pdf("Original.pdf");
+        var carga = documentos.crear(pdf, caso, demandado, CATEGORIA_OTRO);
+        Path archivo = almacenamientoDocumentos.resolve(carga.ruta());
+        assertThat(archivo).exists();
+        jdbc.update("update documentos set tipo='text/plain' where id=?", carga.id());
+        var sesion = session(token());
+        String path = "/api/documentos/" + carga.id();
+        mvc.perform(get(path + "/ver").session(sesion))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.startsWith("inline")))
+                .andExpect(content().bytes(pdf.getBytes()));
+
+        // Archivo histórico con formato fuera de los admitidos para previsualización.
+        byte[] historico = {1, 2, 3};
+        Files.write(archivo, historico);
+        for (String operacion : List.of("/ver", "/descargar")) {
+            mvc.perform(get(path + operacion).session(sesion))
+                    .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM))
+                    .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.startsWith("attachment")))
+                    .andExpect(content().bytes(historico));
         }
     }
 

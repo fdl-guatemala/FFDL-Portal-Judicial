@@ -39,11 +39,11 @@ describe('Gestión real de actuaciones 3G', () => {
     const session = TestBed.inject(TestSession);
     session.profile.set({ ...session.profile(), rol: role, sucursalId });
     const f = TestBed.createComponent(ActuacionEditor);
-    f.componentRef.setInput('context', { caso, person: null, people: [person], ...context });
+    f.componentRef.setInput('context', { caso, person: null, ...context });
     f.detectChanges();
     const e = f.componentInstance;
-    vi.spyOn(e.confirm(), 'open').mockImplementation(() => undefined);
-    Object.defineProperty(e.confirm().dialog().nativeElement, 'close', {
+    vi.spyOn(e.confirm()!, 'open').mockImplementation(() => undefined);
+    Object.defineProperty(e.confirm()!.dialog().nativeElement, 'close', {
       value: vi.fn(),
       configurable: true,
     });
@@ -85,31 +85,23 @@ describe('Gestión real de actuaciones 3G', () => {
     http.expectNone(() => true);
   });
 
-  it('mantiene el alcance inicial y asocia el error existente al selector individual', async () => {
+  it('muestra fecha y descripción sin controles de alcance en ambos formularios', () => {
     const { e, f } = setup();
-    f.componentRef.setInput('page', true);
-    f.detectChanges();
-    expect(e.individualMode()).toBe(false);
-    fill(e);
-    e.setIndividual(true);
-    await e.requestSave();
-    f.detectChanges();
     const root = f.nativeElement as HTMLElement;
-    expect(root.querySelector('select')?.getAttribute('aria-describedby')).toBe('actuation-feedback');
-    expect(root.querySelector('#actuation-feedback [role="alert"]')?.textContent)
-      .toContain('Seleccione un demandado del expediente.');
-    expect(root.querySelector('.actuation-confirm')).toBeTruthy();
-    expect(e.form.controls.demandadoId.value).toBeNull();
-    http.expectNone(() => true);
+    for (const page of [false, true]) {
+      f.componentRef.setInput('page', page);
+      f.detectChanges();
+      expect(root.querySelector('select, input[type="radio"]')).toBeNull();
+      expect(root.querySelectorAll('textarea')).toHaveLength(1);
+      expect(Object.keys(e.form.controls)).toEqual(['fecha', 'descripcion']);
+    }
   });
-
   for (const individual of [false, true]) {
     it(
-      'crea actuación ' + (individual ? 'individual fija' : 'general') + ' con contrato exacto',
+      'crea en el expediente al abrir desde ficha individual: ' + individual,
       async () => {
         const { e, session } = setup(individual ? { person } : {});
         fill(e);
-        if (individual) e.form.controls.demandadoId.setValue(999); // Context takes precedence.
         const saved = vi.fn();
         e.saved.subscribe(saved);
         await submit(e);
@@ -117,7 +109,6 @@ describe('Gestión real de actuaciones 3G', () => {
         expect(r.request.method).toBe('POST');
         expect(r.request.body).toEqual({
           casoId: caso.id,
-          demandadoId: individual ? person.id : null,
           fecha: '2026-11-04',
           descripcion: 'Borrador',
         });
@@ -127,52 +118,22 @@ describe('Gestión real de actuaciones 3G', () => {
       },
     );
   }
-  it('crea individual seleccionada desde el expediente', async () => {
-    const { e } = setup();
-    fill(e);
-    e.form.controls.demandadoId.setValue(person.id);
-    await submit(e);
-    const r = http.expectOne('/api/actuaciones');
-    expect(r.request.body.demandadoId).toBe(person.id);
-    r.flush({}, { status: 400, statusText: 'Error' });
-  });
-  for (const id of [999, -1, 0]) {
-    it('rechaza demandado ajeno o inválido ' + id, async () => {
-      const { e } = setup();
-      fill(e);
-      e.form.controls.demandadoId.setValue(id);
-      await e.requestSave();
-      http.expectNone(() => true);
-      expect(e.error()).toContain('demandado');
-    });
-  }
-  it('solo ofrece general si no se pudo cargar el listado', async () => {
-    const { e, f } = setup({ people: null });
-    fill(e);
-    f.detectChanges();
-    expect(f.nativeElement.querySelectorAll('option').length).toBe(1);
-    e.form.controls.demandadoId.setValue(person.id);
-    await e.requestSave();
-    http.expectNone(() => true);
-  });
   for (const demandadoId of [null, person.id]) {
     it('edita fecha y descripción conservando asociación y versión ' + demandadoId, async () => {
       const { e, f } = setup({ person, actuacionId: 30 });
       load(demandadoId);
       f.detectChanges();
       fill(e);
-      e.form.controls.demandadoId.setValue(999);
       await submit(e);
       const r = http.expectOne('/api/actuaciones/30');
       expect(r.request.method).toBe('PUT');
       expect(r.request.body).toEqual({
         casoId: caso.id,
-        demandadoId,
         fecha: '2026-11-04',
         descripcion: 'Borrador',
         version: 4,
       });
-      r.flush({ ...original, ...r.request.body, version: 5 });
+      r.flush({ ...original, ...r.request.body, demandadoId, version: 5 });
       expect(e.success()).toBe(true);
     });
   }
@@ -180,10 +141,10 @@ describe('Gestión real de actuaciones 3G', () => {
     const { e, f } = setup({ person, actuacionId: 30 });
     load();
     f.detectChanges();
-    expect(f.nativeElement.textContent).toContain('todas las fichas donde aparezca');
+    expect(f.nativeElement.textContent).toContain('las fichas de sus demandados');
     fill(e);
     const pending = e.requestSave();
-    expect(e.dialogMessage()).toContain('todas las fichas');
+    expect(e.dialogMessage()).toContain('las fichas de sus demandados');
     e.answer(false);
     await pending;
     expect(e.form.controls.descripcion.value).toBe('Borrador');
@@ -280,7 +241,7 @@ describe('Gestión real de actuaciones 3G', () => {
     e.answer(true);
     await pending;
     await e.requestSave();
-    expect(e.confirm().open).toHaveBeenCalledOnce();
+    expect(e.confirm()!.open).toHaveBeenCalledOnce();
     const r = http.expectOne('/api/actuaciones');
     expect(e.canLeave()).toBe(false);
     r.flush({}, { status: 400, statusText: 'Error' });
@@ -421,7 +382,7 @@ describe('Gestión real de actuaciones 3G', () => {
     const r = http.expectOne('/api/actuaciones');
     const saved = vi.fn();
     e.saved.subscribe(saved);
-    f.componentRef.setInput('context', { caso: { ...caso, id: 81 }, person: null, people: [] });
+    f.componentRef.setInput('context', { caso: { ...caso, id: 81 }, person: null });
     r.flush({ ...original, fecha: '2026-11-04', descripcion: 'Borrador' });
     expect(saved).not.toHaveBeenCalled();
     f.detectChanges();
@@ -431,7 +392,7 @@ describe('Gestión real de actuaciones 3G', () => {
   it('cancela lectura pendiente al cambiar contexto y no muestra datos anteriores', () => {
     const { e, f } = setup({ actuacionId: 30 });
     const r = http.expectOne('/api/actuaciones/30');
-    f.componentRef.setInput('context', { caso: { ...caso, id: 81 }, person: null, people: [] });
+    f.componentRef.setInput('context', { caso: { ...caso, id: 81 }, person: null });
     f.detectChanges();
     expect(r.cancelled).toBe(true);
     expect(e.original()).toBeNull();

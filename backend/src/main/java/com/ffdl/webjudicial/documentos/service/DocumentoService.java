@@ -4,6 +4,7 @@ import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes.Alcance;
 import com.ffdl.webjudicial.casos.service.RelacionesExpediente;
 import com.ffdl.webjudicial.casos.service.Versiones;
+import com.ffdl.webjudicial.documentos.dto.DocumentoActualizacionDto;
 import com.ffdl.webjudicial.documentos.dto.DocumentoDto;
 import com.ffdl.webjudicial.documentos.entity.Documento;
 import com.ffdl.webjudicial.documentos.repository.DocumentoRepository;
@@ -20,6 +21,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,25 +58,6 @@ public class DocumentoService {
     public DocumentoDto obtener(Integer id) { return toDto(buscar(id, acceso.lectura())); }
 
     @Transactional
-    public DocumentoDto crear(DocumentoDto dto) {
-        var alcance = acceso.escritura();
-        relaciones.caso(dto.casoId(), alcance);
-        relaciones.demandado(dto.demandadoId(), dto.casoId(), alcance);
-        relaciones.protegerDemandados(dto.demandadoId());
-        relaciones.protegerCasos(dto.casoId());
-        alcance = acceso.escritura();
-        relaciones.caso(dto.casoId(), alcance);
-        relaciones.demandado(dto.demandadoId(), dto.casoId(), alcance);
-        CategoriaDocumento categoria = categoria(dto.categoriaId());
-        Documento documento = new Documento(dto.casoId(), dto.demandadoId(), dto.nombre(), dto.ruta(),
-                dto.tipo(), categoria.getId(), dto.tamanoBytes(), alcance.usuarioId());
-        documento.setCategoria(categoria);
-        repository.save(documento);
-        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CREAR", "documentos", documento.getId(), null, valores(documento), null));
-        return toDto(documento);
-    }
-
-    @Transactional
     public DocumentoDto crear(MultipartFile archivo, Integer casoId, Integer demandadoId, Integer categoriaId) {
         var alcance = acceso.escritura();
         relaciones.caso(casoId, alcance);
@@ -84,30 +68,28 @@ public class DocumentoService {
         relaciones.caso(casoId, alcance);
         relaciones.demandado(demandadoId, casoId, alcance);
 
-        CategoriaDocumento categoria = categorias.findById(categoriaId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de documento no encontrada"));
+        CategoriaDocumento categoria = categoria(categoriaId);
         String nombreArchivo = nombreOriginal(archivo);
-        String tipo = tipo(archivo);
-        String uuid = storage.guardar(archivo);
-        try {
-            Documento documento = new Documento(casoId, demandadoId, nombreArchivo, uuid, tipo,
-                    categoria.getId(), tamano(archivo), alcance.usuarioId());
-            documento.setCategoria(categoria);
-            repository.saveAndFlush(documento);
-            auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CREAR", "documentos",
-                    documento.getId(), null, valores(documento), null));
-            return toDto(documento);
-        } catch (RuntimeException exception) {
-            eliminarTrasFallo(uuid, exception);
-            throw exception;
+        int tamanoBytes = tamano(archivo);
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new IllegalStateException("La carga de documentos requiere una transacción activa");
         }
+        var guardado = storage.guardar(archivo);
+        limpiarAlRevertir(guardado.uuid());
+        Documento documento = new Documento(casoId, demandadoId, nombreArchivo, guardado.uuid(),
+                guardado.tipo().toString(), categoria.getId(), tamanoBytes, alcance.usuarioId());
+        documento.setCategoria(categoria);
+        repository.saveAndFlush(documento);
+        auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CREAR", "documentos",
+                documento.getId(), null, valores(documento), null));
+        return toDto(documento);
     }
 
     public DocumentoArchivo archivo(Integer id) {
         Documento documento = buscar(id, acceso.lectura());
         Resource recurso = storage.cargarComoRecurso(documento.getRuta());
-        MediaType mediaType = MediaType.parseMediaType(documento.getTipo());
-        return new DocumentoArchivo(recurso, documento.getNombre(), mediaType);
+        return new DocumentoArchivo(recurso, documento.getNombre(), storage.tipoParaDescarga(recurso));
     }
 
     private String nombreOriginal(MultipartFile archivo) {
@@ -126,13 +108,6 @@ public class DocumentoService {
         }
     }
 
-    private String tipo(MultipartFile archivo) {
-        String nombre = nombreOriginal(archivo).toLowerCase(java.util.Locale.ROOT);
-        if (nombre.endsWith(".pdf")) return MediaType.APPLICATION_PDF_VALUE;
-        if (nombre.endsWith(".png")) return MediaType.IMAGE_PNG_VALUE;
-        return MediaType.IMAGE_JPEG_VALUE;
-    }
-
     private int tamano(MultipartFile archivo) {
         long tamano = archivo.getSize();
         if (tamano <= 0 || tamano > Integer.MAX_VALUE) {
@@ -141,17 +116,25 @@ public class DocumentoService {
         return (int) tamano;
     }
 
-    private void eliminarTrasFallo(String uuid, RuntimeException original) {
-        try {
-            storage.eliminar(uuid);
-        } catch (RuntimeException limpieza) {
-            log.error("No se pudo limpiar el archivo {} tras fallar la persistencia", uuid, limpieza);
-            original.addSuppressed(limpieza);
-        }
+    private void limpiarAlRevertir(String uuid) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int estado) {
+                if (estado == STATUS_ROLLED_BACK) {
+                    try {
+                        storage.eliminar(uuid);
+                    } catch (RuntimeException limpieza) {
+                        log.error("No se pudo limpiar el archivo {} tras revertir la carga", uuid, limpieza);
+                    }
+                } else if (estado == STATUS_UNKNOWN) {
+                    log.warn("Resultado transaccional desconocido para el archivo {}", uuid);
+                }
+            }
+        });
     }
 
     @Transactional
-    public DocumentoDto actualizar(Integer id, DocumentoDto dto) {
+    public DocumentoDto actualizar(Integer id, DocumentoActualizacionDto dto) {
         var alcance = acceso.escritura();
         Documento documento = buscar(id, alcance);
         relaciones.protegerDocumentos(id);
@@ -169,12 +152,9 @@ public class DocumentoService {
         documento.setCasoId(dto.casoId());
         documento.setDemandadoId(dto.demandadoId());
         documento.setNombre(dto.nombre());
-        documento.setRuta(dto.ruta());
-        documento.setTipo(dto.tipo());
         CategoriaDocumento categoria = categoria(dto.categoriaId());
         documento.setCategoriaId(categoria.getId());
         documento.setCategoria(categoria);
-        documento.setTamanoBytes(dto.tamanoBytes());
         if (!anterior.equals(valores(documento))) {
             auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "MODIFICAR", "documentos", id, anterior, valores(documento), null));
         }
@@ -192,8 +172,7 @@ public class DocumentoService {
 
     private CategoriaDocumento categoria(Integer id) {
         if (id == null) {
-            return categorias.findByNombre("Otro").orElseThrow(() ->
-                    new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de documento no encontrada"));
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de documento obligatoria");
         }
         return categorias.findById(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de documento no encontrada"));

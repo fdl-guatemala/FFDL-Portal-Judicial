@@ -37,8 +37,8 @@ const roles = [
 const global = (rol: string) =>
   ['Admin', 'Gerencia general', 'Auditoria', 'Jefe de operaciones'].includes(rol);
 function dialog(e: ActuacionEditor) {
-  vi.spyOn(e.confirm(), 'open').mockImplementation(() => undefined);
-  Object.defineProperty(e.confirm().dialog().nativeElement, 'close', {
+  vi.spyOn(e.confirm()!, 'open').mockImplementation(() => undefined);
+  Object.defineProperty(e.confirm()!.dialog().nativeElement, 'close', {
     value: vi.fn(),
     configurable: true,
   });
@@ -85,7 +85,7 @@ describe('Entrega 1: páginas reales de creación y edición de actuaciones', ()
   async function choose(p: ActuacionPage, id = 80) {
     await p.chooseCase({ target: { value: String(id) } } as unknown as Event);
     http.expectOne('/api/casos/' + id).flush({ ...caso, id });
-    http.expectOne('/api/demandados?casoId=' + id).flush([{ ...person, casoId: id }]);
+    http.expectNone('/api/demandados?casoId=' + id);
     h.detectChanges();
     const e = p.editor()!;
     dialog(e);
@@ -104,67 +104,58 @@ describe('Entrega 1: páginas reales de creación y edición de actuaciones', ()
     http.expectNone('/api/actuaciones/30');
     return { p, e };
   }
-  for (const individual of [false, true]) {
-    it(
-      'confirma, crea y consulta de nuevo con alcance ' + (individual ? 'individual' : 'general'),
-      async () => {
-        const p = await create(),
-          e = await choose(p);
-        fill(e);
-        e.setIndividual(individual);
-        e.form.controls.demandadoId.setValue(individual ? 90 : 999); // General siempre es null.
-        const first = e.requestSave();
-        await e.requestSave();
-        http.expectNone('/api/actuaciones');
-        expect(e.confirm().open).toHaveBeenCalledOnce();
-        e.answer(true);
-        await first;
-        await e.requestSave();
-        const request = http.expectOne('/api/actuaciones');
-        expect(request.request.method).toBe('POST');
-        expect(request.request.body).toEqual({
-          casoId: 80,
-          demandadoId: individual ? 90 : null,
-          fecha: '2026-11-05',
-          descripcion: 'Gestión registrada',
-        });
-        const saved = {
-          ...original,
-          ...request.request.body,
-          usuarioId: TestBed.inject(TestSession).profile().id,
-          version: 0,
-        };
-        request.flush(saved);
-        http.expectOne('/api/actuaciones/30').flush(saved);
-        http.expectOne('/api/casos/80').flush(caso);
-        if (individual) http.expectOne('/api/demandados/90').flush(person);
-        h.detectChanges();
-        expect(h.routeNativeElement?.textContent).toContain('Actuación guardada');
-        expect(h.routeNativeElement?.textContent).toContain('Datos actuales consultados');
-        expect(h.routeNativeElement?.querySelector('a.back-link')?.getAttribute('href')).toContain(
-          'page=2',
-        );
-        http.expectNone((r) => r.method === 'POST');
-      },
+  it('confirma, crea en el expediente y consulta de nuevo', async () => {
+    const p = await create();
+    const e = await choose(p);
+    fill(e);
+    const first = e.requestSave();
+    await e.requestSave();
+    http.expectNone('/api/actuaciones');
+    expect(e.confirm()!.open).toHaveBeenCalledOnce();
+    e.answer(true);
+    await first;
+    await e.requestSave();
+    const request = http.expectOne('/api/actuaciones');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      casoId: 80,
+      fecha: '2026-11-05',
+      descripcion: 'Gestión registrada',
+    });
+    const saved = {
+      ...original,
+      ...request.request.body,
+      usuarioId: TestBed.inject(TestSession).profile().id,
+      version: 0,
+    };
+    request.flush(saved);
+    http.expectOne('/api/actuaciones/30').flush(saved);
+    http.expectOne('/api/casos/80').flush(caso);
+    h.detectChanges();
+    expect(h.routeNativeElement?.textContent).toContain('Actuación guardada');
+    expect(h.routeNativeElement?.textContent).toContain('Datos actuales consultados');
+    expect(h.routeNativeElement?.querySelector('a.back-link')?.getAttribute('href')).toContain(
+      'page=2',
     );
+    http.expectNone((r) => r.method === 'POST');
+  });
+  for (const individual of [false, true]) {
     it(
       'edita solo fecha y descripción con asociaciones y versión originales: ' + individual,
       async () => {
         const { e } = await edit(individual);
         fill(e);
-        e.form.controls.demandadoId.setValue(999);
         await submit(e);
         const req = http.expectOne('/api/actuaciones/30');
         expect(req.request.method).toBe('PUT');
         expect(req.request.body).toEqual({
           casoId: 80,
-          demandadoId: individual ? 90 : null,
           fecha: '2026-11-05',
           descripcion: 'Gestión registrada',
           version: 4,
         });
         expect(req.request.body.usuarioId).toBeUndefined();
-        const saved = { ...original, ...req.request.body, version: 5 };
+        const saved = { ...original, ...req.request.body, demandadoId: individual ? 90 : null, version: 5 };
         req.flush(saved);
         http.expectOne('/api/actuaciones/30').flush(saved);
         http.expectOne('/api/casos/80').flush(caso);
@@ -174,24 +165,13 @@ describe('Entrega 1: páginas reales de creación y edición de actuaciones', ()
       },
     );
   }
-  it('individual exige un demandado del expediente y rechaza ID manipulado', async () => {
-    const e = await choose(await create());
-    fill(e);
-    e.setIndividual(true);
-    await e.requestSave();
-    expect(e.error()).toContain('demandado');
-    e.form.controls.demandadoId.setValue(999);
-    await e.requestSave();
-    expect(e.error()).toContain('demandado');
-    http.expectNone((r) => r.method !== 'GET');
-  });
   for (const fecha of ['', '2026-02-30']) {
     it('rechaza fecha inválida y descripción vacía: ' + fecha, async () => {
       const e = await choose(await create());
       e.form.patchValue({ fecha, descripcion: '   ' });
       await e.requestSave();
       expect(e.form.invalid).toBe(true);
-      expect(e.confirm().open).not.toHaveBeenCalled();
+      expect(e.confirm()!.open).not.toHaveBeenCalled();
       http.expectNone((r) => r.method !== 'GET');
     });
   }
@@ -200,7 +180,7 @@ describe('Entrega 1: páginas reales de creación y edición de actuaciones', ()
     expect(h.routeNativeElement?.textContent).toContain('No hay expedientes');
     expect(h.routeNativeElement?.querySelector('app-actuacion-editor')).toBeNull();
   });
-  it('filtra sucursales y verifica de nuevo el caso antes de cargar demandados', async () => {
+  it('filtra sucursales y verifica de nuevo el caso antes de abrir el editor', async () => {
     TestBed.inject(TestSession).profile.set({
       id: 2,
       nombre: 'Asistente',
@@ -215,15 +195,6 @@ describe('Entrega 1: páginas reales de creación y edición de actuaciones', ()
     expect(h.routeNativeElement?.textContent).toContain('alcance autorizado');
     http.expectNone('/api/demandados?casoId=80');
     expect(p.editor()).toBeUndefined();
-  });
-  it('no abre el editor con demandados de otro expediente', async () => {
-    const p = await create();
-    await p.chooseCase({ target: { value: '80' } } as unknown as Event);
-    http.expectOne('/api/casos/80').flush(caso);
-    http.expectOne('/api/demandados?casoId=80').flush([{ ...person, casoId: 81 }]);
-    h.detectChanges();
-    expect(p.editor()).toBeUndefined();
-    expect(h.routeNativeElement?.textContent).toContain('pertenezcan');
   });
   it('verifica pertenencia al cargar una edición individual', async () => {
     const p = await h.navigateByUrl('/actuaciones/30/editar', ActuacionPage);
@@ -289,7 +260,7 @@ describe('Entrega 1: páginas reales de creación y edición de actuaciones', ()
     expect(p.selected()?.id).toBe(80);
     http.expectNone('/api/casos/81');
     const navigation = h.navigateByUrl('/actuaciones?q=gestión');
-    await vi.waitFor(() => expect(e.confirm().open).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(e.confirm()!.open).toHaveBeenCalledTimes(2));
     e.answer(false);
     await navigation;
     expect(TestBed.inject(Router).url).toContain('/nuevo');
@@ -302,10 +273,10 @@ describe('Entrega 1: páginas reales de creación y edición de actuaciones', ()
       expect(h.routeNativeElement?.querySelector('h1')?.textContent).toBe('Actuaciones judiciales'),
     );
     h.detectChanges();
-    http.expectOne('/api/actuaciones').flush([]);
-    http.expectOne('/api/casos').flush([]);
-    http.expectOne('/api/demandados').flush([]);
-    expect(e.confirm().open).toHaveBeenCalledTimes(3);
+    http.expectOne((r) => r.url === '/api/actuaciones/pagina').flush({
+      filas: [], total: 0, pagina: 1, hayRegistros: false,
+    });
+    expect(e.confirm()!.open).toHaveBeenCalledTimes(3);
   });
   it('cambio de sesión cancela lecturas y retira los datos anteriores', async () => {
     const p = await create();

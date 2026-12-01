@@ -1,6 +1,7 @@
 package com.ffdl.webjudicial.reportes.service;
 
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes.Alcance;
+import com.ffdl.webjudicial.demandados.repository.TotalFinancieroSql;
 import com.ffdl.webjudicial.reportes.dto.ReporteDto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -78,6 +79,7 @@ final class CatalogoReportes {
                     campo("tipoGarantia", "Tipo de garantía", "tg.nombre", Tipo.TEXTO),
                     campo("fechaTrasladoJuridico", "Fecha de traslado jurídico", "c.fecha_traslado_juridico", Tipo.FECHA),
                     campo("fechaPresentacionDemanda", "Fecha de presentación", "c.fecha_presentacion_demanda", Tipo.FECHA),
+                    campo("totalACobrar", "Total a cobrar", TotalFinancieroSql.EXPEDIENTE, Tipo.DECIMAL),
                     campo("demandaPresentada", "Demanda presentada", "c.demanda_presentada", Tipo.BOOLEANO),
                     campo("conLugar", "Con lugar", "c.con_lugar", Tipo.BOOLEANO),
                     campo("oficiosEntregadosJuzgado", "Oficios entregados al juzgado", "c.oficios_entregados_juzgado", Tipo.BOOLEANO),
@@ -101,7 +103,8 @@ final class CatalogoReportes {
                     campo("saldoSistema", "Saldo del sistema", "d.saldo_sistema", Tipo.DECIMAL),
                     campo("gastosCobranza", "Gastos de cobranza", "d.gastos_cobranza", Tipo.DECIMAL),
                     campo("costasProcesales", "Costas procesales", "d.costas_procesales", Tipo.DECIMAL),
-                    campo("edictos", "Edictos", "d.edictos", Tipo.DECIMAL))),
+                    campo("edictos", "Edictos", "d.edictos", Tipo.DECIMAL),
+                    campo("totalCobrar", "Total a cobrar", TotalFinancieroSql.DEMANDADO, Tipo.DECIMAL))),
             new Entidad("grupos", "Grupos", """
                     grupos g left join casos c on c.grupo_id = g.id
                     left join sucursales s on s.id = c.sucursal_id
@@ -116,7 +119,7 @@ final class CatalogoReportes {
                     """, "a.id", alcance -> asociacionValida("a"), List.of(
                     SUCURSAL, CORRELATIVO,
                     campo("fecha", "Fecha", "a.fecha", Tipo.FECHA),
-                    campo("alcance", "Alcance", "case when a.demandado_id is null then 'EXPEDIENTE' else 'DEMANDADO' end", Tipo.TEXTO),
+                    campo("alcance", "Vínculo de la actuación", "case when a.demandado_id is null then 'EXPEDIENTE' else 'DEMANDADO' end", Tipo.TEXTO),
                     new Campo("descripcion", "Descripción", "a.descripcion", Tipo.TEXTO, false),
                     campo("autor", "Autor", "u.nombre", Tipo.TEXTO))),
             new Entidad("documentos", "Documentos", """

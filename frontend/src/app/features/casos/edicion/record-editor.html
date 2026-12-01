@@ -92,9 +92,13 @@
                   inputMode="decimal"
                 />
               }
+              <div class="field">
+                <label for="edit-gastos-cobranza">Gastos de cobranza</label>
+                <input id="edit-gastos-cobranza" type="text" readonly [value]="money(person.gastosCobranza)" />
+              </div>
             </div>
             <p class="hint">
-              Active la modificación para editar los seis conceptos. Ninguno admite valores vacíos.
+              Active la modificación para editar las bases disponibles. Los gastos de cobranza conservan el importe registrado.
             </p>
           } @else {
             <div class="form-grid">
@@ -283,6 +287,10 @@
                 <dd>{{ serverAmount(person, field.key) }}</dd>
               </div>
             }
+            <div>
+              <dt>Gastos de cobranza</dt>
+              <dd>{{ money(person.gastosCobranza) }}</dd>
+            </div>
             <div>
               <dt>Saldo del sistema</dt>
               <dd>{{ money(person.saldoSistema) }}</dd>

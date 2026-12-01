@@ -16,9 +16,9 @@ del usuario. No implica autorización de commit, push, despliegue ni cambios en 
 | Jefe de operaciones | Global | No |
 
 Ningún rol puede eliminar físicamente casos, demandados, grupos, actuaciones o
-documentos. La baja lógica queda para una fase posterior. Usuarios y escritura
-de roles/catálogos siguen reservados a Admin; leer auditoría sigue siendo exclusivo
-de Admin. Los grupos sin caso solo son visibles para Admin. No se habilitan traslados
+documentos. La baja lógica queda para una fase posterior. Usuarios, la escritura
+de roles y sucursales y la lectura de auditoría se reservan a Admin.
+Los grupos sin caso solo son visibles para Admin. No se habilitan traslados
 de sucursal, reasignación de demandados ni otras operaciones especiales a los editores.
 
 Asistente y Asesor legal crean grupos mediante el registro completo o la vinculación
@@ -45,12 +45,12 @@ BroadcastChannel y X-FFDL-Context coordinan pestañas. Recargar conserva la vist
 Volver a Admin restaura los permisos originales. Se conservan CSRF, bloqueo de escritura
 en filtros/servicios/transacciones y rechazo 409 de revisiones antiguas.
 
-La revisión de escrituras incluye los servicios de catálogos: crear, actualizar y
-eliminar roles, sucursales, estados, oficiales y tipos de juicio/garantía exigen
-escrituraAdministrativa(), igual que el ingreso a escrituras de usuarios. Esto mantiene
-la exclusividad actual de Admin también en llamadas internas y rechaza la vista previa
-incluso al participar en una transacción ya abierta. No cambia las restricciones DELETE
-de expedientes ni las consultas de catálogos.
+Roles y sucursales exigen `escrituraAdministrativa()`, al igual que las escrituras
+de usuarios. La Entrega 3 permite a Asistente y Asesor legal con sucursal crear y
+editar Tipos de juicio, Tipos de garantía, Oficiales y Juzgados. Estados queda
+limitado a consulta, incluido para Admin. La revisión de AT1 recoge la autorización
+efectiva y la decisión pendiente sobre Categorías de documentos.
+[Matriz de catálogos verificada en AT1](at1-documentos-permisos.md)
 
 Revisión de las entradas de escritura de negocio (además de login, logout y el selector,
 que conservan sus protecciones específicas de sesión y CSRF):
@@ -62,7 +62,10 @@ que conservan sus protecciones específicas de sesión y CSRF):
 | POST /api/grupos | Solo Admin; el servicio exige también Admin |
 | POST /api/casos/registro-completo y /api/casos/{id}/grupo | Admin o los dos editores; escritura/creacionGrupo, caso autorizado y validaciones existentes |
 | DELETE de casos, demandados, actuaciones, documentos y grupos | Denegado en HTTP y servicios, incluido Admin |
-| Escrituras de usuarios y roles/catálogos | Solo Admin; escrituraAdministrativa() también en los servicios |
+| Escrituras de usuarios, roles y sucursales | Solo Admin con `escrituraAdministrativa()` en los servicios |
+| POST/PUT de tipos de juicio, tipos de garantía, oficiales, juzgados y categorías de documentos | Admin o los dos editores con sucursal y `escrituraCatalogo()`; ratificación pendiente para categorías |
+| DELETE de tipos de juicio, tipos de garantía, oficiales, juzgados y categorías de documentos | Solo Admin, sin referencias, con `eliminacionCatalogo()` |
+| Escrituras de estados | Denegadas en HTTP y el servicio, incluido Admin |
 | Escrituras HTTP de auditoría | Denegadas; creación interna solo por editor autenticado, con actor validado y transacción obligatoria |
 
 Durante la vista previa todas estas escrituras se rechazan para los siete roles.

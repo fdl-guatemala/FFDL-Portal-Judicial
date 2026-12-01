@@ -7,7 +7,7 @@ import {
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL, apiUrl, isApiRequest } from './api-config';
-import { ApiError, apiErrorInterceptor } from './api-error';
+import { ApiError, apiErrorInterceptor, isUncertainWrite } from './api-error';
 import { credentialsInterceptor } from './credentials-interceptor';
 import { AuthApi } from '../services/auth-api';
 import { environment } from '../../../environments/environment';
@@ -67,6 +67,7 @@ describe('Infraestructura API con cookies', () => {
       expect((failure as ApiError).status).toBe(status);
       expect((failure as ApiError).message).toBe('Respuesta de prueba');
       expect((failure as ApiError).response.error).toEqual(payload);
+      expect(isUncertainWrite(failure)).toBe(status >= 500);
       expect(body).toEqual({ version: 2, nombre: 'Cambios pendientes' });
       http.expectNone('/api/grupos/1');
     });
@@ -81,6 +82,13 @@ describe('Infraestructura API con cookies', () => {
     expect(failure).toBeInstanceOf(ApiError);
     expect((failure as ApiError).status).toBe(0);
     expect((failure as ApiError).response).toBeInstanceOf(HttpErrorResponse);
+    expect(isUncertainWrite(failure)).toBe(true);
+  });
+
+  it('trata como incierta una escritura sin una respuesta interpretable', () => {
+    const failure = new ApiError(new HttpErrorResponse({ status: 201, error: new SyntaxError() }));
+    expect(isUncertainWrite(failure)).toBe(true);
+    expect(isUncertainWrite(new Error('Sin resultado HTTP'))).toBe(true);
   });
 
   it('no transforma errores ajenos a la API', () => {

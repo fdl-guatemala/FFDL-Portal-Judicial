@@ -6,12 +6,12 @@ import { vi } from 'vitest';
 import { CaseSummary } from './case-summary';
 import { Session } from '../../core/services/session';
 import { TestSession } from '../../core/services/session.testing';
-import { CasosConsultaApi } from '../../core/services/casos-consulta-api';
 import { apiErrorInterceptor } from '../../core/http/api-error';
 import { credentialsInterceptor } from '../../core/http/credentials-interceptor';
 import { sessionInterceptor } from '../../core/http/session-interceptor';
 import { ColumnSelector } from '../../components/column-selector/column-selector';
 import { registrationFixture, catalogueFixture } from './registro/registro.testing';
+import { CasoDto } from '../../core/models/expediente-api';
 
 const caso = {
   ...registrationFixture.caso,
@@ -40,15 +40,28 @@ const people = [
   registrationFixture.demandados[0],
   { ...registrationFixture.demandados[0], id: 91, nombre: 'Segunda persona' },
 ];
-const groups = [{ id: 20, codigo: 'G-20', nombre: 'Grupo autorizado', version: 0 }];
 const catalogues = [
   ['sucursales', catalogueFixture.sucursalId],
   ['estados', [...catalogueFixture.estadoId, { id: 2, nombre: 'Archivado', esFinal: true }]],
-  ['tiposGarantia', catalogueFixture.tipoGarantiaId],
   ['tiposJuicio', [...catalogueFixture.tipoJuicioId, { id: 2, nombre: 'Otro juicio' }]],
-  ['oficiales', catalogueFixture.oficialId],
-  ['juzgados', []],
 ] as const;
+const sinEstado = { ...caso, id: 82, estadoId: null };
+const sinFecha = { ...caso, id: 82, fechaTrasladoJuridico: null };
+const pagina = (lista: CasoDto[], total = lista.length, numero = 1, hayRegistros = total > 0) => ({
+  total, pagina: numero, hayRegistros,
+  filas: lista.map((c) => ({
+    caso: c,
+    etiquetas: {
+      sucursalId: 'Sucursal ' + c.sucursalId,
+      grupoId: c.grupoId ? 'G-20 · Grupo autorizado' : null,
+      juzgadoId: null,
+      estadoId: c.estadoId === null ? null : c.estadoId === 1 ? 'En proceso' : 'Archivado',
+    },
+    demandados: c.id === 80 ? people.map((d) => d.nombre).join(', ') : '',
+    demandadosResumen: c.id === 80 ? people[0].nombre + ' y 1 más' : '',
+    estadoFinal: c.estadoId === 2,
+  })),
+});
 
 describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
   let http: HttpTestingController;
@@ -69,48 +82,54 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     fixture.detectChanges();
     return fixture;
   }
+  function request() {
+    return http.expectOne((r) => r.url === '/api/casos/pagina');
+  }
+  function responder(f: ReturnType<typeof mount>, params: Record<string, string>, lista: CasoDto[],
+                    total = lista.length, numero = 1) {
+    f.detectChanges();
+    const req = request();
+    for (const [key, value] of Object.entries(params)) expect(req.request.params.get(key)).toBe(value);
+    req.flush(pagina(lista, total, numero, true));
+    f.detectChanges();
+  }
   it('filtra estado desconocido sin confundir NULL con otro catálogo', () => {
     const f = mount();
-    http.expectOne('/api/casos').flush([...casos, { ...caso, id: 82, estadoId: null }]);
-    for (const [path, body] of catalogues) http.expectOne('/api/' + path).flush(body);
-    http.expectOne('/api/demandados').flush(people);
-    http.expectOne('/api/grupos').flush(groups);
+    flush([...casos, sinEstado]);
     f.componentInstance.stateFilter.set('unknown');
-    expect(f.componentInstance.filtered().map(r => r.id)).toEqual([82]);
+    responder(f, { estado: 'unknown' }, [sinEstado]);
+    expect(f.componentInstance.rows().map(r => r.id)).toEqual([82]);
     f.componentInstance.stateFilter.set('1');
-    expect(f.componentInstance.filtered().map(r => r.id)).toEqual([80]);
+    responder(f, { estado: '1' }, [caso]);
+    expect(f.componentInstance.rows().map(r => r.id)).toEqual([80]);
   });
   it('incluye fechas nulas sin filtro y las excluye al aplicar límites de fecha', () => {
     const f = mount();
-    http.expectOne('/api/casos').flush([...casos, { ...caso, id: 82, fechaTrasladoJuridico: null }]);
-    for (const [path, body] of catalogues) http.expectOne('/api/' + path).flush(body);
-    http.expectOne('/api/demandados').flush(people);
-    http.expectOne('/api/grupos').flush(groups);
+    flush([...casos, sinFecha]);
     const component = f.componentInstance;
-    expect(component.filtered().map((r) => r.id)).toContain(82);
+    expect(component.rows().map((r) => r.id)).toContain(82);
     component.from.set('2026-10-01');
-    expect(component.filtered().map((r) => r.id)).not.toContain(82);
+    responder(f, { desde: '2026-10-01' }, casos);
+    expect(component.rows().map((r) => r.id)).not.toContain(82);
     component.from.set('');
     component.to.set('2026-12-31');
-    expect(component.filtered().map((r) => r.id)).not.toContain(82);
+    responder(f, { hasta: '2026-12-31' }, casos);
+    expect(component.rows().map((r) => r.id)).not.toContain(82);
     component.to.set('');
-    expect(component.filtered().map((r) => r.id)).toContain(82);
+    responder(f, {}, [...casos, sinFecha]);
+    expect(component.rows().map((r) => r.id)).toContain(82);
   });
-  function flush(empty = false) {
-    http.expectOne('/api/casos').flush(empty ? [] : casos);
+  function flush(lista: CasoDto[] = casos) {
+    request().flush(pagina(lista));
     for (const [path, body] of catalogues) http.expectOne('/api/' + path).flush(body);
-    if (!empty) {
-      http.expectOne('/api/demandados').flush(people);
-      http.expectOne('/api/grupos').flush(groups);
-    }
   }
   it('mantiene una fila por ID con correlativos repetidos y varios demandados', () => {
     const f = mount();
     expect(f.componentInstance.state().loading).toBe(true);
     flush();
     f.detectChanges();
-    expect(f.componentInstance.source().map((r) => r.id)).toEqual([80, 81]);
-    expect(f.componentInstance.source()[0]['demandados']).toBe('Persona real, Segunda persona');
+    expect(f.componentInstance.rows().map((r) => r.id)).toEqual([80, 81]);
+    expect(f.componentInstance.rows()[0]['demandados']).toBe('Persona real, Segunda persona');
     expect(f.nativeElement.querySelectorAll('tbody tr').length).toBe(2);
     expect(f.nativeElement.textContent).not.toContain('Persona de ejemplo');
   });
@@ -136,13 +155,14 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     expect(root.textContent).not.toContain('No disponible en esta consulta');
   });
   it.each(['10', 'REAL-10', 'af-10', '  SEGUNDA PERSONA  '])(
-    'busca %s sin volver a consultar',
+    'envía %s al servidor para buscar en todo el alcance',
     (query) => {
       const f = mount();
       flush();
       f.detectChanges();
       f.componentInstance.query.set(query);
-      expect(f.componentInstance.filtered().length).toBe(
+      responder(f, { q: query.trim(), pagina: '1' }, query === '10' || query === 'af-10' ? casos : [caso]);
+      expect(f.componentInstance.rows().length).toBe(
         query === '10' || query === 'af-10' ? 2 : 1,
       );
       http.expectNone('/api/casos');
@@ -158,34 +178,41 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     c.trial.set('1');
     c.from.set('2026-11-04');
     c.to.set('2026-11-04');
-    expect(c.filtered().map((r) => r.id)).toEqual([80]);
+    responder(f, { sucursalId: '1', estado: '1', tipoJuicioId: '1', desde: '2026-11-04', hasta: '2026-11-04' }, [caso]);
+    expect(c.rows().map((r) => r.id)).toEqual([80]);
     c.to.set('2026-11-03');
     expect(c.invalidDates()).toBe(true);
-    expect(c.filtered()).toEqual([]);
+    expect(c.rows()).toEqual([]);
     c.clearFilters();
-    expect(c.filtered().length).toBe(2);
+    responder(f, { estado: '' }, casos);
+    expect(c.rows().length).toBe(2);
   });
   it('ordena por nombres reales y mantiene desempate por ID', () => {
     const f = mount();
     flush();
     const c = f.componentInstance;
     c.order.set('sucursalId');
-    expect(c.sorted().map((r) => r.id)).toEqual([80, 81]);
+    responder(f, { orden: 'sucursalId', descendente: 'false' }, casos);
+    expect(c.rows().map((r) => r.id)).toEqual([80, 81]);
     c.descending.set(true);
-    expect(c.sorted().map((r) => r.id)).toEqual([81, 80]);
+    responder(f, { orden: 'sucursalId', descendente: 'true' }, [...casos].reverse());
+    expect(c.rows().map((r) => r.id)).toEqual([81, 80]);
     c.order.set('correlativo');
-    expect(c.sorted().map((r) => r.id)).toEqual([80, 81]);
+    responder(f, { orden: 'correlativo' }, casos);
+    expect(c.rows().map((r) => r.id)).toEqual([80, 81]);
   });
-  it('pagina localmente y reinicia la página al filtrar', () => {
+  it('solicita otra página y reinicia la página al filtrar', () => {
     const f = mount();
     flush();
     const c = f.componentInstance;
-    c.size.set(1);
+    c.size.set(5);
     expect(c.rows()[0].id).toBe(80);
     c.page.set(2);
+    responder(f, { pagina: '2', tamano: '5' }, [casos[1]], 6, 2);
     expect(c.rows()[0].id).toBe(81);
     c.query.set('REAL-10');
     expect(c.page()).toBe(1);
+    responder(f, { pagina: '1', q: 'REAL-10' }, [caso]);
     expect(c.rows()[0].id).toBe(80);
     http.expectNone('/api/demandados');
   });
@@ -207,12 +234,12 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     f.componentInstance.selected.set(['juzgadoId', 'ultimaGestion', 'actualizadoEn']);
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Sin dato');
-    expect(f.componentInstance.source()[0]['ultimaGestion']).toBe('2026-11-05');
-    expect(f.componentInstance.source()[0]['actualizadoEn']).toBe(caso.actualizadoEn);
+    expect(f.componentInstance.rows()[0]['ultimaGestion']).toBe('2026-11-05');
+    expect(f.componentInstance.rows()[0]['actualizadoEn']).toBe(caso.actualizadoEn);
   });
   it('distingue lista vacía de filtros sin coincidencias y evita relaciones innecesarias', () => {
     const f = mount();
-    flush(true);
+    flush([]);
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('No hay expedientes autorizados registrados');
     http.expectNone('/api/demandados');
@@ -222,7 +249,7 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     const f = mount();
     flush();
     f.componentInstance.query.set('inexistente');
-    f.detectChanges();
+    responder(f, { q: 'inexistente' }, []);
     expect(f.nativeElement.textContent).toContain('No hay resultados para los filtros');
   });
   it('mantiene filtros avanzados al plegar Más filtros y conserva el botón institucional', () => {
@@ -238,10 +265,10 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     f.componentInstance.trial.set('1');
     f.componentInstance.from.set('2026-11-04');
     f.componentInstance.moreFilters.set(true);
-    f.detectChanges();
+    responder(f, { tipoJuicioId: '1', desde: '2026-11-04' }, [caso]);
     f.componentInstance.moreFilters.set(false);
     f.detectChanges();
-    expect(f.componentInstance.filtered().map((row) => row.id)).toEqual([80]);
+    expect(f.componentInstance.rows().map((row) => row.id)).toEqual([80]);
     expect(panel.hidden).toBe(true);
     expect(f.nativeElement.querySelector('.filter-count')?.textContent).toContain('2');
     http.expectNone('/api/casos');
@@ -249,9 +276,10 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
   });
   it.each([401, 403, 500, 0])('distingue error %s y nunca recurre a mocks', (status) => {
     const f = mount();
-    const request = http.expectOne('/api/casos');
-    if (status) request.flush({}, { status, statusText: 'Failure' });
-    else request.error(new ProgressEvent('error'));
+    const req = request();
+    if (status) req.flush({}, { status, statusText: 'Failure' });
+    else req.error(new ProgressEvent('error'));
+    for (const [path, body] of catalogues) http.expectOne('/api/' + path).flush(body);
     f.detectChanges();
     expect(f.componentInstance.state().data).toBeNull();
     expect(f.nativeElement.querySelector('[role="alert"]')).toBeTruthy();
@@ -259,29 +287,28 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     expect(f.nativeElement.textContent).not.toContain('Persona de ejemplo');
     http.expectNone('/api/demandados');
   });
-  it('descarta datos si falla una relación y permite reintento explícito', () => {
+  it('descarta datos si falla la página y permite reintento explícito', () => {
     const f = mount();
-    http.expectOne('/api/casos').flush(casos);
+    request().error(new ProgressEvent('error'));
     for (const [path, body] of catalogues) http.expectOne('/api/' + path).flush(body);
-    http.expectOne('/api/grupos').flush(groups);
-    http.expectOne('/api/demandados').error(new ProgressEvent('error'));
     f.detectChanges();
-    expect(f.componentInstance.source()).toEqual([]);
+    expect(f.componentInstance.rows()).toEqual([]);
     f.componentInstance.retry.next();
     expect(f.componentInstance.state().loading).toBe(true);
     flush();
     f.detectChanges();
-    expect(f.componentInstance.source().length).toBe(2);
+    expect(f.componentInstance.rows().length).toBe(2);
   });
   it('limpia resultados anteriores al recargar y no emite consultas por fila', () => {
     const f = mount();
     flush();
     f.detectChanges();
     f.componentInstance.retry.next();
-    expect(f.componentInstance.source()).toEqual([]);
+    expect(f.componentInstance.rows()).toEqual([]);
     flush();
     f.detectChanges();
     f.componentInstance.order.set('grupoId');
+    responder(f, { orden: 'grupoId' }, casos);
     f.componentInstance.selected.set(['grupoId']);
     http.expectNone('/api/grupos/20');
     http.expectNone('/api/demandados?casoId=80');
@@ -293,7 +320,7 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
       const f = mount();
       flush();
       f.detectChanges();
-      expect(f.componentInstance.source().length).toBe(2);
+      expect(f.componentInstance.rows().length).toBe(2);
       expect(!!f.nativeElement.querySelector('a[href="/casos/nuevo"]')).toBe(rol === 'Admin');
     },
   );
@@ -302,13 +329,11 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     (rol) => {
       TestBed.inject(TestSession).profile.set({ id: 10, nombre: 'Prueba', rol, sucursalId: 1 });
       const f = mount();
-      http.expectOne('/api/casos').flush(casos);
+      request().flush(pagina([caso]));
       http.expectOne('/api/sucursales/1').flush(catalogueFixture.sucursalId[0]);
       for (const [path, body] of catalogues.slice(1)) http.expectOne('/api/' + path).flush(body);
-      http.expectOne('/api/demandados').flush(people);
-      http.expectOne('/api/grupos').flush(groups);
       f.detectChanges();
-      expect(f.componentInstance.source().map((r) => r.id)).toEqual([80]);
+      expect(f.componentInstance.rows().map((r) => r.id)).toEqual([80]);
       expect(f.componentInstance.branches().map((b) => b.id)).toEqual([1]);
     },
   );
@@ -317,17 +342,19 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
     (rol) => {
       TestBed.inject(TestSession).profile.set({ id: 10, nombre: 'Prueba', rol, sucursalId: null });
       const f = mount();
-      expect(f.componentInstance.source()).toEqual([]);
+      expect(f.componentInstance.rows()).toEqual([]);
       http.expectNone('/api/casos');
     },
   );
   it('cancela la petición y oculta datos al cerrar sesión', () => {
     const f = mount();
-    const request = http.expectOne('/api/casos');
+    const req = request();
+    const catalogs = http.match((r) => catalogues.some(([path]) => r.url === '/api/' + path));
     TestBed.inject(TestSession).logout();
-    expect(f.componentInstance.source()).toEqual([]);
+    expect(f.componentInstance.rows()).toEqual([]);
     f.detectChanges();
-    expect(request.cancelled).toBe(true);
+    expect(req.cancelled).toBe(true);
+    expect(catalogs.every((catalog) => catalog.cancelled)).toBe(true);
   });
   it('borra datos de una identidad anterior inmediatamente', () => {
     const f = mount();
@@ -339,11 +366,11 @@ describe('Consulta HTTP real de expedientes (transporte simulado)', () => {
       rol: 'Auditoria',
       sucursalId: null,
     });
-    expect(f.componentInstance.source()).toEqual([]);
+    expect(f.componentInstance.rows()).toEqual([]);
     f.detectChanges();
     flush();
     f.detectChanges();
-    expect(f.componentInstance.source().length).toBe(2);
+    expect(f.componentInstance.rows().length).toBe(2);
   });
 });
 
@@ -426,13 +453,15 @@ describe('Listado con sesión e interceptores 3B', () => {
     });
     const f = TestBed.createComponent(CaseSummary);
     f.detectChanges();
-    const request = http.expectOne('/api/casos');
+    const request = http.expectOne((r) => r.url === '/api/casos/pagina');
+    const book = http.match((r) => catalogues.some(([path]) => r.url === '/api/' + path));
     expect(request.request.headers.has('Authorization')).toBe(false);
     expect(request.request.withCredentials).toBe(true);
     request.flush({}, { status, statusText: 'Unauthorized or forbidden' });
     f.detectChanges();
     expect(session.authenticated()).toBe(status === 403);
-    expect(f.componentInstance.source()).toEqual([]);
+    expect(f.componentInstance.rows()).toEqual([]);
+    for (const r of book) if (!r.cancelled) r.flush([]);
     http.verify();
   });
 });

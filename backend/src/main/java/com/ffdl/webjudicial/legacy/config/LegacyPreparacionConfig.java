@@ -18,13 +18,16 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = {"legacy.preparacion.enabled", "legacy.preview.enabled"}, havingValue = "true")
 public class LegacyPreparacionConfig {
     @Bean
-    LegacyPreparacionAcceso legacyPreparacionAcceso(SesionService sesiones, VistaPreviaService contextos) {
-        return new LegacyPreparacionAcceso(sesiones, contextos);
+    LegacyPreparacionAcceso legacyPreparacionAcceso(SesionService sesiones, VistaPreviaService contextos,
+                                                   JdbcTemplate principal) {
+        return new LegacyPreparacionAcceso(sesiones, contextos, principal);
     }
 
     @Bean
@@ -37,8 +40,9 @@ public class LegacyPreparacionConfig {
     @Bean
     @Profile("legacy-preparacion-lab")
     LegacyPreparacionService legacyPreparacionService(LegacyPreparacionAcceso acceso, LegacyPreviewStore vistas,
-            @Qualifier(LegacyPreparacionConexionConfig.FUENTE) DataSource dataSource) {
+            @Qualifier(LegacyPreparacionConexionConfig.FUENTE) DataSource dataSource,
+            @Qualifier(LegacyPreparacionConexionConfig.TRANSACCIONES) PlatformTransactionManager gestor) {
         return new LegacyPreparacionService(acceso, vistas, new LegacyCapturaMapper(),
-                new LegacyPreparacionRepository(dataSource), new LegacyEventoRepository(dataSource));
+                new LegacyPreparacionRepository(dataSource), new LegacyEventoRepository(dataSource), gestor);
     }
 }

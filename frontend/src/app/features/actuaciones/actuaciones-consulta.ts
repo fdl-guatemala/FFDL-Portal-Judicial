@@ -1,27 +1,16 @@
 import { Service, inject } from '@angular/core';
 import { forkJoin, map, of, switchMap, Observable, catchError, startWith } from 'rxjs';
 import { ActuacionesApi } from '../../core/services/actuaciones-api';
-import { CasosConsultaApi } from '../../core/services/casos-consulta-api';
 import { FichaApi } from '../../core/services/ficha-api';
-import { ActuacionLectura } from '../../core/models/actuaciones-api';
+import { ActuacionLectura, ActuacionVista, CasoReferencia, DemandadoReferencia } from '../../core/models/actuaciones-api';
 import { CasoDto, DemandadoDto } from '../../core/models/expediente-api';
 import { Profile } from '../../core/models/prototype';
 import { globalScope, readRecords } from '../../core/services/permissions';
 import { ApiError } from '../../core/http/api-error';
-import { validDate, validId, validVersion } from './actuacion-form';
+import { validVersion } from '../../core/models/version';
+import { validDate, validId } from './actuacion-form';
 
-export type CasoReferencia = Pick<CasoDto, 'id' | 'sucursalId' | 'correlativo' | 'noExpediente'>;
-export type DemandadoReferencia = Pick<DemandadoDto, 'id' | 'casoId' | 'nombre'>;
-export interface ActuacionVista {
-  actuacion: ActuacionLectura;
-  caso: CasoReferencia;
-  demandado: DemandadoReferencia | null;
-}
-export interface ListadoActuaciones {
-  filas: ActuacionVista[];
-  casos: CasoReferencia[];
-  demandados: DemandadoReferencia[];
-}
+export type { ActuacionVista, CasoReferencia, DemandadoReferencia };
 export interface Consulta<T> {
   scope: unknown;
   loading: boolean;
@@ -92,36 +81,14 @@ function relacion(
 @Service()
 export class ActuacionesConsulta {
   private readonly api = inject(ActuacionesApi);
-  private readonly casos = inject(CasosConsultaApi);
   private readonly ficha = inject(FichaApi);
 
-  listado(user: Profile) {
-    // Three bulk reads regardless of row count. No per-row lookups or cross-session cache.
-    return forkJoin({
-      actuaciones: this.api.listar(),
-      casos: this.casos.listar(),
-      demandados: this.ficha.demandados(),
-    }).pipe(
-      map((data) => {
-        const casos = data.casos.map(casoReferencia).filter((c) => visible(c, user));
-        const casosPorId = new Map(casos.map((c) => [c.id, c]));
-        const demandados = data.demandados
-          .filter((d) => casosPorId.has(d.casoId))
-          .map(demandadoReferencia);
-        const personasPorId = new Map(demandados.map((d) => [d.id, d]));
-        return {
-          casos,
-          demandados,
-          filas: data.actuaciones.map((a) =>
-            relacion(
-              a,
-              casosPorId.get(a.casoId),
-              a.demandadoId === null ? null : personasPorId.get(a.demandadoId),
-              user,
-            ),
-          ),
-        };
-      }),
+  listado(user: Profile, params: Record<string, string | number>) {
+    return this.api.pagina(params).pipe(
+      map((data) => ({
+        ...data,
+        filas: data.filas.map(({ actuacion, caso, demandado }) => relacion(actuacion, caso, demandado, user)),
+      })),
     );
   }
   detalle(id: number, user: Profile) {

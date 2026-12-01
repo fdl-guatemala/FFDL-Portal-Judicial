@@ -46,7 +46,8 @@ class MigracionVersionesModulosTests {
                 st.execute("insert into demandados(caso_id,nombre,capital) values (1,'Historico',123.45)");
                 st.execute("insert into actuaciones(caso_id,demandado_id,fecha,descripcion,usuario_id) values (1,1,'2020-01-03','Conservar autor y fecha',1)");
                 st.execute("insert into actuaciones(caso_id,fecha,descripcion,usuario_id) values (1,'2020-01-04','General',1)");
-                st.execute("insert into documentos(caso_id,demandado_id,nombre,ruta,tipo,tamano_bytes,subido_por,subido_en) values (1,1,'Documento','/historico','application/pdf',57,1,'2020-01-05')");
+                st.execute("insert into documentos(caso_id,demandado_id,nombre,ruta,tipo,categoria_id,tamano_bytes,subido_por,subido_en) "
+                        + "values (1,1,'Documento','/historico','application/pdf',(select id from categorias_documento where nombre='Otro'),57,1,'2020-01-05')");
                 st.execute("insert into auditoria(usuario_id,accion,tabla,registro_id,valor_nuevo,fecha) values (1,'CREAR','actuaciones',1,'{\"descripcion\":\"Historica\"}','2020-01-03')");
                 String antes = snapshot(c);
                 var migracion = new ClassPathResource("test-db/migrations/002_versiones_actuaciones_documentos_usuarios.sql");

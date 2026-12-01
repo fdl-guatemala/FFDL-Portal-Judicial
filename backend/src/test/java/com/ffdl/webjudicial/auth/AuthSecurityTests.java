@@ -2,6 +2,7 @@ package com.ffdl.webjudicial.auth;
 
 import com.ffdl.webjudicial.actuaciones.controller.ActuacionController;
 import com.ffdl.webjudicial.actuaciones.service.ActuacionService;
+import com.ffdl.webjudicial.actuaciones.service.ListadoActuaciones;
 import com.ffdl.webjudicial.auditoria.controller.AuditoriaController;
 import com.ffdl.webjudicial.auditoria.service.AuditoriaService;
 import com.ffdl.webjudicial.auth.config.SesionConfig;
@@ -14,6 +15,7 @@ import com.ffdl.webjudicial.auth.service.AuthService;
 import com.ffdl.webjudicial.auth.service.UsuarioSecurityService;
 import com.ffdl.webjudicial.casos.controller.CasoController;
 import com.ffdl.webjudicial.casos.service.CasoService;
+import com.ffdl.webjudicial.casos.service.ListadoExpedientes;
 import com.ffdl.webjudicial.config.SecurityConfig;
 import com.ffdl.webjudicial.demandados.controller.DemandadoController;
 import com.ffdl.webjudicial.demandados.service.DemandadoService;
@@ -110,9 +112,11 @@ class AuthSecurityTests {
     @MockitoBean RolService rolService;
     @MockitoBean SucursalService sucursalService;
     @MockitoBean CasoService casoService;
+    @MockitoBean ListadoExpedientes listadoExpedientes;
     @MockitoBean GrupoService grupoService;
     @MockitoBean DemandadoService demandadoService;
     @MockitoBean ActuacionService actuacionService;
+    @MockitoBean ListadoActuaciones listadoActuaciones;
     @MockitoBean DocumentoService documentoService;
     @MockitoBean AuditoriaService auditoriaService;
     @MockitoBean EstadoService estadoService;

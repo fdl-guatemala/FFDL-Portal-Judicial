@@ -231,6 +231,7 @@ public class CasoService {
         Grupo grupoDestino = grupoSolicitado == null ? null : relaciones.grupo(grupoSolicitado, alcance);
         relaciones.protegerGrupos(grupoActual, grupoSolicitado);
         Versiones.exigir(dto.version(), caso.getVersion());
+        if (traslado) correlativos.reservarTraslado(origenId, sucursalId, caso.getCorrelativo());
         validarUnicos(dto, id, sucursalId, caso.getCorrelativo(), grupoSolicitado);
         Map<String, Object> anterior = valores(caso);
         var canceladoAnterior=caso.isCancelado();
@@ -357,7 +358,7 @@ public class CasoService {
         return id == null ? null : buscarRelacion(repository, id, nombre);
     }
 
-    private CasoDto toDto(Caso c) {
+    static CasoDto toDto(Caso c) {
         return new CasoDto(c.getId(), c.getSucursal().getId(), c.getCorrelativo(),
                 c.getGrupo() == null ? null : c.getGrupo().getId(), c.getNoAsistenciaFinanciera(),
                 c.getTipoGarantia() == null ? null : c.getTipoGarantia().getId(), c.getFechaTrasladoJuridico(),

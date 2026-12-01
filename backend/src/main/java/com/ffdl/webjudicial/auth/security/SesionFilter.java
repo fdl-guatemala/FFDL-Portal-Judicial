@@ -20,33 +20,35 @@ public class SesionFilter extends OncePerRequestFilter {
     private final SesionCookies cookies;
     private final SecurityErrors errors;
     private final VistaPreviaService vistaPrevia;
-    private final boolean coordinateHistoricalImport;
+    private final boolean coordinarContexto;
 
     public SesionFilter(SesionService sesiones, SesionCookies cookies, SecurityErrors errors, VistaPreviaService vistaPrevia) {
         this(sesiones, cookies, errors, vistaPrevia, false);
     }
 
     public SesionFilter(SesionService sesiones, SesionCookies cookies, SecurityErrors errors,
-                        VistaPreviaService vistaPrevia, boolean coordinateHistoricalImport) {
+                        VistaPreviaService vistaPrevia, boolean coordinarContexto) {
         this.sesiones = sesiones; this.cookies = cookies; this.errors = errors; this.vistaPrevia = vistaPrevia;
-        this.coordinateHistoricalImport = coordinateHistoricalImport;
+        this.coordinarContexto = coordinarContexto;
     }
     @Override protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        return path.equals("/api/auth/csrf");
+        return ruta(request).equals("/api/auth/csrf");
     }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         var session = request.getSession(false);
         // Una transicion espera a las peticiones anteriores de esta sesion, incluso escrituras.
         // El contexto no puede cambiar mientras una consulta se esta autorizando/ejecutando.
-        if (session != null && (vistaPrevia.habilitada() || coordinateHistoricalImport)) {
-            synchronized (session) { procesar(request, response, chain); }
+        if (session != null && (vistaPrevia.habilitada() || coordinarContexto || ruta(request).equals("/api/auth/login"))) {
+            synchronized (sesiones.monitorContexto(session)) { procesar(request, response, chain); }
         } else procesar(request, response, chain);
+    }
+    private static String ruta(HttpServletRequest request) {
+        return request.getRequestURI().substring(request.getContextPath().length());
     }
     private void procesar(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        String path = ruta(request);
         try {
             cookies.leer(request); // Rechaza cookies ambiguas.
             var httpSession = request.getSession(false);

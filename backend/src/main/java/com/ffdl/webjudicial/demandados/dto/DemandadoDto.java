@@ -14,7 +14,7 @@ public record DemandadoDto(
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal gastosAdministrativos,
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal mora,
         @JsonProperty(access = JsonProperty.Access.READ_ONLY) BigDecimal saldoSistema,
-        @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal gastosCobranza,
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) BigDecimal gastosCobranza,
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal costasProcesales,
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal edictos,
         @Size(max = 30) String origenDatos,

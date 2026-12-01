@@ -14,7 +14,7 @@ import { Session } from '../services/session';
 import { CasosConsultaApi } from '../services/casos-consulta-api';
 import { adminGuard, authGuard, permissionGuard } from './access';
 import { RegistroCatalogos } from '../services/registro-catalogos';
-import { catalogueFixture, registrationFixture } from '../../features/casos/registro/registro.testing';
+import { catalogueFixture, consultaExpedientesVacia, registrationFixture } from '../../features/casos/registro/registro.testing';
 
 describe('Recarga de rutas con recuperación de sesión pendiente', () => {
   let http: HttpTestingController;
@@ -48,21 +48,7 @@ describe('Recarga de rutas con recuperación de sesión pendiente', () => {
         { provide: RegistroCatalogos, useValue: { load: () => of(catalogueFixture) } },
         {
           provide: CasosConsultaApi,
-          useValue: {
-            load: () =>
-              of({
-                casos: [],
-                demandados: [],
-                grupos: [],
-                catalogos: {
-                  sucursalId: [],
-                  estadoId: [],
-                  tipoGarantiaId: [],
-                  tipoJuicioId: [],
-                  oficialId: [],
-                },
-              }),
-          },
+          useValue: consultaExpedientesVacia,
         },
       ],
     });

@@ -16,16 +16,21 @@ export class RegistroCatalogos {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE_URL);
   private readonly branches = inject(SucursalApi);
-  load(admin: boolean, sucursalId: number | null) {
+  filtrosResumen(admin: boolean, sucursalId: number | null) {
     return forkJoin({
       sucursalId: admin
         ? this.branches.list()
         : this.branches.get(sucursalId!).pipe(map((branch) => [branch])),
       estadoId: this.http.get<EstadoDto[]>(apiUrl(this.base, 'estados')),
-      tipoGarantiaId: this.http.get<CatalogoDto[]>(apiUrl(this.base, 'tiposGarantia')),
       tipoJuicioId: this.http.get<CatalogoDto[]>(apiUrl(this.base, 'tiposJuicio')),
+    });
+  }
+  load(admin: boolean, sucursalId: number | null) {
+    return forkJoin({
+      filtros: this.filtrosResumen(admin, sucursalId),
+      tipoGarantiaId: this.http.get<CatalogoDto[]>(apiUrl(this.base, 'tiposGarantia')),
       juzgadoId: this.http.get<CatalogoDto[]>(apiUrl(this.base, 'juzgados')),
       oficialId: this.http.get<CatalogoDto[]>(apiUrl(this.base, 'oficiales')),
-    });
+    }).pipe(map(({ filtros, ...resto }) => ({ ...filtros, ...resto })));
   }
 }

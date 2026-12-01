@@ -118,6 +118,8 @@ class LegacyPreparacionHttpTests {
         }
         @Bean
         DataSourceTransactionManager transactionManager(DataSource ds) { return new DataSourceTransactionManager(ds); }
+        @Bean
+        JdbcTemplate jdbcTemplate(DataSource ds) { return new JdbcTemplate(ds); }
     }
 
     @BeforeEach
@@ -131,6 +133,8 @@ class LegacyPreparacionHttpTests {
         when(contextos.estado(any())).thenAnswer(invocacion ->
                 invocacion.<jakarta.servlet.http.HttpSession>getArgument(0).getAttribute("contexto"));
         doCallRealMethod().when(contextos).exigirRevision(any(), any());
+        doCallRealMethod().when(contextos).exigirContextoRealVigente(any(), any());
+        doCallRealMethod().when(sesiones).monitorContexto(any());
     }
 
     @Test

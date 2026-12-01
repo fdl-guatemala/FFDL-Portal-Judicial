@@ -11,7 +11,6 @@ import { MockStore } from '../../core/services/mock-store';
 import { Session } from '../../core/services/session';
 import { TestSession } from '../../core/services/session.testing';
 import { RegistroCatalogos } from '../../core/services/registro-catalogos';
-import { CasosConsultaApi } from '../../core/services/casos-consulta-api';
 import { CaseSummary } from '../casos/case-summary';
 import { catalogueFixture, registrationFixture } from '../casos/registro/registro.testing';
 import { SucursalesListComponent } from '../sucursales/sucursales-list';
@@ -47,7 +46,9 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
             throw new Error('Una ruta operativa intentó cargar MockStore');
           },
         },
-        { provide: RegistroCatalogos, useValue: { load: () => of(catalogueFixture) } },
+        { provide: RegistroCatalogos, useValue: {
+          load: () => of(catalogueFixture), filtrosResumen: () => of(catalogueFixture),
+        } },
       ],
     }),
   );
@@ -335,8 +336,11 @@ describe('Bloque 1: navegación sin simulación operativa', () => {
     await h.navigateByUrl('/roles/1/editar');
     await h.navigateByUrl('/casos', CaseSummary);
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne('/api/casos').flush([registrationFixture.caso]);
-    http.expectOne('/api/demandados').flush(registrationFixture.demandados);
+    http.expectOne((r) => r.url === '/api/casos/pagina').flush({
+      total: 1, pagina: 1, hayRegistros: true,
+      filas: [{ caso: registrationFixture.caso, etiquetas: {}, estadoFinal: false,
+        demandados: registrationFixture.demandados[0].nombre, demandadosResumen: registrationFixture.demandados[0].nombre }],
+    });
     h.detectChanges();
     expect(h.routeNativeElement?.querySelector('a[href="/casos/registrados/80"]')).toBeTruthy();
   });

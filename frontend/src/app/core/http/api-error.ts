@@ -32,6 +32,11 @@ export class ApiError extends Error {
   }
 }
 
+export function isUncertainWrite(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status === 0 || error.status >= 500 ||
+    (error.status >= 200 && error.status < 300);
+}
+
 export const apiErrorInterceptor: HttpInterceptorFn = (request, next) => {
   if (!isApiRequest(request.url, inject(API_BASE_URL))) return next(request);
   return next(request).pipe(catchError((error: unknown) =>

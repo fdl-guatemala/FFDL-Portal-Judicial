@@ -50,6 +50,8 @@ class HistoricalDecisionRegistryPostgresTests {
                 .withUsername("fixture7a").withPassword(password).withReuse(false)
                 .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withPortBindings(
                         new PortBinding(Ports.Binding.bindIp("127.0.0.1"), ExposedPort.tcp(5432))))) {
+            boolean medir = Boolean.getBoolean("at6.h2b.medicion");
+            if (medir) pg.withCommand("postgres", "-c", "shared_preload_libraries=pg_stat_statements");
             pg.start();
             assertThat(pg.getHost()).isIn("localhost", "127.0.0.1");
             assertThat(pg.getMappedPort(5432)).isNotIn(5432, 5433);
@@ -59,6 +61,7 @@ class HistoricalDecisionRegistryPostgresTests {
             var fixture = new JdbcTemplate(source(jdbc, pg.getUsername(), password));
             assertThat(fixture.queryForObject("select current_database() || ':' || (current_setting('server_version_num')::int / 10000)",
                     String.class)).isEqualTo(base + ":17");
+            if (medir) fixture.execute("create extension pg_stat_statements");
             setup(pg, fixture, password);
             String judicial = dump(pg, base);
             var generation = temporary.resolve("generation.txt");
@@ -201,7 +204,21 @@ class HistoricalDecisionRegistryPostgresTests {
         String migration = "/migracion-laboratorio";
         var forbidden = send(http, server, analysis(assistant) + migration, assistant.cookies(), null, null);
         assertThat(forbidden.statusCode()).isEqualTo(403);
+        boolean medir = Boolean.getBoolean("at6.h2b.medicion");
+        if (medir) fixture.execute("select pg_stat_statements_reset()");
+        long inicio = System.nanoTime();
         var first = migrationPlan(http, server, admin);
+        if (medir) {
+            long ms = (System.nanoTime() - inicio) / 1_000_000;
+            long consultas = fixture.queryForObject("""
+                    select coalesce(sum(calls),0) from pg_stat_statements
+                    where query like 'select exists(select 1 from historico7b.caso_importado where origen=%'
+                       or query like 'select exists(select 1 from public.casos where sucursal_id=%'
+                       or query like 'select siguiente from public.correlativos_sucursal where sucursal_id=%'
+                       or query like 'with candidatos(origen,sucursal,correlativo,expediente,proceso) as (%'
+                    """, Long.class);
+            System.out.printf("AT6 H2B unidades=%d consultas_identidad=%d ms=%d%n", first.path("units").size(), consultas, ms);
+        }
         assertThat(first.path("units").get(0).path("blockers").valueStream().map(JsonNode::asString))
                 .contains("CATALOG_APPROVAL_REQUIRED:juzgados");
         assertThat(first.path("exclusions").valueStream().map(item -> item.path("reason").asString()))
@@ -246,6 +263,15 @@ class HistoricalDecisionRegistryPostgresTests {
                     .isEqualTo("MIGRATION_PENDING_EVIDENCE_UNAVAILABLE");
             assertThat(count(fixture, "public.casos")).isOne();
         } finally { Files.writeString(pendingKey, savedKey); }
+        fixture.update("update public.correlativos_sucursal set siguiente=101 where sucursal_id=901");
+        try {
+            var sinReserva = migrationPlan(http, server, admin);
+            assertThat(sinReserva.path("units").get(0).path("blockers").valueStream().map(JsonNode::asString))
+                    .contains("CORRELATIVE_RESERVATION_REQUIRED");
+            migrationPost(http, server, admin, request, 409);
+        } finally {
+            fixture.update("update public.correlativos_sucursal set siguiente=351 where sucursal_id=901");
+        }
         fixture.update("insert into public.casos(sucursal_id,correlativo,no_expediente) values (901,101,'SINT-1')");
         try {
             var collision = migrationPlan(http, server, admin);

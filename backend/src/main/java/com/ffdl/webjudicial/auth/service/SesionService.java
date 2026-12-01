@@ -50,6 +50,15 @@ public class SesionService {
             @Override public void afterCompletion(int status) { lock.unlock(); }
         });
     }
+    public Object monitorContexto(HttpSession session) {
+        try {
+            // El atributo se comparte entre las fachadas HTTP de la misma sesión.
+            Object datos = session.getAttribute(DATOS);
+            return datos == null ? session : datos;
+        } catch (IllegalStateException ignored) {
+            return session;
+        }
+    }
     @Transactional(propagation=Propagation.MANDATORY)
     public SesionResponse establecer(Usuario usuario, boolean persistente, HttpServletRequest request, HttpServletResponse response) {
         if (!usuario.isActivo()) throw invalida();
@@ -90,9 +99,16 @@ public class SesionService {
     }
     public void logout(HttpServletRequest request,HttpServletResponse response) {
         var session=request.getSession(false);
-        if(session!=null) registry.removeSessionInformation(session.getId());
-        new SecurityContextLogoutHandler().logout(request,response,SecurityContextHolder.getContext().getAuthentication());
+        if (session != null) {
+            synchronized (monitorContexto(session)) {
+                registry.removeSessionInformation(session.getId());
+                cerrarContexto(request, response);
+            }
+        } else cerrarContexto(request, response);
         cookies.borrar(response);
+    }
+    private void cerrarContexto(HttpServletRequest request, HttpServletResponse response) {
+        new SecurityContextLogoutHandler().logout(request, response, SecurityContextHolder.getContext().getAuthentication());
     }
     public void invalidar(HttpSession session) {
         try { registry.removeSessionInformation(session.getId()); session.invalidate(); }

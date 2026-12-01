@@ -19,14 +19,14 @@ public class Actuacion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(name = "caso_id", nullable = false)
+    @Column(name = "caso_id", nullable = false, updatable = false)
     private Integer casoId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "caso_id", insertable = false, updatable = false)
     private Caso caso;
 
-    @Column(name = "demandado_id")
+    @Column(name = "demandado_id", updatable = false)
     private Integer demandadoId;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -58,10 +58,8 @@ public class Actuacion {
 
     public Integer getId() { return id; }
     public Integer getCasoId() { return casoId; }
-    public void setCasoId(Integer casoId) { this.casoId = casoId; }
     public Caso getCaso() { return caso; }
     public Integer getDemandadoId() { return demandadoId; }
-    public void setDemandadoId(Integer demandadoId) { this.demandadoId = demandadoId; }
     public Demandado getDemandado() { return demandado; }
     public LocalDate getFecha() { return fecha; }
     public void setFecha(LocalDate fecha) { this.fecha = fecha; }

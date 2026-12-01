@@ -14,23 +14,16 @@
         <p>Expediente {{ context().caso.correlativo }} · ID {{ context().caso.id }}</p>
       }
       @if (original(); as a) {
-        <p>
-          Alcance:
-          {{
-            a.demandadoId === null
-              ? 'General del expediente'
-              : 'Individual · demandado ID ' + a.demandadoId
-          }}
-          · Versión {{ a.version }}
-        </p>
-        @if (a.demandadoId === null && context().person) {
+        <p>Versión {{ a.version }}</p>
+        @if (a.demandadoId !== null) {
+          <p>Vínculo histórico con el demandado ID {{ a.demandadoId }}.</p>
+        } @else if (context().person) {
           <p class="scope-warning" role="note">
-            Esta actuación es general. El cambio afectará al historial general y a todas las fichas
-            donde aparezca.
+            El cambio se verá en el expediente y en las fichas de sus demandados.
           </p>
         }
-      } @else if (context().person; as p) {
-        <p>Actuación individual para {{ p.nombre }} · ID {{ p.id }}. La asociación se conserva.</p>
+      } @else if (!page()) {
+        <p>La actuación se registrará en el expediente.</p>
       }
       @if (loading() || checking()) {
         <app-loading />
@@ -60,68 +53,6 @@
                 }"
               />
             </div>
-          }
-          @if (!context().actuacionId && !context().person) {
-            @if (page()) {
-              <fieldset class="scope-options">
-                <legend>Alcance de la actuación</legend>
-                <label [class.chosen]="!individualMode()">
-                  <input
-                    type="radio"
-                    name="actuation-mode"
-                    [checked]="!individualMode()"
-                    (change)="setIndividual(false)"
-                  />
-                  General · Todo el expediente
-                </label>
-                <label [class.chosen]="individualMode()">
-                  <input
-                    type="radio"
-                    name="actuation-mode"
-                    [checked]="individualMode()"
-                    (change)="setIndividual(true)"
-                  />
-                  Individual · Un demandado
-                </label>
-              </fieldset>
-              @if (individualMode()) {
-                <label for="actuation-scope">Demandado *</label>
-                <select
-                  id="actuation-scope"
-                  formControlName="demandadoId"
-                  aria-required="true"
-                  [attr.aria-describedby]="error() ? 'actuation-feedback' : null"
-                >
-                  <option [ngValue]="null">Seleccione un demandado</option>
-                  @for (p of context().people ?? []; track p.id) {
-                    @if (p.casoId === context().caso.id) {
-                      <option [ngValue]="p.id">{{ p.nombre }} · ID {{ p.id }}</option>
-                    }
-                  }
-                </select>
-                @if (!context().people?.length) {
-                  <p role="status">No hay demandados disponibles para el alcance individual.</p>
-                }
-              } @else {
-                <p class="scope-note">
-                  La actuación se incluirá en el historial general y en las fichas de los demandados
-                  del expediente.
-                </p>
-              }
-            } @else {
-              <label for="actuation-scope">Alcance</label>
-              <select id="actuation-scope" formControlName="demandadoId">
-                <option [ngValue]="null">General del expediente</option>
-                @for (p of context().people ?? []; track p.id) {
-                  @if (p.casoId === context().caso.id) {
-                    <option [ngValue]="p.id">Individual · {{ p.nombre }} · ID {{ p.id }}</option>
-                  }
-                }
-              </select>
-            }
-            @if (context().people === null) {
-              <p>No se pudieron obtener los demandados. Solo está disponible el alcance general.</p>
-            }
           }
           @if (!page()) {
             <app-form-field

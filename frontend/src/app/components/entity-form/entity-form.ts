@@ -9,6 +9,7 @@ import {
 } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Feature, Field, Option, Value } from '../../core/models/prototype';
+import { money } from '../../core/models/importe';
 import { MockStore } from '../../core/services/mock-store';
 import { PageHeader } from '../page-header/page-header';
 import { FormField } from '../form-field/form-field';
@@ -81,15 +82,11 @@ export class EntityForm {
       if (f.min !== undefined) validators.push(Validators.min(f.min));
       if (f.type === 'email') validators.push(Validators.email);
       if (f.type === 'number')
-        validators.push((c) =>
-          c.value === null ||
-          c.value === '' ||
-          (f.step === 1
-            ? Number.isInteger(Number(c.value))
-            : /^-?\d{1,10}(\.\d{1,2})?$/.test(String(c.value)))
+        validators.push(f.step === 1
+          ? (c) => c.value === null || c.value === '' || Number.isInteger(Number(c.value))
             ? null
-            : { [f.step === 1 ? 'integer' : 'money']: true },
-        );
+            : { integer: true }
+          : money(true));
       let value: Value = this.existing?.[f.key] ?? (f.type === 'checkbox' ? false : null);
       if (f.key === 'casoId' && !this.id)
         value = Number(this.route.snapshot.queryParamMap.get('casoId')) || null;

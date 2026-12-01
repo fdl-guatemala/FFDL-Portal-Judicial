@@ -17,10 +17,10 @@ interface Configuracion {
   template: `
     <h1>Correlativos por sucursal</h1>
     <section class="form-card" aria-labelledby="config-title">
-      <h2 id="config-title">Configurar siguiente correlativo</h2>
+      <h2 id="config-title">Reservar numeración por sucursal</h2>
       <p>
-        Este cambio afecta solo los expedientes nuevos de la sucursal. No renumera expedientes
-        existentes.
+        Avance el contador para reservar un rango para importaciones históricas. Los expedientes
+        existentes conservan sus correlativos.
       </p>
       <app-message [text]="error()" [error]="true" />
       @if (success()) {
@@ -38,11 +38,11 @@ interface Configuracion {
       }
       @if (current()) {
         <form (submit)="$event.preventDefault(); confirm()" novalidate>
-          <label for="config-siguiente">Siguiente correlativo</label>
+          <label for="config-siguiente">Nuevo inicio de la numeración ordinaria</label>
           <input
             id="config-siguiente"
             type="number"
-            min="1"
+            [min]="current()?.siguiente ?? 1"
             max="2147483647"
             step="1"
             [value]="next()"
@@ -50,9 +50,8 @@ interface Configuracion {
             (input)="value($event)"
           />
           <p>
-            Revise los correlativos históricos y de prueba antes de confirmar. La asignación
-            automática busca el primer número libre desde el configurado. No se puede configurar
-            expresamente un número ocupado.
+            La numeración puede avanzar a un número libre. El servidor seguirá asignando
+            el primer correlativo disponible en cada alta.
           </p>
           <button type="submit" [disabled]="saving() || !allowed()">
             {{ saving() ? 'Guardando…' : 'Revisar cambio' }}
@@ -210,6 +209,10 @@ export class Correlativos {
     if (!this.allowed() || this.saving() || !current || !id) return;
     if (!next || !Number.isInteger(next) || next < 1 || next > 2147483647) {
       this.error.set('Ingrese un entero entre 1 y 2147483647.');
+      return;
+    }
+    if (next < current.siguiente) {
+      this.error.set('La numeración solo puede avanzar.');
       return;
     }
     this.pending = { id, next, anterior: current.siguiente };

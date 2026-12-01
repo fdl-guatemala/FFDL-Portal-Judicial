@@ -1,5 +1,11 @@
 import { Registro } from './registro';
 import { RegistroRespuesta } from '../../../core/models/registro-api';
+import { of } from 'rxjs';
+
+export const consultaExpedientesVacia = {
+  pagina: () => of({ filas: [], total: 0, pagina: 1, hayRegistros: false }),
+  filtros: () => of({ sucursalId: [], estadoId: [], tipoJuicioId: [] }),
+};
 
 export const catalogueFixture = {
   juzgadoId: [],
@@ -52,10 +58,10 @@ export const registrationFixture: RegistroRespuesta = {
       gastosAdministrativos: 20,
       mora: 5,
       saldoSistema: 125,
-      gastosCobranza: 10,
-      costasProcesales: 13.5,
+      gastosCobranza: 350,
+      costasProcesales: 500,
       edictos: 3,
-      totalCobrar: 151.5,
+      totalCobrar: 978,
       origenDatos: null,
       referenciaOrigen: null,
       version: 0,
@@ -74,7 +80,6 @@ export function fillRegistration(component: Registro) {
     capital: '100.00',
     gastosAdministrativos: '20',
     mora: '5',
-    gastosCobranza: '10',
     edictos: '3',
   });
 }

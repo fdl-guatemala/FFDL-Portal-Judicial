@@ -1,9 +1,13 @@
 package com.ffdl.webjudicial.reportes.service;
 
+import com.ffdl.webjudicial.casos.dto.CasoDto;
+import com.ffdl.webjudicial.casos.service.CasoService;
+import com.ffdl.webjudicial.demandados.service.DemandadoService;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.lang.management.ManagementFactory;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
@@ -12,6 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.ss.usermodel.CellType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -34,6 +39,8 @@ import static org.mockito.Mockito.doAnswer;
 @SpringBootTest
 class ExportacionConsolidadaPostgresTests {
     @Autowired ExportacionReportes exportaciones;
+    @Autowired CasoService casos;
+    @Autowired DemandadoService demandados;
     @Autowired PlatformTransactionManager manager;
     @MockitoSpyBean NamedParameterJdbcTemplate jdbc;
 
@@ -49,6 +56,8 @@ class ExportacionConsolidadaPostgresTests {
             var datos = jdbc.getJdbcTemplate();
             String patron = prefijoSintetico + "%";
             datos.update("delete from auditoria_exportaciones_reportes where actor_id = ?", actorSintetico);
+            datos.update("delete from auditoria where usuario_id = ? and accion in ('ENTREGAR_REPORTE', 'FALLAR_ENTREGA')",
+                    actorSintetico);
             datos.update("delete from documentos where subido_por = ?", actorSintetico);
             datos.update("""
                     delete from demandados d using casos c, sucursales s
@@ -107,6 +116,64 @@ class ExportacionConsolidadaPostgresTests {
         try (var libro = new XSSFWorkbook(new ByteArrayInputStream(salida.toByteArray()))) {
             assertThat(libro.getSheetAt(0).getRow(1).getCell(0).getStringCellValue()).isEqualTo("Anterior");
             assertThat(libro.getSheetAt(1).getRow(1).getCell(0).getStringCellValue()).isEqualTo("Anterior");
+        }
+    }
+
+    @Test
+    void fichaResumenYExcelCompartenElTotalSinSumarImportesParciales() throws Exception {
+        var datos = jdbc.getJdbcTemplate();
+        assertThat(datos.queryForObject("select current_database()", String.class)).isEqualTo("webjudicial_test");
+        var actor = datos.queryForObject("""
+                insert into usuarios(nombre, correo, contrasena_hash, rol_id)
+                select 'Actor AT2', 'finanzas-at2@example.test', 'sin-login', id
+                from roles where nombre = 'Admin' returning id
+                """, Integer.class);
+        autenticar(actor, "AT2-TOTAL");
+        int sucursal = datos.queryForObject("""
+                insert into sucursales(codigo,nombre) values ('AT2-TOTAL','Importes AT2') returning id
+                """, Integer.class);
+        datos.update("insert into casos(sucursal_id,correlativo) values (?,1),(?,2),(?,3)", sucursal, sucursal, sucursal);
+        var ids = datos.queryForList("select id from casos where sucursal_id=? order by correlativo", Integer.class, sucursal);
+        int historico = datos.queryForObject("""
+                insert into demandados(caso_id,nombre,monto_demanda,capital,saldo_sistema,costas_procesales)
+                values (?,'Histórico',1000,100,777,33) returning id
+                """, Integer.class, ids.get(0));
+        datos.update("""
+                insert into demandados(caso_id,nombre,saldo_sistema,costas_procesales)
+                values (?,'Segundo',40,10),(?,'Conocido',40,10),(?,'Desconocido',null,10)
+                """, ids.get(0), ids.get(1), ids.get(1));
+
+        var ficha = demandados.obtener(historico);
+        assertThat(ficha.montoDemanda()).isEqualByComparingTo("1000");
+        assertThat(ficha.totalCobrar()).isEqualByComparingTo("810");
+        assertThat(casos.listar().stream().filter(c -> c.sucursalId().equals(sucursal)))
+                .extracting(CasoDto::totalACobrar)
+                .containsExactly(new BigDecimal("860.00"), null, new BigDecimal("0.00"));
+
+        var salida = new ByteArrayOutputStream();
+        exportaciones.exportar(json.readTree("""
+                {"hojas":[
+                  {"entidad":"expedientes","columnas":["correlativo","totalACobrar"],
+                   "filtros":[{"campo":"sucursal","operador":"eq","valor":"AT2-TOTAL"}],
+                   "orden":[{"campo":"correlativo","direccion":"asc"}]},
+                  {"modo":"consolidada","entidad":"demandados",
+                   "columnas":["demandado.nombre","demandado.totalCobrar","expediente.totalACobrar"],
+                   "filtros":[{"campo":"sucursal","operador":"eq","valor":"AT2-TOTAL"}],
+                   "orden":[{"campo":"correlativo","direccion":"asc"},{"campo":"demandado.nombre","direccion":"asc"}]}
+                ]}
+                """), bytes -> salida);
+        try (var libro = new XSSFWorkbook(new ByteArrayInputStream(salida.toByteArray()))) {
+            var expedientes = libro.getSheetAt(0);
+            assertThat(expedientes.getRow(1).getCell(1).getNumericCellValue()).isEqualTo(860);
+            assertThat(expedientes.getRow(2).getCell(1).getCellType()).isEqualTo(CellType.BLANK);
+            assertThat(expedientes.getRow(3).getCell(1).getNumericCellValue()).isZero();
+            var personas = libro.getSheetAt(1);
+            assertThat(personas.getRow(1).getCell(1).getNumericCellValue()).isEqualTo(810);
+            assertThat(personas.getRow(1).getCell(2).getNumericCellValue()).isEqualTo(860);
+            assertThat(personas.getRow(3).getCell(1).getNumericCellValue()).isEqualTo(50);
+            assertThat(personas.getRow(3).getCell(2).getCellType()).isEqualTo(CellType.BLANK);
+            assertThat(personas.getRow(4).getCell(1).getCellType()).isEqualTo(CellType.BLANK);
+            assertThat(personas.getRow(4).getCell(2).getCellType()).isEqualTo(CellType.BLANK);
         }
     }
 

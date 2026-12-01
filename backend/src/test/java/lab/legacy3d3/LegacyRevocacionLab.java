@@ -1,6 +1,7 @@
 package lab.legacy3d3;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import com.ffdl.webjudicial.legacy.config.LegacyPreparacionConexionConfig;
@@ -21,8 +22,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 import org.aopalliance.intercept.MethodInterceptor;
@@ -77,18 +80,7 @@ final class LegacyRevocacionLab {
             if (control == null) return invocacion.proceed();
             solicitud.set(control);
             try {
-                var guardado = (LegacyPreparacionService.Guardado) invocacion.proceed();
-                if (control.punto == Punto.ANTES_COMMIT) {
-                    assertThat(control.lecturas).isEqualTo(3);
-                    assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
-                    control.guardado = guardado;
-                    control.fechas = fechas(financiero, guardado.loteId());
-                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                        @Override public void beforeCommit(boolean readOnly) { control.pausar(); }
-                        @Override public void afterCommit() { control.confirmado.countDown(); }
-                    });
-                }
-                return guardado;
+                return invocacion.proceed();
             } finally {
                 solicitud.remove();
             }
@@ -96,12 +88,22 @@ final class LegacyRevocacionLab {
         var acceso = (Advised) contexto.getBean(LegacyPreparacionAcceso.class);
         dentroDeLaTransaccion(acceso, invocacion -> {
             Control control = solicitud.get();
-            if (control != null && invocacion.getMethod().getName().equals("exigirAdminReal")
-                    && ++control.lecturas == 3 && control.punto == Punto.ULTIMA_LECTURA) {
-                assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
-                control.pausar();
+            if (control == null || !invocacion.getMethod().getName().equals("exigirAdminParaConfirmar"))
+                return invocacion.proceed();
+            if (control.punto == Punto.ULTIMA_LECTURA) control.pausar();
+            var resultado = invocacion.proceed();
+            if (control.punto == Punto.ANTES_COMMIT) {
+                assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+                control.lote = financiero.queryForObject("""
+                        select id from public.legacy_lote where propietario_id=? order by creado_en desc limit 1
+                        """, UUID.class, invocacion.getArguments()[0]);
+                control.fechas = fechas(financiero, control.lote);
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void beforeCommit(boolean readOnly) { control.pausar(); }
+                    @Override public void afterCommit() { control.confirmado.countDown(); }
+                });
             }
-            return invocacion.proceed();
+            return resultado;
         });
     }
 
@@ -121,8 +123,8 @@ final class LegacyRevocacionLab {
         try (HttpClient http = HttpClient.newBuilder().connectTimeout(LIMITE).build()) {
             rechazoPrevio(http, actor);
             rechazoDuranteEspera(http, actor);
-            rechazoEnUltimaLectura(http);
-            confirmaTrasRevocacion(http, actor);
+            rechazoEnUltimaLectura(http, actor);
+            serializaRevocacionYLogout(http, actor);
         } finally {
             activar(actor, true);
         }
@@ -181,24 +183,25 @@ final class LegacyRevocacionLab {
         }
     }
 
-    private void rechazoEnUltimaLectura(HttpClient http) throws Exception {
+    private void rechazoEnUltimaLectura(HttpClient http, int actor) throws Exception {
         var sesion = iniciarSesion(http);
         String vista = vista(http, sesion, excel("ULTIMA"));
         var base = conteos();
         try (var control = preparar(Punto.ULTIMA_LECTURA)) {
             var pendiente = guardarAsync(http, sesion, vista);
             esperar(control.listo);
-            var logout = enviar(http, peticion(AUTH + "/logout", sesion).POST(HttpRequest.BodyPublishers.noBody()));
-            assertThat(logout.statusCode()).isEqualTo(204);
+            activar(actor, false);
             control.liberar.countDown();
             int codigo = pendiente.get(LIMITE.toSeconds(), TimeUnit.SECONDS).statusCode();
             assertThat(codigo).isIn(401, 403);
             assertThat(conteos()).isEqualTo(base);
-            System.out.printf("3E.3 control de última lectura: logout real 204, POST %d, rollback de seis tablas.%n", codigo);
+            System.out.printf("AT7 revocación antes del cerco: POST %d, rollback de seis tablas.%n", codigo);
+        } finally {
+            activar(actor, true);
         }
     }
 
-    private void confirmaTrasRevocacion(HttpClient http, int actor) throws Exception {
+    private void serializaRevocacionYLogout(HttpClient http, int actor) throws Exception {
         var sesion = iniciarSesion(http);
         byte[] archivo = excel("POLITICA-A");
         String vista = vista(http, sesion, archivo);
@@ -207,23 +210,34 @@ final class LegacyRevocacionLab {
         try (var control = preparar(Punto.ANTES_COMMIT)) {
             var pendiente = guardarAsync(http, sesion, vista);
             esperar(control.listo);
-            UUID lote = control.guardado.loteId();
-            assertThat(control.guardado.nuevo()).isTrue();
+            UUID lote = control.lote;
             assertThat(conteos()).isEqualTo(base);
             System.out.println("3E.3 orden 1: última lectura JPA superada; barrera antes del COMMIT JDBC.");
 
-            activar(actor, false);
-            assertThat(fixture.queryForObject("SELECT activo FROM public.usuarios WHERE id=?", Boolean.class, actor)).isFalse();
+            var revocacion = CompletableFuture.runAsync(() -> activar(actor, false, "10s"));
+            await().atMost(LIMITE).until(() -> Boolean.TRUE.equals(fixture.queryForObject("""
+                    select exists(select from pg_stat_activity where datname=current_database()
+                        and wait_event_type='Lock' and query like 'UPDATE public.usuarios SET activo=%'
+                        and cardinality(pg_blocking_pids(pid))>0)
+                    """, Boolean.class)));
+            var logout = http.sendAsync(peticion(AUTH + "/logout", sesion)
+                    .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(fixture.queryForObject("SELECT activo FROM public.usuarios WHERE id=?", Boolean.class, actor)).isTrue();
             assertThat(conteos()).isEqualTo(base);
             assertThat(control.confirmado.getCount()).isOne();
             assertThat(pendiente).isNotDone();
-            System.out.println("3E.3 orden 2: desactivación confirmada y visible en otra conexión; lote aún invisible.");
+            assertThat(revocacion).isNotDone();
+            assertThatThrownBy(() -> logout.get(150, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            System.out.println("AT7 desactivación esperando bloqueo del usuario con lote aún invisible.");
 
             control.liberar.countDown();
             esperar(control.confirmado);
             var respuesta = pendiente.get(LIMITE.toSeconds(), TimeUnit.SECONDS);
             assertThat(respuesta.statusCode()).isEqualTo(201);
             assertThat(doc(respuesta).path("loteId").asString()).isEqualTo(lote.toString());
+            revocacion.get(LIMITE.toSeconds(), TimeUnit.SECONDS);
+            assertThat(logout.get(LIMITE.toSeconds(), TimeUnit.SECONDS).statusCode()).isEqualTo(204);
+            assertThat(fixture.queryForObject("SELECT activo FROM public.usuarios WHERE id=?", Boolean.class, actor)).isFalse();
             verificarGuardado(actor, lote, control.fechas, base, traza);
             System.out.println("3E.3 orden 3: COMMIT financiero confirmado; HTTP 201, un lote y un evento.");
 
@@ -233,6 +247,7 @@ final class LegacyRevocacionLab {
 
             var trasConfirmar = conteos();
             activar(actor, true);
+            assertThat(enviar(http, peticion(API, sesion).GET()).statusCode()).isEqualTo(401);
             var nueva = iniciarSesion(http);
             var repetido = guardar(http, nueva, vista(http, nueva, archivo));
             assertThat(repetido.statusCode()).isEqualTo(200);
@@ -266,11 +281,15 @@ final class LegacyRevocacionLab {
     }
 
     private void activar(int actor, boolean activo) {
+        activar(actor, activo, "1s");
+    }
+
+    private void activar(int actor, boolean activo, String espera) {
         var aparte = new TransactionTemplate(transaccionFixture.getTransactionManager());
         aparte.setPropagationBehaviorName("PROPAGATION_REQUIRES_NEW");
         aparte.executeWithoutResult(tx -> {
-            fixture.execute("SET LOCAL lock_timeout='1s'");
-            fixture.execute("SET LOCAL statement_timeout='2s'");
+            fixture.queryForObject("SELECT set_config('lock_timeout', ?, true)", String.class, espera);
+            fixture.execute("SET LOCAL statement_timeout='12s'");
             assertThat(fixture.update("UPDATE public.usuarios SET activo=? WHERE id=?", activo, actor)).isOne();
         });
     }
@@ -382,8 +401,7 @@ final class LegacyRevocacionLab {
         private final CountDownLatch listo = new CountDownLatch(1);
         private final CountDownLatch liberar = new CountDownLatch(1);
         private final CountDownLatch confirmado = new CountDownLatch(1);
-        private int lecturas;
-        private LegacyPreparacionService.Guardado guardado;
+        private UUID lote;
         private List<OffsetDateTime> fechas;
 
         private Control(Punto punto) { this.punto = punto; }

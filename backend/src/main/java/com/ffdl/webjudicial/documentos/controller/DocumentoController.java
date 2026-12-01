@@ -1,5 +1,6 @@
 package com.ffdl.webjudicial.documentos.controller;
 
+import com.ffdl.webjudicial.documentos.dto.DocumentoActualizacionDto;
 import com.ffdl.webjudicial.documentos.dto.DocumentoDto;
 import com.ffdl.webjudicial.documentos.service.DocumentoService;
 import jakarta.validation.Valid;
@@ -43,26 +44,27 @@ public class DocumentoController {
 
     @GetMapping("/{id}/descargar")
     public ResponseEntity<Resource> descargar(@PathVariable Integer id) {
-        var archivo = service.archivo(id);
-        return ResponseEntity.ok()
-                .contentType(archivo.mediaType())
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(archivo.nombre(), StandardCharsets.UTF_8).build().toString())
-                .body(archivo.recurso());
+        return responderArchivo(id, false);
     }
 
     @GetMapping("/{id}/ver")
     public ResponseEntity<Resource> ver(@PathVariable Integer id) {
+        return responderArchivo(id, true);
+    }
+
+    private ResponseEntity<Resource> responderArchivo(Integer id, boolean previsualizar) {
         var archivo = service.archivo(id);
+        var disposicion = previsualizar && !MediaType.APPLICATION_OCTET_STREAM.equals(archivo.mediaType())
+                ? ContentDisposition.inline() : ContentDisposition.attachment();
         return ResponseEntity.ok()
                 .contentType(archivo.mediaType())
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.inline().filename(archivo.nombre(), StandardCharsets.UTF_8).build().toString())
+                        disposicion.filename(archivo.nombre(), StandardCharsets.UTF_8).build().toString())
                 .body(archivo.recurso());
     }
 
     @PutMapping("/{id}")
-    public DocumentoDto actualizar(@PathVariable Integer id, @Valid @RequestBody DocumentoDto dto) {
+    public DocumentoDto actualizar(@PathVariable Integer id, @Valid @RequestBody DocumentoActualizacionDto dto) {
         return service.actualizar(id, dto);
     }
 

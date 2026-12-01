@@ -9,12 +9,11 @@ import {
   catchError,
   defer,
   finalize,
-  forkJoin,
   map,
   of,
   switchMap,
 } from 'rxjs';
-import { ApiError } from '../../../core/http/api-error';
+import { ApiError, isUncertainWrite } from '../../../core/http/api-error';
 import { CasoDto, DemandadoDto, GrupoDto } from '../../../core/models/expediente-api';
 import { CasoActualizacion, DemandadoActualizacion } from '../../../core/models/edicion-api';
 import { FichaApi } from '../../../core/services/ficha-api';
@@ -37,8 +36,8 @@ import {
   fillCase,
   fillPerson,
   personUpdate,
-  validVersion,
 } from './edicion-form';
+import { validVersion } from '../../../core/models/version';
 
 type Catalogs = ReturnType<RegistroCatalogos['load']> extends Observable<infer T> ? T : never;
 export interface EditRecord {
@@ -114,15 +113,15 @@ export class RecordEditor {
   readonly currentCaseFields = [...this.general, ...this.flags];
   readonly personFields = defendantFields.filter((f) => ['nombre'].includes(f.key));
   montoPreview() {
+    const person = this.record()?.person;
     return this.financial()
-      ? montoCalculado(this.personValues())
-      : String(this.record()?.person?.montoDemanda ?? 'Desconocido');
+      ? montoCalculado({ ...this.personValues(), gastosCobranza: person?.gastosCobranza })
+      : String(person?.montoDemanda ?? 'Desconocido');
   }
   readonly baseFields = defendantFields.filter((f) => baseKeys.some((key) => key === f.key));
-  readonly confirm = viewChild.required<ConfirmDialog>('confirm');
+  readonly confirm = viewChild<ConfirmDialog>('confirm');
   readonly dialogTitle = signal('');
   readonly dialogMessage = signal('');
-  private resolveDialog: ((answer: boolean) => void) | null = null;
   private activeWrite?: Subscription;
   private activeRead?: Subscription;
   private initialValues = '';
@@ -154,25 +153,11 @@ export class RecordEditor {
               this.error.set('Acceso no autorizado o identificador inválido.');
               return EMPTY;
             }
-            const root: Observable<{ caso: CasoDto; person: DemandadoDto | null }> = this.individual
-              ? this.api.demandado(Number(id)).pipe(
-                  switchMap((person) => {
-                    if (
-                      person.id !== Number(id) ||
-                      (parent !== null && person.casoId !== Number(parent))
-                    )
-                      throw new Error('El demandado no pertenece al caso indicado.');
-                    return this.api.caso(person.casoId).pipe(map((caso) => ({ caso, person })));
-                  }),
-                )
-              : this.api.caso(Number(id)).pipe(map((caso) => ({ caso, person: null })));
-            return root.pipe(
+            return this.api.expediente(Number(id), this.individual, parent === null ? null : Number(parent), {
+              global: scope.global,
+              sucursalId: scope.user.sucursalId,
+            }).pipe(
               switchMap(({ caso, person }) => {
-                if (
-                  caso.id !== (person?.casoId ?? Number(id)) ||
-                  (!scope.global && caso.sucursalId !== scope.user.sucursalId)
-                )
-                  throw new Error('El expediente no está disponible para su sucursal.');
                 if (!validVersion(caso.version) || (person && !validVersion(person.version)))
                   throw new Error('La versión recibida no es válida. Vuelva a consultar.');
                 // Legacy defendant URLs resolve exclusively through real GETs, then canonicalize.
@@ -183,13 +168,10 @@ export class RecordEditor {
                   );
                   return EMPTY;
                 }
-                const catalogs = person
-                  ? of({ catalogos: null as Catalogs | null, grupos: [] as GrupoDto[] })
-                  : forkJoin({
-                      catalogos: this.catalogs.load(scope.global, scope.user.sucursalId),
-                      grupos: of([] as GrupoDto[]),
-                    });
-                return catalogs.pipe(map(({ catalogos, grupos }) => ({ caso, person, catalogos, grupos })));
+                const catalogos: Observable<Catalogs | null> = person
+                  ? of(null)
+                  : this.catalogs.load(scope.global, scope.user.sucursalId);
+                return catalogos.pipe(map((datos) => ({ caso, person, catalogos: datos, grupos: [] })));
               }),
               map((data) => ({ scope, data })),
               catchError((e: unknown) => {
@@ -212,9 +194,6 @@ export class RecordEditor {
     this.destroy.onDestroy(() => {
       this.activeWrite?.unsubscribe();
       this.activeRead?.unsubscribe();
-      const resolve = this.resolveDialog;
-      this.resolveDialog = null;
-      resolve?.(false);
       this.loaded.set(null);
       this.server.set(null);
       this.caseForm.reset();
@@ -284,21 +263,14 @@ export class RecordEditor {
         : 'No se pudo completar la operación.';
   }
   private ask(title: string, message: string): Promise<boolean> {
-    if (this.resolveDialog) return Promise.resolve(false);
+    const dialog = this.confirm();
+    if (!dialog || dialog.awaitingAnswer) return Promise.resolve(false);
     this.dialogTitle.set(title);
     this.dialogMessage.set(message);
-    return new Promise((resolve) => {
-      this.resolveDialog = resolve;
-      this.confirm().open();
-    });
+    return dialog.ask();
   }
   answer(accepted: boolean) {
-    const resolve = this.resolveDialog;
-    this.resolveDialog = null;
-    if (resolve) {
-      this.confirm().dialog().nativeElement.close();
-      resolve(accepted);
-    }
+    this.confirm()?.answer(accepted);
   }
   canLeave(): boolean | Promise<boolean> {
     if (!this.record() || !this.scope().allowed) return true; // Mandatory logout must never be blocked.
@@ -307,7 +279,7 @@ export class RecordEditor {
       this.error.set('Espere la respuesta del guardado antes de salir.');
       return false;
     }
-    if (this.success() || !this.hasChanges()) return true;
+    if (!this.hasChanges()) return true;
     return this.ask(
       'Descartar cambios locales',
       'Tiene cambios sin guardar. Si continúa, se descartarán. ¿Desea salir?',
@@ -345,7 +317,7 @@ export class RecordEditor {
       if (
         !(await this.ask(
           'Descartar cambios financieros',
-          'Se restaurarán las seis conceptos originales. Sus otros cambios se conservarán. ¿Desea continuar?',
+          'Se restaurarán los importes editables originales. Sus otros cambios se conservarán. ¿Desea continuar?',
         ))
       )
         return;
@@ -401,7 +373,7 @@ export class RecordEditor {
   async requestSave() {
     const data = this.record(),
       scope = this.scope();
-    if (!data || this.blocked() || this.resolveDialog || !this.hasChanges()) return;
+    if (!data || this.blocked() || this.confirm()?.awaitingAnswer || !this.hasChanges()) return;
     const form = data.person ? this.personForm : this.caseForm;
     form.markAllAsTouched();
     try {
@@ -478,7 +450,7 @@ export class RecordEditor {
               this.error.set(
                 'No se pudo guardar por un conflicto de versión o de integridad. Sus cambios locales se conservan. Consulte la información actual antes de continuar.',
               );
-            } else if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) {
+            } else if (isUncertainWrite(e)) {
               this.uncertain.set(true);
               this.error.set(
                 'No se pudo confirmar el resultado del guardado. Es posible que el servidor lo haya aplicado. Sus cambios se conservan; consulte los datos actuales antes de volver a guardar.',

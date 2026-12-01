@@ -206,6 +206,7 @@ public class HistoricalMigrationEngine {
                 .filter(issue -> "POSSIBLE_DUPLICATE_CONTENT_REQUIRES_REVIEW".equals(issue.code()) && issue.actionNumber() != null)
                 .map(Notice::actionNumber).collect(Collectors.toSet());
         Set<Integer> conflictingCases = conflictingCases(capture);
+        var existingCases = existingCases(file, capture.cases());
         for (var item : capture.cases()) {
             var issues = new ArrayList<String>();
             String key = origin(capture.sourceDigest(), "case", item.origin());
@@ -218,7 +219,8 @@ public class HistoricalMigrationEngine {
             var linked = new ArrayList<ActionInput>();
             var proof = proofs.get(key);
             List<HistoricalMigrationParties.Party> identified = List.of();
-            if (Boolean.TRUE.equals(sql.queryForObject("select exists(select 1 from historico7b.caso_importado where origen=?)", Boolean.class, key))) {
+            var existing = existingCases.get(key);
+            if (existing.imported()) {
                 status = "ALREADY_IMPORTED";
             } else {
                 if (stamp == null) issues.add("CATALOG_CONTINUITY_UNVERIFIED");
@@ -228,12 +230,10 @@ public class HistoricalMigrationEngine {
                         expedienteCounts.getOrDefault(item.branchId() + ":" + expediente, 0L) > 1 ||
                         procesoCounts.getOrDefault(item.branchId() + ":" + proceso, 0L) > 1) issues.add("SOURCE_DUPLICATE");
                 if (item.branchId() != null && number != null) {
-                    if (exists(item.branchId(), "correlativo", number)) issues.add("CORRELATIVE_CONFLICT");
-                    var next = sql.queryForList("select siguiente from public.correlativos_sucursal where sucursal_id=?",
-                            Long.class, item.branchId());
-                    if (next.size() != 1 || number >= next.getFirst()) issues.add("CORRELATIVE_RESERVATION_REQUIRED");
-                    if (expediente != null && exists(item.branchId(), "no_expediente", expediente)) issues.add("CASE_IDENTIFIER_CONFLICT");
-                    if (proceso != null && exists(item.branchId(), "no_proceso", proceso)) issues.add("PROCESS_IDENTIFIER_CONFLICT");
+                    if (existing.correlationConflict()) issues.add("CORRELATIVE_CONFLICT");
+                    if (existing.next() == null || number >= existing.next()) issues.add("CORRELATIVE_RESERVATION_REQUIRED");
+                    if (existing.fileConflict()) issues.add("CASE_IDENTIFIER_CONFLICT");
+                    if (existing.processConflict()) issues.add("PROCESS_IDENTIFIER_CONFLICT");
                 }
                 var distribution = fields == null ? null : fields.distribution();
                 if (proof != null && !HistoricalMigrationParties.matches(proof, stamp.generation(), item.branchId(), key, distribution)) {
@@ -380,9 +380,38 @@ public class HistoricalMigrationEngine {
                 """, (row, i) -> new ActionInput(item, key, row.getInt(1), row.getString(2)), key).stream().findFirst().orElse(null);
     }
 
-    private boolean exists(int branch, String column, Object value) {
-        return Boolean.TRUE.equals(sql.queryForObject("select exists(select 1 from public.casos where sucursal_id=? and " +
-                column + "=?)", Boolean.class, branch, value));
+    private record ExistingCase(boolean imported, Long next, boolean correlationConflict,
+                                boolean fileConflict, boolean processConflict) {}
+
+    private Map<String, ExistingCase> existingCases(String file, List<Case> cases) {
+        var result = new HashMap<String, ExistingCase>();
+        // Acota los parámetros por sentencia, también al recalcular el plan bajo bloqueo.
+        for (int offset = 0; offset < cases.size(); offset += 128) {
+            var batch = cases.subList(offset, Math.min(offset + 128, cases.size()));
+            var parameters = new ArrayList<Object>();
+            for (var item : batch) {
+                parameters.add(origin(file, "case", item.origin()));
+                parameters.add(item.branchId());
+                parameters.add(correlativo(item.correlativo()));
+                parameters.add(identifier(item.expediente()));
+                parameters.add(identifier(item.proceso()));
+            }
+            String values = String.join(",", java.util.Collections.nCopies(batch.size(), "(?::text,?::int,?::int,?::text,?::text)"));
+            sql.query("""
+                    with candidatos(origen,sucursal,correlativo,expediente,proceso) as (%s)
+                    select x.origen,
+                           exists(select 1 from historico7b.caso_importado i where i.origen=x.origen),
+                           s.siguiente,
+                           exists(select 1 from public.casos c where c.sucursal_id=x.sucursal and c.correlativo=x.correlativo),
+                           x.correlativo is not null and exists(select 1 from public.casos c where c.sucursal_id=x.sucursal and c.no_expediente=x.expediente),
+                           x.correlativo is not null and exists(select 1 from public.casos c where c.sucursal_id=x.sucursal and c.no_proceso=x.proceso)
+                    from candidatos x left join public.correlativos_sucursal s on s.sucursal_id=x.sucursal
+                    """.formatted("values " + values), row -> {
+                result.put(row.getString(1), new ExistingCase(row.getBoolean(2), row.getObject(3, Long.class),
+                        row.getBoolean(4), row.getBoolean(5), row.getBoolean(6)));
+            }, parameters.toArray());
+        }
+        return result;
     }
 
     private void write(Input unit, int execution) {

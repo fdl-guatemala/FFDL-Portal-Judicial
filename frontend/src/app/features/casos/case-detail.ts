@@ -13,7 +13,6 @@ import {
   of,
   startWith,
   switchMap,
-  throwError,
 } from 'rxjs';
 import { CasoDto, DemandadoDto } from '../../core/models/expediente-api';
 import { FichaApi } from '../../core/services/ficha-api';
@@ -77,7 +76,6 @@ export class CaseDetail {
       context: {
         caso: data.caso,
         person: data.person,
-        people: data.demandados.data,
         actuacionId,
       },
     });
@@ -199,25 +197,11 @@ export class CaseDetail {
               error: 'Identificador inválido o acceso no autorizado.',
             }),
           );
-        const root: Observable<{ caso: CasoDto; person: DemandadoDto | null }> = this.individual
-          ? this.api.demandado(Number(id)).pipe(
-              switchMap((person) => {
-                if (
-                  person.id !== Number(id) ||
-                  (parent !== null && person.casoId !== Number(parent))
-                )
-                  return throwError(() => new Error('Pertenencia inválida'));
-                return this.api.caso(person.casoId).pipe(map((caso) => ({ caso, person })));
-              }),
-            )
-          : this.api.caso(Number(id)).pipe(map((caso) => ({ caso, person: null })));
-        return root.pipe(
+        return this.api.expediente(Number(id), this.individual, parent === null ? null : Number(parent), {
+          global: scope.global,
+          sucursalId: scope.user.sucursalId,
+        }).pipe(
           switchMap(({ caso, person }) => {
-            if (
-              caso.id !== (person?.casoId ?? Number(id)) ||
-              (!scope.global && caso.sucursalId !== scope.user.sucursalId)
-            )
-              return throwError(() => new Error('Acceso inválido'));
             // No related requests before validating case and selected defendant.
             return combineLatest({
               catalogos: this.section('catalogos', () =>
@@ -383,7 +367,7 @@ export class CaseDetail {
     return key.endsWith('Id') ? 'ID ' + value : String(value);
   }
   scopeLabel(id: number | null) {
-    return id === null ? 'General del expediente' : 'Individual · demandado ID ' + id;
+    return id === null ? 'Del expediente' : 'Individual histórico · demandado ID ' + id;
   }
   count(id: number) {
     const s = this.state().data?.actuaciones;

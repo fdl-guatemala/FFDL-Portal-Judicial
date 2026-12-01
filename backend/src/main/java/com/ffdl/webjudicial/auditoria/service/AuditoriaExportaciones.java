@@ -12,6 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class AuditoriaExportaciones {
     public enum Resultado { GENERADO, RECHAZADO, ERROR }
+    public enum Entrega { ENTREGAR_REPORTE, DENEGAR_ENTREGA, FALLAR_ENTREGA }
     public record Hoja(String entidad, Integer filas, String modo, List<String> entidadesRelacionadas) {
         public Hoja {
             // Los eventos de R3 no guardaban modalidad ni entidades relacionadas.
@@ -38,13 +39,23 @@ public class AuditoriaExportaciones {
     }
 
     @Transactional(timeout = 5)
-    public void registrar(Actor actor, List<Hoja> hojas, Integer filas, Integer bytes, Resultado resultado) {
-        jdbc.update("""
+    public long registrar(Actor actor, List<Hoja> hojas, Integer filas, Integer bytes, Resultado resultado) {
+        return jdbc.queryForObject("""
                 insert into auditoria_exportaciones_reportes
                     (actor_id, rol, sucursal_id, hojas, filas, bytes, resultado)
                 values (?, ?, ?, cast(? as jsonb), ?, ?, ?)
-                """, actor.usuarioId(), actor.rol(), actor.sucursalId(), json.writeValueAsString(hojas),
+                returning id
+                """, Long.class, actor.usuarioId(), actor.rol(), actor.sucursalId(), json.writeValueAsString(hojas),
                 filas, bytes, resultado.name());
+    }
+
+    @Transactional(timeout = 5)
+    public void registrarEntrega(Actor actor, long exportacionId, Entrega accion) {
+        jdbc.update("""
+                insert into auditoria(usuario_id, accion, tabla, registro_id, valor_nuevo)
+                values (?, ?, 'usuarios', ?, jsonb_build_object(
+                    'exportacionId', cast(? as bigint), 'rol', cast(? as text), 'sucursalId', cast(? as int)))
+                """, actor.usuarioId(), accion.name(), actor.usuarioId(), exportacionId, actor.rol(), actor.sucursalId());
     }
 
     @Transactional(readOnly = true, timeout = 5)

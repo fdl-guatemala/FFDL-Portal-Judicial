@@ -12,6 +12,7 @@ import com.ffdl.webjudicial.auditoria.service.AuditoriaService;
 import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,13 +58,10 @@ public class ActuacionService {
     public ActuacionDto crear(ActuacionDto dto) {
         var alcance = acceso.escritura();
         relaciones.caso(dto.casoId(), alcance);
-        relaciones.demandado(dto.demandadoId(), dto.casoId(), alcance);
-        relaciones.protegerDemandados(dto.demandadoId());
         relaciones.protegerCasos(dto.casoId());
         alcance = acceso.escritura();
         relaciones.caso(dto.casoId(), alcance);
-        relaciones.demandado(dto.demandadoId(), dto.casoId(), alcance);
-        Actuacion actuacion = new Actuacion(dto.casoId(), dto.demandadoId(), dto.fecha(),
+        Actuacion actuacion = new Actuacion(dto.casoId(), null, dto.fecha(),
                 dto.descripcion(), alcance.usuarioId());
         repository.save(actuacion);
         registrar(alcance, "CREAR", actuacion, null);
@@ -76,18 +74,21 @@ public class ActuacionService {
         Actuacion actuacion = buscar(id, alcance);
         relaciones.protegerActuaciones(id);
         actuacion = buscar(id, alcance);
-        relaciones.caso(dto.casoId(), alcance);
-        relaciones.demandado(dto.demandadoId(), dto.casoId(), alcance);
-        relaciones.protegerDemandados(actuacion.getDemandadoId(), dto.demandadoId());
-        relaciones.protegerCasos(actuacion.getCasoId(), dto.casoId());
+        if (actuacion.getDemandadoId() != null)
+            relaciones.protegerDemandados(actuacion.getDemandadoId());
+        relaciones.protegerCasos(actuacion.getCasoId());
         alcance = acceso.escritura();
         actuacion = buscar(id, alcance);
-        relaciones.caso(dto.casoId(), alcance);
-        relaciones.demandado(dto.demandadoId(), dto.casoId(), alcance);
+        if (!Objects.equals(actuacion.getCasoId(), dto.casoId())) {
+            relaciones.caso(dto.casoId(), alcance);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La actuación conserva su expediente original");
+        }
         Versiones.exigir(dto.version(), actuacion.getVersion());
+        if (Objects.equals(actuacion.getFecha(), dto.fecha())
+                && Objects.equals(actuacion.getDescripcion(), dto.descripcion())) {
+            return toDto(actuacion);
+        }
         Map<String, Object> anterior = valores(actuacion);
-        actuacion.setCasoId(dto.casoId());
-        actuacion.setDemandadoId(dto.demandadoId());
         actuacion.setFecha(dto.fecha());
         actuacion.setDescripcion(dto.descripcion());
         repository.save(actuacion);

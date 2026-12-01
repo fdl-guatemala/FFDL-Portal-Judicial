@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LibroExcelTests {
     private static final LimitesReportes LIMITES = new LimitesReportes(
-            25_000, 50_000, 500_000, 20 * 1024 * 1024, 1, 1, 30, 16 * 1024 * 1024);
+            25_000, 50_000, 500_000, 20 * 1024 * 1024, 1, 30, 16 * 1024 * 1024);
 
     @Test
     void generaSinTemporalesYAplicaEstilos() throws Exception {
@@ -85,7 +85,7 @@ class LibroExcelTests {
 
     @Test
     void rechazaArchivoComprimidoAntesDeEntregarBytes() throws Exception {
-        var limite = new LimitesReportes(10, 10, 100, 128, 1, 1, 30, 8192);
+        var limite = new LimitesReportes(10, 10, 100, 128, 1, 30, 8192);
         try (var libro = new LibroExcel(new LimitesExportacion(limite))) {
             libro.hoja(consulta("grupos", "\"codigo\"")).terminar();
             assertThatThrownBy(() -> libro.serializar(limite))
@@ -103,7 +103,7 @@ class LibroExcelTests {
         } finally {
             Thread.interrupted();
         }
-        var corto = new LimitesExportacion(new LimitesReportes(1, 1, 1, 1, 1, 1, 1, 1));
+        var corto = new LimitesExportacion(new LimitesReportes(1, 1, 1, 1, 1, 1, 1));
         Thread.sleep(1050);
         rechaza(corto::plazo, "plazo");
     }

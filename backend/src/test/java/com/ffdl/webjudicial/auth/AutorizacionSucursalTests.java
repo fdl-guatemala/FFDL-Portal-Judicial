@@ -6,10 +6,12 @@ import com.ffdl.webjudicial.actuaciones.service.ActuacionService;
 import com.ffdl.webjudicial.casos.entity.Caso;
 import com.ffdl.webjudicial.casos.repository.CasoRepository;
 import com.ffdl.webjudicial.casos.service.CasoService;
+import com.ffdl.webjudicial.categoriasdocumentos.repository.CategoriaDocumentoRepository;
 import com.ffdl.webjudicial.demandados.entity.Demandado;
 import com.ffdl.webjudicial.demandados.repository.DemandadoRepository;
 import com.ffdl.webjudicial.demandados.service.DemandadoService;
 import com.ffdl.webjudicial.documentos.entity.Documento;
+import com.ffdl.webjudicial.documentos.dto.DocumentoActualizacionDto;
 import com.ffdl.webjudicial.documentos.repository.DocumentoRepository;
 import com.ffdl.webjudicial.documentos.service.DocumentoService;
 import com.ffdl.webjudicial.grupos.entity.Grupo;
@@ -21,10 +23,8 @@ import com.ffdl.webjudicial.sucursales.entity.Sucursal;
 import com.ffdl.webjudicial.sucursales.repository.SucursalRepository;
 import com.ffdl.webjudicial.usuarios.entity.Usuario;
 import com.ffdl.webjudicial.usuarios.repository.UsuarioRepository;
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -39,11 +39,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.*;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -52,6 +51,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static com.ffdl.webjudicial.support.DocumentoFixtures.CATEGORIA_OTRO;
+import static com.ffdl.webjudicial.support.DocumentoFixtures.pdf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -63,11 +64,7 @@ class AutorizacionSucursalTests {
     private static final String HASH = new BCryptPasswordEncoder().encode(UUID.randomUUID().toString());
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    @DynamicPropertySource
-    static void jwtSecret(DynamicPropertyRegistry registry) {
-        String secret = Base64.getEncoder().encodeToString(new SecureRandom().generateSeed(32));
-        registry.add("app.security.jwt.secret", () -> secret);
-    }
+    @Autowired JdbcTemplate jdbc;
 
     @Autowired MockMvc mvc;
     @Autowired com.ffdl.webjudicial.auth.service.SesionService sesiones;
@@ -87,6 +84,7 @@ class AutorizacionSucursalTests {
     @Autowired DemandadoRepository demandados;
     @Autowired ActuacionRepository actuaciones;
     @Autowired DocumentoRepository documentos;
+    @Autowired CategoriaDocumentoRepository categoriasDocumentos;
     @Autowired CasoService casoService;
     @Autowired GrupoService grupoService;
     @Autowired DemandadoService demandadoService;
@@ -151,20 +149,16 @@ class AutorizacionSucursalTests {
                         .content("{\"codigo\":\"no-permitido\"}"))
                 .andExpect(status().isForbidden());
         for (String modulo : List.of("demandados", "actuaciones", "documentos")) {
-            mvc.perform(post("/api/" + modulo).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
-                            .content(body(modulo, a)))
+            mvc.perform(crearModulo(modulo, a).session(session(token)).with(csrf().asHeader()))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("casoId").value(a.caso().getId()));
-            mvc.perform(post("/api/" + modulo).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
-                            .content(body(modulo, b)))
+            mvc.perform(crearModulo(modulo, b).session(session(token)).with(csrf().asHeader()))
                     .andExpect(status().isNotFound());
         }
-        assertThat(actuaciones.findByCasoIdOrderByFechaDescIdDesc(a.caso().getId()))
-                .filteredOn(actuacion -> !actuacion.getId().equals(a.actuacion().getId()))
-                .singleElement().satisfies(actuacion -> assertThat(actuacion.getUsuarioId()).isEqualTo(editor.getId()));
-        assertThat(documentos.findByCasoIdOrderBySubidoEnDescIdDesc(a.caso().getId()))
-                .filteredOn(documento -> !documento.getId().equals(a.documento().getId()))
-                .singleElement().satisfies(documento -> assertThat(documento.getSubidoPor()).isEqualTo(editor.getId()));
+        assertThat(jdbc.queryForList("select usuario_id from actuaciones where caso_id=? and id<>?",
+                Integer.class, a.caso().getId(), a.actuacion().getId())).containsExactly(editor.getId());
+        assertThat(jdbc.queryForList("select subido_por from documentos where caso_id=? and id<>?",
+                Integer.class, a.caso().getId(), a.documento().getId())).containsExactly(editor.getId());
     }
 
     @ParameterizedTest
@@ -278,7 +272,7 @@ class AutorizacionSucursalTests {
             assertThatThrownBy(() -> grupoService.actualizar(a.grupo().getId(), null)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> actuacionService.crear(null)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> actuacionService.actualizar(a.actuacion().getId(), null)).isInstanceOf(AccessDeniedException.class);
-            assertThatThrownBy(() -> documentoService.crear(null)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> documentoService.crear(null, null, null, null)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> documentoService.actualizar(a.documento().getId(), null)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> auditoriaService.crear(null)).isInstanceOf(AccessDeniedException.class);
     }
@@ -296,8 +290,10 @@ class AutorizacionSucursalTests {
             exigirNoEncontrado(() -> grupoService.actualizar(b.grupo().getId(), JSON.readValue(body("grupos", b), com.ffdl.webjudicial.grupos.dto.GrupoDto.class)));
             exigirNoEncontrado(() -> actuacionService.crear(JSON.readValue(body("actuaciones", b), com.ffdl.webjudicial.actuaciones.dto.ActuacionDto.class)));
             exigirNoEncontrado(() -> actuacionService.actualizar(b.actuacion().getId(), JSON.readValue(body("actuaciones", b), com.ffdl.webjudicial.actuaciones.dto.ActuacionDto.class)));
-            exigirNoEncontrado(() -> documentoService.crear(JSON.readValue(body("documentos", b), com.ffdl.webjudicial.documentos.dto.DocumentoDto.class)));
-            exigirNoEncontrado(() -> documentoService.actualizar(b.documento().getId(), JSON.readValue(body("documentos", b), com.ffdl.webjudicial.documentos.dto.DocumentoDto.class)));
+            exigirNoEncontrado(() -> documentoService.crear(pdf("Prueba.pdf"), b.caso().getId(),
+                    b.demandado().getId(), CATEGORIA_OTRO));
+            exigirNoEncontrado(() -> documentoService.actualizar(b.documento().getId(),
+                    JSON.readValue(body("documentos", b), DocumentoActualizacionDto.class)));
             exigirNoEncontrado(() -> registroService.vincular(b.caso().getId(), new com.ffdl.webjudicial.casos.dto.VincularGrupoDto(0L,
                     new com.ffdl.webjudicial.casos.dto.GrupoNuevoDto(null, "NUEVO", "Nuevo"))));
         } finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
@@ -317,7 +313,8 @@ class AutorizacionSucursalTests {
             demandadoService.actualizar(a.demandado().getId(), JSON.readValue(body("demandados", a), com.ffdl.webjudicial.demandados.dto.DemandadoDto.class));
             grupoService.actualizar(a.grupo().getId(), JSON.readValue(body("grupos", a), com.ffdl.webjudicial.grupos.dto.GrupoDto.class));
             actuacionService.actualizar(a.actuacion().getId(), JSON.readValue(body("actuaciones", a), com.ffdl.webjudicial.actuaciones.dto.ActuacionDto.class));
-            documentoService.actualizar(a.documento().getId(), JSON.readValue(body("documentos", a), com.ffdl.webjudicial.documentos.dto.DocumentoDto.class));
+            documentoService.actualizar(a.documento().getId(),
+                    JSON.readValue(body("documentos", a), DocumentoActualizacionDto.class));
             var entrada = registro(true, 2);
             ((tools.jackson.databind.node.ObjectNode) entrada.get("caso")).put("sucursalId", sucursalA.getId());
             var nuevo = registroService.registrar(JSON.treeToValue(entrada, com.ffdl.webjudicial.casos.dto.RegistroCompletoDto.class));
@@ -363,6 +360,40 @@ class AutorizacionSucursalTests {
     }
 
     @Test
+    void edicionDocumentoConservaElArchivoYNoPermiteAccederAlDeOtraSucursal() throws Exception {
+        var archivoPropio = pdf("Propio.pdf");
+        var propio = mvc.perform(multipart("/api/documentos").file(archivoPropio)
+                        .param("casoId", a.caso().getId().toString()).param("categoriaId", String.valueOf(CATEGORIA_OTRO))
+                        .session(session(token(admin))).with(csrf().asHeader()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        var ajeno = mvc.perform(subirDocumento(b.caso().getId(), b.demandado().getId())
+                        .session(session(token(admin))).with(csrf().asHeader()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        var original = JSON.readTree(propio);
+        var otro = JSON.readTree(ajeno);
+        var entrada = JSON.createObjectNode().put("casoId", a.caso().getId()).put("nombre", "Renombrado.pdf")
+                .put("categoriaId", CATEGORIA_OTRO).put("version", original.get("version").asLong())
+                .put("ruta", otro.get("ruta").asText()).put("tipo", "text/plain").put("tamanoBytes", 1)
+                .put("subidoPor", -1).put("subidoEn", "2000-01-01T00:00:00");
+        var sesion = session(token(usuario("Asistente", sucursalA)));
+        var pathPropio = "/api/documentos/" + original.get("id").asInt();
+        mvc.perform(put(pathPropio).session(sesion).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nombre").value("Renombrado.pdf"))
+                .andExpect(jsonPath("$.ruta").value(original.get("ruta").asText()))
+                .andExpect(jsonPath("$.tipo").value(MediaType.APPLICATION_PDF_VALUE))
+                .andExpect(jsonPath("$.tamanoBytes").value(archivoPropio.getSize()))
+                .andExpect(jsonPath("$.subidoPor").value(admin.getId()))
+                .andExpect(jsonPath("$.subidoEn").value(original.get("subidoEn").asText()));
+        mvc.perform(get(pathPropio + "/descargar").session(sesion))
+                .andExpect(status().isOk()).andExpect(content().bytes(archivoPropio.getBytes()));
+        for (String operacion : List.of("/ver", "/descargar")) {
+            mvc.perform(get("/api/documentos/" + otro.get("id").asInt() + operacion).session(sesion))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
     void grupoAjenoOHuerfanoNoSePuedeVincularNiModificar() throws Exception {
         String token = token(usuario("Asistente", sucursalA));
         for (Grupo grupo : List.of(b.grupo(), huerfano)) {
@@ -396,17 +427,10 @@ class AutorizacionSucursalTests {
         String token = token(usuario("Asesor legal", sucursalA));
         Caso otroCaso = casos.save(new Caso(sucursalA, 2, LocalDate.now()));
         otroCaso.setDemandaPresentada(false);
-        for (String modulo : List.of("actuaciones", "documentos")) {
-            var contenido = JSON.readTree(body(modulo, a));
-            var nodo = (tools.jackson.databind.node.ObjectNode) contenido;
-            nodo.put("casoId", otroCaso.getId());
-            mvc.perform(post("/api/" + modulo).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
-                            .content(JSON.writeValueAsString(nodo))).andExpect(status().isForbidden());
-            nodo.put("casoId", a.caso().getId());
-            nodo.put("demandadoId", b.demandado().getId());
-            mvc.perform(post("/api/" + modulo).session(session(token)).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
-                            .content(JSON.writeValueAsString(nodo))).andExpect(status().isNotFound());
-        }
+        mvc.perform(subirDocumento(otroCaso.getId(), a.demandado().getId())
+                .session(session(token)).with(csrf().asHeader())).andExpect(status().isForbidden());
+        mvc.perform(subirDocumento(a.caso().getId(), b.demandado().getId())
+                .session(session(token)).with(csrf().asHeader())).andExpect(status().isNotFound());
     }
 
     @Test
@@ -418,7 +442,7 @@ class AutorizacionSucursalTests {
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(
                                 Map.of("casoId", otroCaso.getId(), "nombre", "Prueba")))).andExpect(status().isConflict());
         Actuacion invalida = actuaciones.save(new Actuacion(a.caso().getId(), b.demandado().getId(), LocalDate.now(), "Prueba", admin.getId()));
-        Documento invalido = documentos.save(new Documento(a.caso().getId(), b.demandado().getId(), "Prueba", "/prueba", "application/pdf", 1, admin.getId()));
+        Documento invalido = documentoHistorico(a.caso().getId(), b.demandado().getId());
         mvc.perform(get("/api/actuaciones").session(session(token)).with(csrf().asHeader())).andExpect(jsonPath("$[*].id", not(hasItem(invalida.getId()))));
         mvc.perform(get("/api/documentos").session(session(token)).with(csrf().asHeader())).andExpect(jsonPath("$[*].id", not(hasItem(invalido.getId()))));
         mvc.perform(get("/api/actuaciones/" + invalida.getId()).session(session(token)).with(csrf().asHeader())).andExpect(status().isNotFound());
@@ -449,7 +473,7 @@ class AutorizacionSucursalTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"Admin", "Asistente", "Asesor legal"})
-    void casosAuditanCreacionYModificacionConActorJwtYTimestampDelServidor(String rol) throws Exception {
+    void casosAuditanCreacionYModificacionConActorDeSesionYTimestampDelServidor(String rol) throws Exception {
         Usuario actor = usuario(rol, sucursalA);
         var contenido = (tools.jackson.databind.node.ObjectNode) JSON.readTree(casoBody(sucursalA.getId(), null, 3));
         contenido.put("usuarioId", admin.getId()).put("actualizadoEn", "2000-01-01T00:00:00");
@@ -561,17 +585,18 @@ class AutorizacionSucursalTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"GENERAL", "INDIVIDUAL"})
+    @ValueSource(strings = {"SIN_DEMANDADO", "CON_DEMANDADO"})
     void registraYModificaActuacionesConAuditoriaSinAceptarAutorDelCliente(String tipo) throws Exception {
         Usuario editor = usuario("Asistente", sucursalA);
         var contenido = JSON.createObjectNode().put("casoId", a.caso().getId()).put("fecha", "2026-01-02")
                 .put("descripcion", "Creada").put("usuarioId", admin.getId());
-        if (tipo.equals("INDIVIDUAL")) contenido.put("demandadoId", a.demandado().getId());
+        if (tipo.equals("CON_DEMANDADO")) contenido.put("demandadoId", b.demandado().getId());
         String respuesta = mvc.perform(post("/api/actuaciones").session(session(token(editor))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.usuarioId").value(editor.getId()))
                 .andReturn().getResponse().getContentAsString();
         int id = JSON.readTree(respuesta).get("id").asInt();
+        assertThat(JSON.readTree(respuesta).get("demandadoId").isNull()).isTrue();
         contenido.put("descripcion", "Editada").put("version", JSON.readTree(respuesta).get("version").asLong());
         mvc.perform(put("/api/actuaciones/" + id).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(contenido)))
@@ -585,8 +610,49 @@ class AutorizacionSucursalTests {
         assertThat(edicion.getUsuario().getId()).isEqualTo(admin.getId());
         assertThat(edicion.getValorAnterior()).containsEntry("descripcion", "Creada");
         assertThat(edicion.getValorNuevo()).containsEntry("descripcion", "Editada");
-        assertThat(edicion.getValorNuevo().get("demandadoId"))
-                .isEqualTo(tipo.equals("INDIVIDUAL") ? a.demandado().getId() : null);
+        assertThat(edicion.getValorNuevo().get("demandadoId")).isNull();
+    }
+
+    @Test
+    void putDeActuacionSinCambiosConservaVersionAutorYAuditoria() throws Exception {
+        var original = a.actuacion();
+        var entrada = JSON.createObjectNode().put("casoId", original.getCasoId())
+                .putNull("demandadoId").put("fecha", original.getFecha().toString())
+                .put("descripcion", original.getDescripcion()).put("version", original.getVersion());
+        var sesion = session(token(usuario("Asistente", sucursalA)));
+        String ruta = "/api/actuaciones/" + original.getId();
+        mvc.perform(put(ruta).session(sesion).with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(original.getVersion()))
+                .andExpect(jsonPath("$.demandadoId").value(original.getDemandadoId()))
+                .andExpect(jsonPath("$.usuarioId").value(original.getUsuarioId()))
+                .andExpect(jsonPath("$.fecha").value(original.getFecha().toString()))
+                .andExpect(jsonPath("$.descripcion").value(original.getDescripcion()));
+        entrada.put("version", original.getVersion() + 1L);
+        mvc.perform(put(ruta).session(sesion).with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isConflict());
+        assertThat(auditoria.findByTablaAndRegistroIdOrderByFechaDesc("actuaciones", original.getId())).isEmpty();
+    }
+
+    @Test
+    void edicionHttpPreservaVinculoHistoricoYAutor() throws Exception {
+        var original = a.actuacion();
+        var entrada = JSON.createObjectNode().put("casoId", original.getCasoId())
+                .putNull("demandadoId").put("fecha", "2026-01-02")
+                .put("descripcion", "Edición histórica").put("version", original.getVersion());
+        mvc.perform(put("/api/actuaciones/" + original.getId())
+                        .session(session(token(usuario("Asistente", sucursalA)))).with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isOk()).andExpect(jsonPath("demandadoId").value(a.demandado().getId()))
+                .andExpect(jsonPath("usuarioId").value(original.getUsuarioId()))
+                .andExpect(jsonPath("fecha").value("2026-01-02"));
+        assertThat(auditoria.findByTablaAndRegistroIdOrderByFechaDesc("actuaciones", original.getId()))
+                .singleElement().satisfies(evento -> {
+                    assertThat(evento.getValorAnterior()).containsEntry("demandadoId", a.demandado().getId());
+                    assertThat(evento.getValorNuevo()).containsEntry("demandadoId", a.demandado().getId());
+                });
     }
 
     @Test
@@ -719,7 +785,7 @@ class AutorizacionSucursalTests {
             actuaciones.save(new Actuacion(a.caso().getId(), libre.getId(), LocalDate.now(), "Prueba", admin.getId()));
         }
         if (condicion.equals("documento")) {
-            documentos.save(new Documento(a.caso().getId(), libre.getId(), "Prueba", "/prueba", "application/pdf", 1, admin.getId()));
+            documentoHistorico(a.caso().getId(), libre.getId());
         }
         mvc.perform(put("/api/demandados/" + libre.getId()).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(
@@ -815,16 +881,18 @@ class AutorizacionSucursalTests {
         String respuesta = mvc.perform(post("/api/demandados").session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("saldoSistema").value(10.05))
-                .andExpect(jsonPath("costasProcesales").value(500)).andExpect(jsonPath("totalCobrar").value(512.05))
-                .andExpect(jsonPath("montoDemanda").value(512.05)).andReturn().getResponse().getContentAsString();
+                .andExpect(jsonPath("gastosCobranza").value(350))
+                .andExpect(jsonPath("costasProcesales").value(500)).andExpect(jsonPath("totalCobrar").value(862.05))
+                .andExpect(jsonPath("montoDemanda").value(862.05)).andReturn().getResponse().getContentAsString();
         int id = JSON.readTree(respuesta).get("id").asInt();
-        entrada.put("capital", 100).put("version", 0);
+        entrada.put("capital", 100).put("version", 0).put("gastosCobranza", "valor no monetario");
         mvc.perform(put("/api/demandados/" + id).session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isOk()).andExpect(jsonPath("saldoSistema").value(100))
-                .andExpect(jsonPath("costasProcesales").value(500)).andExpect(jsonPath("totalCobrar").value(602));
+                .andExpect(jsonPath("gastosCobranza").value(350))
+                .andExpect(jsonPath("costasProcesales").value(500)).andExpect(jsonPath("totalCobrar").value(952));
         mvc.perform(get("/api/demandados/" + id).session(session(autorizacion)).with(csrf().asHeader()))
-                .andExpect(status().isOk()).andExpect(jsonPath("totalCobrar").value(602));
+                .andExpect(status().isOk()).andExpect(jsonPath("totalCobrar").value(952));
         assertThat(demandados.findById(a.demandado().getId()).orElseThrow().getCapital()).isEqualByComparingTo("0");
         assertThat(demandados.findById(b.demandado().getId()).orElseThrow().getCapital()).isEqualByComparingTo("0");
     }
@@ -846,10 +914,11 @@ class AutorizacionSucursalTests {
         assertThat(a.demandado().getVersion()).isEqualTo(version);
         var entrada = JSON.createObjectNode().put("casoId", a.caso().getId()).put("nombre", "Solo nombre")
                 .put("capital", 100).put("version", version).put("saldoSistema", 1)
-                .put("origenDatos", "OTRO");
+                .put("origenDatos", "OTRO").put("gastosCobranza", 350);
         mvc.perform(put("/api/demandados/" + a.demandado().getId()).session(session(autorizacion)).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isOk()).andExpect(jsonPath("saldoSistema").value(777))
+                .andExpect(jsonPath("gastosCobranza").value(0))
                 .andExpect(jsonPath("costasProcesales").value(33)).andExpect(jsonPath("totalCobrar").value(810));
         entrada.put("capital", 200).put("version", a.demandado().getVersion());
         mvc.perform(put("/api/demandados/" + a.demandado().getId()).session(session(autorizacion)).with(csrf().asHeader())
@@ -887,7 +956,7 @@ class AutorizacionSucursalTests {
         // Ausencia o null no sustituyen silenciosamente la base histórica por cero.
         var entrada = JSON.createObjectNode().put("casoId", a.caso().getId()).put("nombre", "Editado")
                 .put("version", a.demandado().getVersion()).put("gastosAdministrativos", 20)
-                .put("mora", 5).put("gastosCobranza", 10).put("edictos", 3);
+                .put("mora", 5).put("gastosCobranza", 350).put("edictos", 3);
         if (nuloExplicito) entrada.putNull("capital");
         mvc.perform(put("/api/demandados/" + a.demandado().getId()).session(session(token(admin))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
@@ -897,6 +966,7 @@ class AutorizacionSucursalTests {
         demandados.flush();
         var guardado = demandados.findById(a.demandado().getId()).orElseThrow();
         assertThat(guardado.getCapital()).isEqualByComparingTo("100");
+        assertThat(guardado.getGastosCobranza()).isEqualByComparingTo("10");
         assertThat(guardado.getSaldoSistema()).isEqualByComparingTo("777");
         assertThat(guardado.getCostasProcesales()).isEqualByComparingTo("33");
     }
@@ -951,8 +1021,9 @@ class AutorizacionSucursalTests {
                 .andExpect(status().isCreated()).andExpect(jsonPath("caso.sucursalId").value(rol.equals("Admin") ? sucursalB.getId() : sucursalA.getId()))
                 .andExpect(jsonPath("caso.version").isNumber()).andExpect(jsonPath("grupo").isEmpty())
                 .andExpect(jsonPath("demandados.length()").value(1)).andExpect(jsonPath("demandados[0].saldoSistema").value(125))
-                .andExpect(jsonPath("demandados[0].costasProcesales").value(1)).andExpect(jsonPath("demandados[0].totalCobrar").value(139))
-                .andExpect(jsonPath("demandados[0].montoDemanda").value(139)).andExpect(jsonPath("demandados[0].version").isNumber());
+                .andExpect(jsonPath("demandados[0].gastosCobranza").value(350))
+                .andExpect(jsonPath("demandados[0].costasProcesales").value(1)).andExpect(jsonPath("demandados[0].totalCobrar").value(479))
+                .andExpect(jsonPath("demandados[0].montoDemanda").value(479)).andExpect(jsonPath("demandados[0].version").isNumber());
     }
 
     @ParameterizedTest
@@ -960,16 +1031,22 @@ class AutorizacionSucursalTests {
     void registroGrupalAuditaResultadoFinalSinDuplicarEventos(String rol) throws Exception {
         var actor = usuario(rol, sucursalA);
         var entrada = registro(true, 2);
+        ((tools.jackson.databind.node.ObjectNode) entrada.get("demandados").get(1)).remove("gastosCobranza");
         ((tools.jackson.databind.node.ObjectNode) entrada.get("caso")).put("sucursalId", sucursalA.getId());
         String respuesta = mvc.perform(post("/api/casos/registro-completo").session(session(token(actor))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("demandados.length()").value(2))
-                .andExpect(jsonPath("demandados[0].totalCobrar").value(139))
-                .andExpect(jsonPath("demandados[1].totalCobrar").value(140))
+                .andExpect(jsonPath("demandados[0].gastosCobranza").value(350))
+                .andExpect(jsonPath("demandados[1].gastosCobranza").value(350))
+                .andExpect(jsonPath("demandados[0].totalCobrar").value(479))
+                .andExpect(jsonPath("demandados[1].totalCobrar").value(480))
                 .andExpect(jsonPath("grupo.version").isNumber()).andReturn().getResponse().getContentAsString();
         var resultado = JSON.readTree(respuesta);
         int casoId = resultado.get("caso").get("id").asInt(), grupoId = resultado.get("grupo").get("id").asInt();
         assertThat(resultado.get("caso").get("grupoId").asInt()).isEqualTo(grupoId);
+        assertThat(casos.resumenVisibles(false, sucursalA.getId()))
+                .filteredOn(resumen -> resumen.getCasoId().equals(casoId)).singleElement()
+                .satisfies(resumen -> assertThat(resumen.getTotalACobrar()).isEqualByComparingTo("959.00"));
         var eventosCaso = auditoria.findByTablaAndRegistroIdOrderByFechaDesc("casos", casoId);
         assertThat(eventosCaso).hasSize(2).allSatisfy(e -> assertThat(e.getUsuario().getId()).isEqualTo(actor.getId()));
         assertThat(eventosCaso.stream().filter(e -> e.getAccion().equals("CREAR")).findFirst().orElseThrow().getValorNuevo())
@@ -992,6 +1069,30 @@ class AutorizacionSucursalTests {
         mvc.perform(post("/api/casos/" + a.caso().getId() + "/grupo").session(session(token(usuario(rol, sucursalA)))).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"versionCaso\":0,\"grupo\":{\"codigo\":\"X\",\"nombre\":\"X\"}}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void registroCompletoAplicaCostasAutomaticasYRespetaCostasIndicadasPorPersona() throws Exception {
+        var entrada = registro(true, 2);
+        var personas = (tools.jackson.databind.node.ArrayNode) entrada.get("demandados");
+        for (var persona : personas) {
+            ((tools.jackson.databind.node.ObjectNode) persona)
+                    .put("capital", new java.math.BigDecimal("4800.05"))
+                    .put("gastosAdministrativos", 100).put("mora", 100).put("edictos", 0);
+        }
+        ((tools.jackson.databind.node.ObjectNode) personas.get(0)).remove("costasProcesales");
+        ((tools.jackson.databind.node.ObjectNode) personas.get(1)).put("costasProcesales", 0);
+        mvc.perform(post("/api/casos/registro-completo")
+                        .session(session(token(usuario("Asistente", sucursalA)))).with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(entrada)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demandados[0].saldoSistema").value(5000.05))
+                .andExpect(jsonPath("$.demandados[0].costasProcesales").value(500.01))
+                .andExpect(jsonPath("$.demandados[0].gastosCobranza").value(350))
+                .andExpect(jsonPath("$.demandados[0].totalCobrar").value(5850.06))
+                .andExpect(jsonPath("$.demandados[1].costasProcesales").value(0))
+                .andExpect(jsonPath("$.demandados[1].gastosCobranza").value(350))
+                .andExpect(jsonPath("$.demandados[1].totalCobrar").value(5350.05));
     }
 
     @ParameterizedTest
@@ -1071,7 +1172,7 @@ class AutorizacionSucursalTests {
         casos.save(caso);
         Demandado demandado = demandados.save(new Demandado(caso.getId(), "Prueba aislada"));
         Actuacion actuacion = actuaciones.save(new Actuacion(caso.getId(), demandado.getId(), LocalDate.now(), "Prueba", admin.getId()));
-        Documento documento = documentos.save(new Documento(caso.getId(), demandado.getId(), "Prueba", "/prueba", "application/pdf", 1, admin.getId()));
+        Documento documento = documentoHistorico(caso.getId(), demandado.getId());
         return new Datos(caso, grupo, demandado, actuacion, documento);
     }
 
@@ -1088,9 +1189,31 @@ class AutorizacionSucursalTests {
             case "actuaciones" -> Map.of("casoId", datos.caso().getId(), "demandadoId", datos.demandado().getId(),
                     "fecha", "2026-01-01", "descripcion", "Actualizado", "usuarioId", admin.getId(), "version", datos.actuacion().getVersion());
             case "documentos" -> Map.of("casoId", datos.caso().getId(), "demandadoId", datos.demandado().getId(),
-                    "nombre", "Actualizado", "ruta", "/prueba", "tipo", "application/pdf", "tamanoBytes", 1, "subidoPor", admin.getId(), "version", datos.documento().getVersion());
+                    "nombre", "Actualizado", "categoriaId", CATEGORIA_OTRO, "subidoPor", admin.getId(),
+                    "version", datos.documento().getVersion());
             default -> throw new IllegalArgumentException(modulo);
         });
+    }
+
+    private AbstractMockHttpServletRequestBuilder<?> crearModulo(String modulo, Datos datos) throws Exception {
+        if (modulo.equals("documentos")) {
+            return subirDocumento(datos.caso().getId(), datos.demandado().getId());
+        }
+        return post("/api/" + modulo).contentType(MediaType.APPLICATION_JSON).content(body(modulo, datos));
+    }
+
+    private MockMultipartHttpServletRequestBuilder subirDocumento(int casoId, int demandadoId) {
+        return multipart("/api/documentos").file(pdf("Prueba.pdf"))
+                .param("casoId", String.valueOf(casoId)).param("demandadoId", String.valueOf(demandadoId))
+                .param("categoriaId", String.valueOf(CATEGORIA_OTRO));
+    }
+
+    private Documento documentoHistorico(int casoId, int demandadoId) {
+        var categoria = categoriasDocumentos.getReferenceById(CATEGORIA_OTRO);
+        var documento = new Documento(casoId, demandadoId, "Prueba", "/prueba", "application/pdf",
+                categoria.getId(), 1, admin.getId());
+        documento.setCategoria(categoria);
+        return documentos.save(documento);
     }
 
     private String casoBody(Integer sucursalId, Integer grupoId, int correlativo) throws Exception {

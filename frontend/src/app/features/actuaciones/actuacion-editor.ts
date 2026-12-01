@@ -17,18 +17,18 @@ import { ActuacionActualizacion, ActuacionLectura } from '../../core/models/actu
 import { CasoReferencia, DemandadoReferencia } from './actuaciones-consulta';
 import { ActuacionesApi } from '../../core/services/actuaciones-api';
 import { Session } from '../../core/services/session';
-import { ApiError } from '../../core/http/api-error';
+import { ApiError, isUncertainWrite } from '../../core/http/api-error';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 import { Loading } from '../../components/loading/loading';
 import { Message } from '../../components/message/message';
 import { FormField } from '../../components/form-field/form-field';
 import { Field } from '../../core/models/prototype';
-import { actuacionForm, validDate, validId, validVersion } from './actuacion-form';
+import { validVersion } from '../../core/models/version';
+import { actuacionForm, validDate, validId } from './actuacion-form';
 
 export interface ActuacionContexto {
   caso: CasoReferencia;
   person: DemandadoReferencia | null;
-  people: DemandadoReferencia[] | null;
   actuacionId?: number;
   originalActuacion?: ActuacionLectura;
 }
@@ -43,7 +43,6 @@ export interface ActuacionContexto {
 export class ActuacionEditor {
   readonly context = input.required<ActuacionContexto>();
   readonly page = input(false);
-  readonly individualMode = signal(false);
   readonly saved = output<ActuacionLectura>();
   readonly closed = output();
   readonly review = output();
@@ -72,7 +71,7 @@ export class ActuacionEditor {
   readonly error = signal('');
   readonly original = signal<ActuacionLectura | null>(null);
   readonly current = signal<ActuacionLectura | null>(null);
-  readonly confirm = viewChild.required<ConfirmDialog>('confirm');
+  readonly confirm = viewChild<ConfirmDialog>('confirm');
   readonly dialogTitle = signal('');
   readonly dialogMessage = signal('');
   readonly scope = computed(() => ({
@@ -107,7 +106,6 @@ export class ActuacionEditor {
   private initialValues = '';
   private read?: Subscription;
   private write?: Subscription;
-  private resolveDialog: ((accepted: boolean) => void) | null = null;
 
   constructor() {
     const element: ElementRef<HTMLElement> = inject(ElementRef);
@@ -130,7 +128,6 @@ export class ActuacionEditor {
       this.checking.set(false);
       this.loading.set(false);
       this.initialValues = '';
-      this.individualMode.set(false);
       this.initialized.set(s);
       // Read scope directly: never let a new identity inherit the previous draft.
       const c = s.context;
@@ -141,7 +138,6 @@ export class ActuacionEditor {
         (c.person && c.person.casoId !== c.caso.id)
       )
         return;
-      this.form.controls.demandadoId.setValue(c.person?.id ?? null);
       this.initialValues = this.values();
       if (c.actuacionId !== undefined) {
         if (c.originalActuacion) this.acceptOriginal(c.originalActuacion, c.actuacionId);
@@ -165,8 +161,7 @@ export class ActuacionEditor {
     return (
       this.available() &&
       !!this.initialValues &&
-      (this.values() !== this.initialValues ||
-        (!this.context().actuacionId && this.individualMode()))
+      this.values() !== this.initialValues
     );
   }
   private matches(a: ActuacionLectura, id?: number) {
@@ -213,14 +208,8 @@ export class ActuacionEditor {
     this.original.set(a);
     this.populate(a);
   }
-  setIndividual(individual: boolean) {
-    if (this.blocked() || this.context().actuacionId || this.context().person) return;
-    this.individualMode.set(individual);
-    this.form.controls.demandadoId.setValue(null);
-    this.form.markAsDirty();
-  }
   private populate(a: ActuacionLectura) {
-    this.form.setValue({ fecha: a.fecha, descripcion: a.descripcion, demandadoId: a.demandadoId });
+    this.form.setValue({ fecha: a.fecha, descripcion: a.descripcion });
     this.initialValues = this.values();
     this.form.markAsPristine();
   }
@@ -230,31 +219,15 @@ export class ActuacionEditor {
     const c = this.context(),
       a = this.original(),
       value = this.form.getRawValue();
-    const demandadoId = a
-      ? a.demandadoId
-      : c.person
-        ? c.person.id
-        : this.page() && !this.individualMode()
-          ? null
-          : value.demandadoId;
-    if (!a && this.page() && this.individualMode() && demandadoId === null)
-      throw new Error('Seleccione un demandado del expediente.');
-    if (
-      demandadoId !== null &&
-      (!validId(demandadoId) ||
-        (!a && !c.person && !c.people?.some((p) => p.id === demandadoId && p.casoId === c.caso.id)))
-    )
-      throw new Error('Seleccione un demandado del expediente.');
     return {
       casoId: a?.casoId ?? c.caso.id,
-      demandadoId,
       fecha: value.fecha,
       descripcion: value.descripcion,
       version: a?.version ?? 0,
     };
   }
   async requestSave() {
-    if (this.blocked() || this.resolveDialog || (this.original() && !this.hasChanges())) return;
+    if (this.blocked() || this.confirm()?.awaitingAnswer || (this.original() && !this.hasChanges())) return;
     this.form.markAllAsTouched();
     const scope = this.scope();
     try {
@@ -262,16 +235,14 @@ export class ActuacionEditor {
         a = this.original();
       const warning =
         a?.demandadoId === null && this.context().person
-          ? ' Es una actuación general: el cambio afectará al historial general y a todas las fichas donde aparezca.'
+          ? ' El cambio se verá en el expediente y en las fichas de sus demandados.'
           : '';
       if (
         !(await this.ask(
           a ? 'Confirmar edición de actuación' : 'Confirmar registro de actuación',
           'Se guardará la actuación en el expediente ' +
             this.context().caso.correlativo +
-            (payload.demandadoId === null
-              ? ', con alcance general.'
-              : ', para el demandado ID ' + payload.demandadoId + '.') +
+            '.' +
             warning,
         ))
       )
@@ -292,7 +263,7 @@ export class ActuacionEditor {
           this.submitting.set(false);
           if (
             !this.matches(saved, a?.id) ||
-            saved.demandadoId !== payload.demandadoId ||
+            saved.demandadoId !== (a?.demandadoId ?? null) ||
             saved.fecha !== payload.fecha ||
             saved.descripcion !== payload.descripcion ||
             !validId(saved.usuarioId ?? 0) ||
@@ -314,7 +285,7 @@ export class ActuacionEditor {
             this.error.set(
               'Conflicto de versión, bloqueo o integridad. El borrador se conserva. Revise los datos actuales antes de continuar.',
             );
-          } else if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500)
+          } else if (isUncertainWrite(e))
             this.markUncertain();
           else this.error.set(this.message(e));
         },
@@ -378,21 +349,14 @@ export class ActuacionEditor {
     return e instanceof ApiError ? e.message : 'No se pudo consultar la actuación.';
   }
   private ask(title: string, message: string): Promise<boolean> {
-    if (this.resolveDialog) return Promise.resolve(false);
+    const dialog = this.confirm();
+    if (!dialog || dialog.awaitingAnswer) return Promise.resolve(false);
     this.dialogTitle.set(title);
     this.dialogMessage.set(message);
-    return new Promise((resolve) => {
-      this.resolveDialog = resolve;
-      this.confirm().open();
-    });
+    return dialog.ask();
   }
   answer(accepted: boolean) {
-    const resolve = this.resolveDialog;
-    this.resolveDialog = null;
-    if (resolve) {
-      this.confirm().dialog().nativeElement.close();
-      resolve(accepted);
-    }
+    this.confirm()?.answer(accepted);
   }
   canLeave(): boolean | Promise<boolean> {
     if (!this.available() || this.success()) return true;

@@ -77,16 +77,17 @@ describe('Reglas de presentación del registro', () => {
     ) as HTMLInputElement;
     expect(calculated.readOnly).toBe(true);
     expect(form.controls.costasProcesales.value).toBe('570.00');
-    expect(calculated.value).toBe('6570.00');
+    expect(calculated.value).toBe('6720.00');
     expect(defendantPayload(form).costasProcesales).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Origen de datos');
     form.controls.costasProcesales.markAsDirty();
     form.controls.costasProcesales.setValue('750');
     fixture.detectChanges();
-    expect(calculated.value).toBe('6750.00');
+    expect(calculated.value).toBe('6900.00');
     const payload = defendantPayload(form);
     expect(payload.costasProcesales).toBe(750);
-    expect(payload.montoDemanda).toBe(6750);
+    expect(payload).not.toHaveProperty('montoDemanda');
+    expect(payload).not.toHaveProperty('gastosCobranza');
     expect(payload.origenDatos).toBeNull();
   });
   it('demanda presentada por defecto, cancelado y transacción debajo de con lugar, correlativo omitido', () => {

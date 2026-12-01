@@ -10,11 +10,20 @@ export interface ActuacionLectura {
 
 export interface ActuacionCreacion {
   casoId: number;
-  demandadoId: number | null;
   fecha: string;
   descripcion: string;
 }
 
 export interface ActuacionActualizacion extends ActuacionCreacion {
   version: number;
+}
+import { CasoDto, DemandadoDto } from './expediente-api';
+
+
+export type CasoReferencia = Pick<CasoDto, 'id' | 'sucursalId' | 'correlativo' | 'noExpediente'>;
+export type DemandadoReferencia = Pick<DemandadoDto, 'id' | 'casoId' | 'nombre'>;
+export interface ActuacionVista {
+  actuacion: ActuacionLectura;
+  caso: CasoReferencia;
+  demandado: DemandadoReferencia | null;
 }

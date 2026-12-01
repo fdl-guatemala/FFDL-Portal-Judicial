@@ -1,0 +1,3 @@
+# Compose carga este archivo local automáticamente. El nombre del proyecto
+# selecciona un volumen nuevo y conserva los volúmenes anteriores.
+name: webjudicial-dev-consolidado

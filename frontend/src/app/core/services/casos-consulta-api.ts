@@ -1,11 +1,18 @@
 import { Service, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { forkJoin, of, switchMap } from 'rxjs';
 import { API_BASE_URL, apiUrl } from '../http/api-config';
-import { CasoDto, DemandadoDto, GrupoDto } from '../models/expediente-api';
+import { CasoDto } from '../models/expediente-api';
+import { Pagina } from '../models/pagina';
 import { RegistroCatalogos } from './registro-catalogos';
 
-// Lists are complete authorized arrays, not server pages. No cross-session cache.
+export interface ExpedienteListado {
+  caso: CasoDto;
+  demandados: string;
+  demandadosResumen: string;
+  estadoFinal: boolean | null;
+  etiquetas: Record<string, string | null>;
+}
+
 @Service()
 export class CasosConsultaApi {
   private readonly http = inject(HttpClient);
@@ -16,20 +23,11 @@ export class CasosConsultaApi {
     return this.http.get<CasoDto[]>(apiUrl(this.base, 'casos'));
   }
 
-  load(global: boolean, sucursalId: number | null) {
-    return this.listar().pipe(
-      switchMap((casos) =>
-        forkJoin({
-          casos: of(casos),
-          catalogos: this.catalogos.load(global, sucursalId),
-          demandados: casos.length
-            ? this.http.get<DemandadoDto[]>(apiUrl(this.base, 'demandados'))
-            : of<DemandadoDto[]>([]),
-          grupos: casos.some((caso) => caso.grupoId !== null)
-            ? this.http.get<GrupoDto[]>(apiUrl(this.base, 'grupos'))
-            : of<GrupoDto[]>([]),
-        }),
-      ),
-    );
+  pagina(params: Record<string, string | number | boolean>) {
+    return this.http.get<Pagina<ExpedienteListado>>(apiUrl(this.base, 'casos/pagina'), { params });
+  }
+
+  filtros(global: boolean, sucursalId: number | null) {
+    return this.catalogos.filtrosResumen(global, sucursalId);
   }
 }

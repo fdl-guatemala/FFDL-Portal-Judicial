@@ -3,6 +3,7 @@ package com.ffdl.webjudicial.reportes.controller;
 import com.ffdl.webjudicial.reportes.dto.ReporteDto;
 import com.ffdl.webjudicial.reportes.service.ExportacionReportes;
 import com.ffdl.webjudicial.reportes.service.ReporteService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.http.HttpHeaders;
@@ -39,9 +40,10 @@ public class ReporteController {
     }
 
     @PostMapping(value = "/exportar", consumes = MediaType.APPLICATION_JSON_VALUE, produces = XLSX)
-    public void exportar(@RequestBody JsonNode solicitud, HttpServletResponse respuesta) throws IOException {
+    public void exportar(@RequestBody JsonNode solicitud, HttpServletRequest request, HttpServletResponse respuesta)
+            throws IOException {
         respuesta.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        exportaciones.exportar(solicitud, bytes -> {
+        exportaciones.exportar(solicitud, request, bytes -> {
             respuesta.setContentType(XLSX);
             respuesta.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"reportes-webjudicial.xlsx\"");
             respuesta.setContentLength(bytes);

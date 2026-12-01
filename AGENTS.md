@@ -26,7 +26,7 @@ Backend:
 - Java 25.
 - Spring Boot 4.1.2.
 - Spring Security.
-- JWT.
+- Sesiones del servidor con cookies seguras y CSRF.
 - BCrypt.
 - Spring Data JPA.
 - Maven Wrapper.
@@ -133,7 +133,7 @@ No realizar cambios de esquema sin autorización.
 - El objetivo es vincularlos también con la actuación
   que originó cada documento.
 - Actualmente esa relación todavía no existe.
-- La carga y descarga de archivos está pendiente.
+- La carga y descarga autorizada de archivos ya está disponible.
 
 ## 5. Seguridad y permisos
 
@@ -154,8 +154,15 @@ Reglas:
 - Gerente de sucursal solo tiene lectura de su sucursal.
 - Gerencia general, Auditoria y Jefe de operaciones tienen
   lectura global, sin permisos de escritura.
-- Usuarios y escritura de roles/catálogos siguen reservados a Admin.
-  La lectura del módulo de auditoría sigue reservada a Admin.
+- La administración de usuarios y la escritura de roles y sucursales se
+  reservan a Admin. Estados es de consulta para todos los roles autorizados.
+- Admin, Asistente y Asesor legal con el alcance operativo correspondiente
+  pueden crear y editar Tipos de juicio, Tipos de garantía, Oficiales y
+  Juzgados. Solo Admin puede eliminarlos si no tienen referencias.
+- Categorías de documentos conserva su permiso efectivo de creación y edición
+  para esos mismos roles y de eliminación para Admin si no tiene referencias.
+  La ratificación funcional de ese catálogo está pendiente.
+- La lectura del módulo de auditoría sigue reservada a Admin.
 - Ningún rol puede eliminar físicamente casos, demandados,
   actuaciones, documentos o grupos. La baja lógica está pendiente.
 - No permitir acceso fuera del alcance efectivo de cada rol.

@@ -19,13 +19,14 @@ import com.ffdl.webjudicial.usuarios.entity.Usuario;
 import com.ffdl.webjudicial.usuarios.repository.UsuarioRepository;
 import com.ffdl.webjudicial.actuaciones.dto.ActuacionDto;
 import com.ffdl.webjudicial.actuaciones.service.ActuacionService;
-import com.ffdl.webjudicial.documentos.dto.DocumentoDto;
+import com.ffdl.webjudicial.documentos.dto.DocumentoActualizacionDto;
 import com.ffdl.webjudicial.documentos.service.DocumentoService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,13 +37,25 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
+import static com.ffdl.webjudicial.support.DocumentoFixtures.CATEGORIA_OTRO;
+import static com.ffdl.webjudicial.support.DocumentoFixtures.pdf;
 
 /** Cada trabajador usa una transaccion/conexion distinta en PostgreSQL de Testcontainers. */
 @SpringBootTest
 class ConcurrenciaTests {
+    @TempDir static java.nio.file.Path almacenamientoDocumentos;
+
+    @DynamicPropertySource
+    static void almacenamiento(DynamicPropertyRegistry propiedades) {
+        propiedades.add("app.documentos.storage-path", () -> almacenamientoDocumentos.toString());
+    }
+
     @Autowired CasoService casos;
+    @Autowired com.ffdl.webjudicial.correlativos.service.CorrelativoService correlativos;
     @Autowired DemandadoService demandados;
     @Autowired GrupoService grupos;
     @Autowired ActuacionService actuaciones;
@@ -197,44 +210,49 @@ class ConcurrenciaTests {
         assertThat(jdbc.queryForObject("select sucursal_id from casos where id=?", Integer.class, caso)).isEqualTo(destinoSucursal);
     }
 
-    private void relacion(boolean documento) {
-        if (documento) documentos.crear(new DocumentoDto(null, caso, demandado, "Prueba", "/prueba", "application/pdf", 1, null, null, 0L));
-        else actuaciones.crear(new ActuacionDto(null, caso, demandado, LocalDate.now(), "Prueba", null, 0L));
+    private void relacionDocumento() {
+        documentos.crear(pdf("Prueba.pdf"), caso, demandado, CATEGORIA_OTRO);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void reasignarPrimeroImpideRegistrarRelacionConCasoAnterior(boolean documento) throws Exception {
+    @Test
+    void reasignarPrimeroImpideRegistrarDocumentoConCasoAnterior() throws Exception {
         int resultado = esperarBloqueoYResolver(() -> demandados.actualizar(demandado, demandadoDto(otroCaso, 0L)),
-                admin, () -> relacion(documento));
+                admin, this::relacionDocumento);
         assertThat(resultado).isEqualTo(403);
         assertThat(jdbc.queryForObject("select caso_id from demandados where id=?", Integer.class, demandado)).isEqualTo(otroCaso);
-        assertThat(jdbc.queryForObject("select count(*) from " + (documento ? "documentos" : "actuaciones") + " where demandado_id=?", Integer.class, demandado)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from documentos where demandado_id=?", Integer.class, demandado)).isZero();
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void relacionPrimeroImpideReasignacion(boolean documento) throws Exception {
-        int resultado = esperarBloqueoYResolver(() -> relacion(documento), admin,
+    @Test
+    void documentoPrimeroImpideReasignacion() throws Exception {
+        int resultado = esperarBloqueoYResolver(this::relacionDocumento, admin,
                 () -> demandados.actualizar(demandado, demandadoDto(otroCaso, 0L)));
         assertThat(resultado).isEqualTo(409);
         assertThat(jdbc.queryForObject("select caso_id from demandados where id=?", Integer.class, demandado)).isEqualTo(caso);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void modificacionDeRelacionTambienEsperaYRevalidaDemandado(boolean documento) throws Exception {
+    @Test
+    void modificacionDeDocumentoTambienEsperaYRevalidaDemandado() throws Exception {
         var id = new java.util.concurrent.atomic.AtomicReference<Integer>();
-        assertThat(ejecutar(admin, () -> {
-            if (documento) id.set(documentos.crear(new DocumentoDto(null, caso, null, "General", "/prueba", "application/pdf", 1, null, null, 0L)).id());
-            else id.set(actuaciones.crear(new ActuacionDto(null, caso, null, LocalDate.now(), "General", null, 0L)).id());
-        }, () -> {})).isEqualTo(200);
-        int resultado = esperarBloqueoYResolver(() -> demandados.actualizar(demandado, demandadoDto(otroCaso, 0L)), admin, () -> {
-            if (documento) documentos.actualizar(id.get(), new DocumentoDto(null, caso, demandado, "Individual", "/prueba", "application/pdf", 1, null, null, 0L));
-            else actuaciones.actualizar(id.get(), new ActuacionDto(null, caso, demandado, LocalDate.now(), "Individual", null, 0L));
-        });
+        assertThat(ejecutar(admin, () -> id.set(documentos.crear(pdf("General.pdf"), caso, null,
+                CATEGORIA_OTRO).id()), () -> {})).isEqualTo(200);
+        int resultado = esperarBloqueoYResolver(() -> demandados.actualizar(demandado, demandadoDto(otroCaso, 0L)), admin,
+                () -> documentos.actualizar(id.get(), new DocumentoActualizacionDto(caso, demandado, "Individual",
+                        CATEGORIA_OTRO, 0L)));
         assertThat(resultado).isEqualTo(403);
-        assertThat(jdbc.queryForObject("select demandado_id from " + (documento ? "documentos" : "actuaciones") + " where id=?", Integer.class, id.get())).isNull();
+        assertThat(jdbc.queryForObject("select demandado_id from documentos where id=?", Integer.class, id.get())).isNull();
+    }
+
+    @Test
+    void altaDeActuacionYReasignacionConcurrentesConservanExpedientes() throws Exception {
+        assertThat(simultaneas(
+                () -> actuaciones.crear(new ActuacionDto(null, caso, demandado, LocalDate.now(), "M2", null, 0L)),
+                () -> demandados.actualizar(demandado, demandadoDto(otroCaso, 0L))))
+                .containsExactlyInAnyOrder(200, 200);
+        assertThat(jdbc.queryForObject("select count(*) from actuaciones where caso_id=? and demandado_id is null",
+                Integer.class, caso)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select caso_id from demandados where id=?", Integer.class, demandado))
+                .isEqualTo(otroCaso);
     }
 
     @Test
@@ -242,6 +260,95 @@ class ConcurrenciaTests {
         assertThat(simultaneas(() -> casos.crear(casoDto(sucursal, 99, null, "A", null)),
                 () -> casos.crear(casoDto(sucursal, 99, null, "B", null)))).containsExactlyInAnyOrder(200, 200);
         assertThat(jdbc.queryForObject("select count(*) from casos where sucursal_id=? and correlativo in (351,352)", Integer.class, sucursal)).isEqualTo(2);
+    }
+
+    @Test
+    void seleccionaElPrimerHuecoPorSucursalSinReusarNumerosDebajoDelContador() throws Exception {
+        jdbc.update("insert into correlativos_sucursal(sucursal_id,siguiente) values (?,351)", sucursal);
+        jdbc.update("insert into casos(sucursal_id,correlativo) values (?,351),(?,352),(?,354),(?,353)",
+                sucursal, sucursal, sucursal, destinoSucursal);
+        assertThat(ejecutar(operativo, () -> assertThat(correlativos.prever(sucursal)).isEqualTo(353),
+                () -> {})).isEqualTo(200);
+        assertThat(ejecutar(operativo, () -> casos.crear(casoDto(sucursal, 1, null, null, null)),
+                () -> {})).isEqualTo(200);
+        assertThat(ejecutar(operativo, () -> assertThat(correlativos.prever(sucursal)).isEqualTo(355),
+                () -> {})).isEqualTo(200);
+        assertThat(ejecutar(admin, () -> assertThat(correlativos.prever(destinoSucursal)).isEqualTo(351),
+                () -> {})).isEqualTo(200);
+    }
+
+    @Test
+    void ultimoCorrelativoSoloSeAsignaUnaVezYSuAgotamientoEsPorSucursal() throws Exception {
+        int ultimo = Integer.MAX_VALUE;
+        long agotado = (long) ultimo + 1;
+        jdbc.update("insert into correlativos_sucursal(sucursal_id,siguiente) values (?,?),(?,?)",
+                sucursal, ultimo, destinoSucursal, ultimo);
+        assertThat(ejecutar(operativo, () -> assertThat(correlativos.prever(sucursal)).isEqualTo(ultimo),
+                () -> {})).isEqualTo(200);
+        assertThat(jdbc.queryForObject("select siguiente from correlativos_sucursal where sucursal_id=?", Long.class,
+                sucursal)).isEqualTo(ultimo);
+
+        assertThat(simultaneas(() -> casos.crear(casoDto(sucursal, 1, null, "Último A", null)),
+                () -> casos.crear(casoDto(sucursal, 1, null, "Último B", null))))
+                .containsExactlyInAnyOrder(200, 409);
+        assertThat(ejecutar(operativo, () -> correlativos.prever(sucursal), () -> {})).isEqualTo(409);
+        assertThat(ejecutar(admin, () -> casos.crear(casoDto(destinoSucursal, 1, null, null, null)),
+                () -> {})).isEqualTo(200);
+        assertThat(jdbc.queryForList("""
+                select sucursal_id from casos where correlativo=? and sucursal_id in (?,?) order by sucursal_id
+                """, Integer.class, ultimo, sucursal, destinoSucursal)).containsExactly(sucursal, destinoSucursal);
+        assertThat(jdbc.queryForList("select siguiente from correlativos_sucursal where sucursal_id in (?,?)",
+                Long.class, sucursal, destinoSucursal)).containsExactly(agotado, agotado);
+        assertThat(ejecutar(admin, () -> correlativos.configurar(sucursal,
+                new com.ffdl.webjudicial.correlativos.dto.CorrelativoDto((long) ultimo - 1, agotado)),
+                () -> {})).isEqualTo(409);
+    }
+
+    @Test
+    void altaOrdinariaEsperaElCercoHistoricoYConservaAmbosNumeros() throws Exception {
+        jdbc.update("insert into correlativos_sucursal(sucursal_id,siguiente) values (?,351)", sucursal);
+        int resultado = esperarBloqueoYResolver(() -> {
+            jdbc.execute("lock table correlativos_sucursal in share mode");
+            jdbc.execute("lock table casos in share row exclusive mode");
+            jdbc.update("insert into casos(sucursal_id,correlativo) values (?,350)", sucursal);
+        }, operativo, () -> casos.crear(casoDto(sucursal, 350, null, null, null)));
+        assertThat(resultado).isEqualTo(200);
+        assertThat(jdbc.queryForList("select correlativo from casos where sucursal_id=? and correlativo>=350 order by correlativo",
+                Integer.class, sucursal)).containsExactly(350, 351);
+        assertThat(jdbc.queryForObject("select siguiente from correlativos_sucursal where sucursal_id=?",
+                Long.class, sucursal)).isEqualTo(352L);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, Integer.MAX_VALUE})
+    void trasladoConservaCorrelativoYDejaReservadoSuNumeroEnAmbasSucursales(int numero) {
+        jdbc.update("update casos set correlativo=? where id=?", numero, otroCaso);
+        assertThat(ejecutar(admin, () ->
+                casos.actualizar(otroCaso, casoDto(destinoSucursal, numero, null, null, 0L)), () -> {})).isEqualTo(200);
+        assertThat(jdbc.queryForObject("select correlativo from casos where id=?", Integer.class, otroCaso)).isEqualTo(numero);
+        assertThat(jdbc.queryForObject("select sucursal_id from casos where id=?", Integer.class, otroCaso)).isEqualTo(destinoSucursal);
+        long siguiente = (long) numero + 1;
+        assertThat(jdbc.queryForList("select siguiente from correlativos_sucursal where sucursal_id in (?,?)",
+                Long.class, sucursal, destinoSucursal)).containsExactly(siguiente, siguiente);
+        if (numero == Integer.MAX_VALUE) {
+            assertThat(ejecutar(admin, () -> correlativos.prever(sucursal), () -> {})).isEqualTo(409);
+            assertThat(ejecutar(admin, () -> correlativos.prever(destinoSucursal), () -> {})).isEqualTo(409);
+        }
+    }
+
+    @Test
+    void trasladoElevadoRespetaUnaReservaHistoricaMayorEnDestino() {
+        int historico = Integer.MAX_VALUE - 3;
+        long reservado = Integer.MAX_VALUE - 1L;
+        jdbc.update("update casos set correlativo=? where id=?", historico, otroCaso);
+        jdbc.update("insert into correlativos_sucursal(sucursal_id,siguiente) values (?,?)", destinoSucursal, reservado);
+        assertThat(ejecutar(admin, () -> casos.actualizar(otroCaso,
+                casoDto(destinoSucursal, historico, null, null, 0L)), () -> {})).isEqualTo(200);
+        assertThat(jdbc.queryForList("""
+                select siguiente from correlativos_sucursal where sucursal_id in (?,?) order by sucursal_id
+                """, Long.class, sucursal, destinoSucursal)).containsExactly(historico + 1L, reservado);
+        assertThat(ejecutar(admin, () -> assertThat(correlativos.prever(destinoSucursal)).isEqualTo((int) reservado),
+                () -> {})).isEqualTo(200);
     }
 
     @Test
@@ -343,8 +450,8 @@ class ConcurrenciaTests {
                 case "editarDemandado" -> demandados.actualizar(demandado, demandadoDto(caso, 0L));
                 case "crearGrupo" -> grupos.crear(new GrupoDto(null, prefijoRegistro, "Nuevo", null));
                 case "editarGrupo" -> grupos.actualizar(grupo, new GrupoDto(null, prefijoRegistro, "Editado", 0L));
-                case "crearDocumento" -> documentos.crear(new DocumentoDto(null, caso, null, "Nuevo", "/nuevo", "application/pdf", 1, null, null, 0L));
-                case "editarDocumento" -> documentos.actualizar(documento, new DocumentoDto(null, caso, null, "Editado", "/editado", "application/pdf", 2, null, null, 0L));
+                case "crearDocumento" -> documentos.crear(pdf("Nuevo.pdf"), caso, null, CATEGORIA_OTRO);
+                case "editarDocumento" -> documentos.actualizar(documento, new DocumentoActualizacionDto(caso, null, "Editado", CATEGORIA_OTRO, 0L));
                 case "crearUsuario" -> administracion.crear(usuarioEntrada("nuevo-" + prefijoRegistro + "@example.test"));
                 case "editarUsuario" -> administracion.actualizar(operativo, usuarioEntrada("editado-" + prefijoRegistro + "@example.test"));
                 case "eliminarUsuario" -> administracion.eliminar(operativo, 0L);

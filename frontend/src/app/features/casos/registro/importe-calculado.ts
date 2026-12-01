@@ -1,4 +1,8 @@
+import { centavos, importeDesdeCentavos, maximoCentavos } from '../../../core/models/importe';
+
 // Vista previa en centavos enteros. La cifra persistida siempre la calcula Spring Boot.
+export const gastosCobranzaAltaManual = '350.00';
+
 export const conceptosDemanda = [
   'capital',
   'gastosAdministrativos',
@@ -10,27 +14,24 @@ export const conceptosDemanda = [
 const basesCostasProcesales = ['capital', 'gastosAdministrativos', 'mora'] as const;
 
 export function costasProcesalesCalculadas(value: Record<string, unknown>): string {
-  let baseCentavos = 0n;
-  for (const key of basesCostasProcesales) {
-    const texto = String(value[key] ?? '');
-    if (!/^\d{1,10}(\.\d{1,2})?$/.test(texto)) return '';
-    const [entero, decimal = ''] = texto.split('.');
-    baseCentavos += BigInt(entero) * 100n + BigInt(decimal.padEnd(2, '0'));
-  }
-  if (baseCentavos > 999999999999n) return '';
+  const baseCentavos = sumarCentavos(value, basesCostasProcesales);
+  if (baseCentavos === null) return '';
   const porcentajeCentavos = (baseCentavos + 5n) / 10n;
   const costasCentavos = porcentajeCentavos > 50000n ? porcentajeCentavos : 50000n;
-  return `${costasCentavos / 100n}.${String(costasCentavos % 100n).padStart(2, '0')}`;
+  return importeDesdeCentavos(costasCentavos);
 }
 
 export function montoCalculado(value: Record<string, unknown>): string {
-  let centavos = 0n;
-  for (const key of conceptosDemanda) {
-    const texto = String(value[key] ?? '');
-    if (!/^\d{1,10}(\.\d{1,2})?$/.test(texto)) return '';
-    const [entero, decimal = ''] = texto.split('.');
-    centavos += BigInt(entero) * 100n + BigInt(decimal.padEnd(2, '0'));
+  const total = sumarCentavos(value, conceptosDemanda);
+  return total === null ? '' : importeDesdeCentavos(total);
+}
+
+function sumarCentavos(value: Record<string, unknown>, conceptos: readonly string[]): bigint | null {
+  let total = 0n;
+  for (const key of conceptos) {
+    const importe = centavos(value[key]);
+    if (importe === null) return null;
+    total += importe;
   }
-  if (centavos > 999999999999n) return '';
-  return `${centavos / 100n}.${String(centavos % 100n).padStart(2, '0')}`;
+  return total <= maximoCentavos ? total : null;
 }

@@ -1,6 +1,7 @@
 package com.ffdl.webjudicial.reportes.service;
 
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes.Alcance;
+import com.ffdl.webjudicial.consultas.PaginacionSql;
 import com.ffdl.webjudicial.reportes.service.CatalogoReportes.CampoElegible;
 import com.ffdl.webjudicial.reportes.service.CatalogoReportes.Entidad;
 import com.ffdl.webjudicial.reportes.service.CatalogoReportes.Tipo;
@@ -28,8 +29,7 @@ record PlanReporte(String desde, String seleccion, MapSqlParameterSource paramet
     }
 
     String paginada(int pagina, int tamano) {
-        parametros.addValue("limite", tamano).addValue("desplazamiento", (long) pagina * tamano);
-        return seleccion + " limit :limite offset :desplazamiento";
+        return PaginacionSql.limitar(seleccion, parametros, tamano, (long) pagina * tamano);
     }
 
     private static <C extends CampoElegible> PlanReporte preparar(
@@ -38,8 +38,7 @@ record PlanReporte(String desde, String seleccion, MapSqlParameterSource paramet
         var parametros = new MapSqlParameterSource();
         var condiciones = new ArrayList<String>();
         if (!alcance.global()) {
-            condiciones.add("c.sucursal_id = :sucursalEfectiva");
-            parametros.addValue("sucursalEfectiva", alcance.sucursalId());
+            condiciones.add(PaginacionSql.sucursal(alcance, parametros));
         }
         if (!restriccion.isEmpty()) condiciones.add(restriccion);
         for (int i = 0; i < consulta.filtros().size(); i++) {
@@ -51,7 +50,7 @@ record PlanReporte(String desde, String seleccion, MapSqlParameterSource paramet
                 case "eq" -> expresion + " = :" + parametro;
                 case "gte" -> expresion + " >= :" + parametro;
                 case "lte" -> expresion + " <= :" + parametro;
-                case "contiene" -> "strpos(lower(" + expresion + "), lower(:" + parametro + ")) > 0";
+                case "contiene" -> PaginacionSql.contiene(expresion, parametro);
                 case "esNulo" -> "(" + expresion + ") is null";
                 case "noEsNulo" -> "(" + expresion + ") is not null";
                 default -> throw new IllegalStateException("Operador de reporte sin implementación");

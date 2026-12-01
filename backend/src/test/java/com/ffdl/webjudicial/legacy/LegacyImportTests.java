@@ -14,6 +14,9 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import static org.assertj.core.api.Assertions.*;
 
 class LegacyImportTests {
+    private static final List<String> CARTERA = List.of("cod_opera", "des_client",
+            "cap_vencid", "ga_enmora", "ga_vencido", "int_morato");
+
     @TempDir Path directory;
     private final LegacyExcelReader reader = new LegacyExcelReader(new LegacyValidator());
     private Map<String, String> row(String code, String flag) {
@@ -328,6 +331,88 @@ class LegacyImportTests {
         row.put("cap_mora", "no es importe");
         assertThat(totalsReader.read(excel(row)).issues()).extracting("code")
                 .contains("AMOUNT_INVALID").doesNotContain("FINANCIAL_TOTAL_DIFFERENCE");
+    }
+
+    @Test void carteraLeeSoloLosCamposAutorizadosConImportesOriginalesIndependientes() throws Exception {
+        var columns = List.of("ga_vencido", "des_cliente", "cod_opera", "cap_vencid",
+                "int_morato", "ga_enmora", "cod_regist", "en_ejecuc");
+        byte[] bytes = excel(columns, List.of(Map.of("cod_opera", " 00123 ", "des_cliente", " Nombre de prueba ",
+                "cap_vencid", "10,20", "ga_enmora", "3,40", "ga_vencido", "5.60",
+                "int_morato", "0", "cod_regist", "99", "en_ejecuc", "F")));
+        try (var wb = new XSSFWorkbook(new java.io.ByteArrayInputStream(bytes)); var out = new ByteArrayOutputStream()) {
+            var cell = wb.getSheetAt(0).getRow(1).getCell(0);
+            cell.setCellValue(5.6);
+            cell.getCTCell().setV("5.6000000000000001");
+            wb.write(out);
+            bytes = out.toByteArray();
+        }
+        var result = new LegacyExcelReader(new LegacyValidator(true)).analyzeCartera(bytes);
+        assertThat(result.report().eligible()).isOne();
+        assertThat(result.report().excluded()).isZero();
+        assertThat(result.report().issues()).extracting("code").containsExactly("UNKNOWN_COLUMN", "UNKNOWN_COLUMN");
+        assertThat(result.rows()).singleElement().satisfies(row -> {
+            assertThat(row.record().values()).containsExactlyInAnyOrderEntriesOf(Map.of(
+                    "cod_opera", "00123", "des_client", "Nombre de prueba", "cap_vencid", "10,20",
+                    "ga_enmora", "3,40", "ga_vencido", "5.6000000000000001", "int_morato", "0"));
+            assertThat(row.originals()).containsExactlyInAnyOrderEntriesOf(Map.of(
+                    "cod_opera", " 00123 ", "des_client", " Nombre de prueba ", "cap_vencid", "10,20",
+                    "ga_enmora", "3,40", "ga_vencido", "5.6000000000000001", "int_morato", "0"));
+        });
+        assertThat(reader.analyze(bytes).report().fileValid()).isFalse();
+    }
+
+    @Test void carteraBloqueaTodasLasFilasRepetidasYConservaCerosIniciales() throws Exception {
+        byte[] bytes = excel(CARTERA, List.of(Map.of("cod_opera", "123"), Map.of("cod_opera", " 123 "),
+                Map.of("cod_opera", "00123")));
+        try (var wb = new XSSFWorkbook(new java.io.ByteArrayInputStream(bytes)); var out = new ByteArrayOutputStream()) {
+            wb.getSheetAt(0).getRow(1).getCell(0).setCellValue(123);
+            wb.write(out);
+            bytes = out.toByteArray();
+        }
+        var result = reader.analyzeCartera(bytes);
+        assertThat(result.report().invalid()).isEqualTo(2);
+        assertThat(result.report().eligible()).isOne();
+        assertThat(result.rows()).hasSize(3);
+        assertThat(result.report().issues()).filteredOn(issue -> issue.code().equals("DUPLICATE_OR_AMBIGUOUS_CODE"))
+                .extracting("row").containsExactlyInAnyOrder(2, 3);
+    }
+
+    @Test void carteraContrastaAliasesDelNombreYNoConvierteAusenciasEnCero() throws Exception {
+        var columns = new ArrayList<>(CARTERA);
+        columns.add("des_cliente");
+        var result = reader.analyzeCartera(excel(columns, List.of(
+                Map.of("cod_opera", "1", "des_client", "Primero", "des_cliente", "Otro", "ga_enmora", "0"),
+                Map.of("cod_opera", "2", "des_client", " Igual ", "des_cliente", "Igual"),
+                Map.of("cod_opera", "3", "des_cliente", " Alternativo "))));
+        assertThat(result.report().invalid()).isOne();
+        assertThat(result.report().eligible()).isEqualTo(2);
+        assertThat(result.report().issues()).filteredOn(issue -> issue.code().equals("CONFLICTING_CUSTOMER_NAME"))
+                .extracting("row").containsExactly(2);
+        assertThat(result.rows().get(0).record().values()).containsEntry("ga_enmora", "0")
+                .containsEntry("ga_vencido", "");
+        assertThat(result.rows().get(2).originals()).containsEntry("des_client", " Alternativo ");
+    }
+
+    @Test void carteraRechazaEncabezadosIncompletosYTiposInvalidos() throws Exception {
+        var missing = new ArrayList<>(CARTERA);
+        missing.remove("int_morato");
+        var incomplete = reader.analyzeCartera(excel(missing, List.of(Map.of("cod_opera", "1"))));
+        assertThat(incomplete.rows()).isEmpty();
+        assertThat(incomplete.report().issues()).singleElement()
+                .satisfies(issue -> assertThat(issue.column()).isEqualTo("int_morato"));
+
+        try (var wb = new XSSFWorkbook(new java.io.ByteArrayInputStream(excel(CARTERA, List.of(Map.of(
+                "cod_opera", "1", "ga_enmora", "1,2,3"))))); var out = new ByteArrayOutputStream()) {
+            var row = wb.getSheetAt(0).getRow(1);
+            row.createCell(1).setCellValue(42);
+            row.createCell(4).setCellFormula("1+1");
+            wb.write(out);
+            var invalid = reader.analyzeCartera(out.toByteArray());
+            assertThat(invalid.report().invalid()).isOne();
+            assertThat(invalid.report().issues()).filteredOn(issue -> issue.code().equals("CELL_TYPE_OR_FORMAT_INVALID"))
+                    .extracting("column").containsExactlyInAnyOrder("des_client", "ga_vencido");
+            assertThat(invalid.report().issues()).extracting("code").contains("AMOUNT_INVALID");
+        }
     }
     @Test void marcadoresAusentesNoOcultanFechasInvalidasYDesconocidosRequierenRevision() throws Exception {
         for (String value : List.of("- -", "  -  -  ", " / / ", "00/00/0000", "")) {

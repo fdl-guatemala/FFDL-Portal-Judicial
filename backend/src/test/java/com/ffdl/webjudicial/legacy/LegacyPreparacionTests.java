@@ -69,6 +69,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 class LegacyPreparacionTests {
     private static final Instant AHORA = Instant.parse("2026-11-23T12:00:00Z");
+    private static final ThreadLocal<Map.Entry<String, String>> AJUSTE_FINANCIERO = new ThreadLocal<>();
 
     @Test
     void configuracionDeshabilitadaPorDefecto() {
@@ -87,6 +88,9 @@ class LegacyPreparacionTests {
         assertThat(destino.getPort()).isGreaterThan(1024).isNotIn(5432, 5433);
         var ds = new DriverManagerDataSource(url, "legacy_writer", System.getenv("LEGACY_3B2_TEST_PASSWORD"));
         var sql = new JdbcTemplate(ds);
+        var principal = new DriverManagerDataSource(url, "legacy_auth", System.getenv("LEGACY_3D3_AUTH_PASSWORD"));
+        var identidadSql = new JdbcTemplate(principal);
+        assertThat(identidadSql.queryForObject("select current_user", String.class)).isEqualTo("legacy_auth");
         assertThat(sql.queryForObject("select current_database() || '|' || current_user || '|' || inet_server_port()",
                 String.class)).isEqualTo(destino.getPath().substring(1) + "|legacy_writer|" + destino.getPort());
         assertThat(sql.queryForObject("show server_version", String.class)).startsWith("17.");
@@ -105,7 +109,7 @@ class LegacyPreparacionTests {
         when(reloj.instant()).thenReturn(AHORA);
         var usuarios = mock(UsuarioRepository.class);
         var revocado = new AtomicBoolean();
-        when(usuarios.findById(anyInt())).thenAnswer(call -> sql.query("""
+        when(usuarios.findById(anyInt())).thenAnswer(call -> identidadSql.query("""
                 SELECT u.id,u.activo,r.id AS rol_id,r.nombre FROM usuarios u JOIN roles r ON r.id=u.rol_id
                 WHERE u.id=?
                 """, (rs, i) -> {
@@ -121,6 +125,7 @@ class LegacyPreparacionTests {
         }, call.<Integer>getArgument(0)).stream().findFirst());
         var identidad = new UsuarioSecurityService(usuarios);
         var sesiones = mock(SesionService.class);
+        doCallRealMethod().when(sesiones).monitorContexto(any());
         when(sesiones.validar(any())).thenAnswer(call -> {
             var session = call.<jakarta.servlet.http.HttpSession>getArgument(0);
             if (!(session.getAttribute("actor") instanceof Integer actor))
@@ -131,6 +136,7 @@ class LegacyPreparacionTests {
         when(contextos.estado(any())).thenAnswer(call ->
                 call.<jakarta.servlet.http.HttpSession>getArgument(0).getAttribute("contexto"));
         doCallRealMethod().when(contextos).exigirRevision(any(), any());
+        doCallRealMethod().when(contextos).exigirContextoRealVigente(any(), any());
         var store = new LegacyPreviewStore(reloj, 24, 2_000_000);
         var reader = new LegacyExcelReader(new LegacyValidator());
         var preview = new LegacyPreviewService(reader, store, LegacyCaptura.sha256(new byte[]{1}));
@@ -139,11 +145,26 @@ class LegacyPreparacionTests {
             ctx.getEnvironment().getPropertySources().addFirst(new MapPropertySource("prueba",
                     Map.of("legacy.preview.enabled","true","legacy.preparacion.enabled","true")));
             ctx.register(Transacciones.class, LegacyPreparacionConfig.class);
-            ctx.registerBean("dataSource", DataSource.class, () -> ds, bean -> bean.setPrimary(true));
-            ctx.registerAlias("dataSource", "legacyPreparacionDataSource");
+            ctx.registerBean("dataSource", DataSource.class, () -> principal, bean -> bean.setPrimary(true));
+            ctx.registerBean("legacyPreparacionDataSource", DataSource.class, () -> ds);
             ctx.registerBean("transactionManager", DataSourceTransactionManager.class,
-                    () -> new DataSourceTransactionManager(ds), bean -> bean.setPrimary(true));
-            ctx.registerAlias("transactionManager", "legacyPreparacionTransactionManager");
+                    () -> new DataSourceTransactionManager(principal));
+            ctx.registerBean("legacyPreparacionTransactionManager", DataSourceTransactionManager.class,
+                    () -> new DataSourceTransactionManager(ds) {
+                        @Override
+                        protected void prepareTransactionalConnection(java.sql.Connection conexion,
+                                org.springframework.transaction.TransactionDefinition definicion) throws SQLException {
+                            super.prepareTransactionalConnection(conexion, definicion);
+                            var ajuste = AJUSTE_FINANCIERO.get();
+                            if (ajuste == null) return;
+                            try (var sentencia = conexion.prepareStatement("select set_config(?, ?, true)")) {
+                                sentencia.setString(1, ajuste.getKey());
+                                sentencia.setString(2, ajuste.getValue());
+                                sentencia.execute();
+                            }
+                        }
+                    }, bean -> bean.setPrimary(true));
+            ctx.registerBean(JdbcTemplate.class, () -> identidadSql);
             ctx.registerBean(SesionService.class, () -> sesiones);
             ctx.registerBean(VistaPreviaService.class, () -> contextos);
             ctx.registerBean(LegacyPreviewStore.class, () -> store);
@@ -153,7 +174,7 @@ class LegacyPreparacionTests {
                                 @Override public void registrarGuardado(UUID lote, long analisis, int actor) {
                                     super.registrarGuardado(lote, analisis, -1);
                                 }
-                            }));
+                            }, ctx.getBean(DataSourceTransactionManager.class)));
             var instante = new AtomicReference<OffsetDateTime>();
             ctx.registerBean("relojControlado", LegacyPreparacionService.class,
                     () -> new LegacyPreparacionService(ctx.getBean(LegacyPreparacionAcceso.class), store,
@@ -161,7 +182,7 @@ class LegacyPreparacionTests {
                                 @Override protected OffsetDateTime ahora() {
                                     return instante.get();
                                 }
-                            }, new LegacyEventoRepository(ds)));
+                            }, new LegacyEventoRepository(ds), ctx.getBean(DataSourceTransactionManager.class)));
             LegacyDisposicionEscenarios disposicion = new LegacyDisposicionEscenarios(ds);
             if (Boolean.getBoolean("legacy.test.disposicion")) disposicion.registrar(ctx);
             ctx.refresh();
@@ -243,7 +264,7 @@ class LegacyPreparacionTests {
                 registro.start();
                 logger.addAppender(registro);
                 try {
-                    verificarEscenariosAvanzados(ctx, servicio, preview, store, reader, sql, archivo, vista.id(), revocado);
+                    verificarEscenariosAvanzados(servicio, preview, store, reader, sql, archivo, vista.id(), revocado);
                     assertThat(registro.list).allSatisfy(evento -> {
                         var causa = evento.getThrowableProxy();
                         assertThat(evento.getFormattedMessage() + (causa == null ? "" : ThrowableProxyUtil.asString(causa)))
@@ -296,7 +317,7 @@ class LegacyPreparacionTests {
     }
 
     private static void verificarEscenariosAvanzados(
-            AnnotationConfigApplicationContext ctx, LegacyPreparacionService servicio, LegacyPreviewService preview,
+            LegacyPreparacionService servicio, LegacyPreviewService preview,
             LegacyPreviewStore store, LegacyExcelReader reader, JdbcTemplate sql, MockMultipartFile archivo,
             UUID vistaOriginal, AtomicBoolean revocado) throws Exception {
         var loteOriginal = servicio.guardar(vistaOriginal);
@@ -346,14 +367,15 @@ class LegacyPreparacionTests {
         assertThat(conteos(sql)).isEqualTo(antes);
         autenticar(1, false);
 
-        var tx = new TransactionTemplate(ctx.getBean(DataSourceTransactionManager.class));
         for (String tabla : List.of("legacy_operacion_origen", "legacy_revision", "legacy_incidencia", "legacy_evento")) {
             var conteosPrevios = conteos(sql);
             var vista = preview.create(1, xlsx("FALLO_" + tabla)).id();
-            verificarEstado(503, () -> tx.execute(status -> {
-                sql.queryForObject("select set_config('legacy_test.fallo', ?, true)", String.class, tabla);
-                return servicio.guardar(vista);
-            }));
+            AJUSTE_FINANCIERO.set(Map.entry("legacy_test.fallo", tabla));
+            try {
+                verificarEstado(503, () -> servicio.guardar(vista));
+            } finally {
+                AJUSTE_FINANCIERO.remove();
+            }
             assertThat(conteos(sql)).as("Rollback al insertar en %s", tabla).isEqualTo(conteosPrevios);
             var guardado = servicio.guardar(vista);
             assertThat(guardado.nuevo()).isTrue();
@@ -385,7 +407,7 @@ class LegacyPreparacionTests {
         var registry = new SessionRegistryImpl();
         var sesiones = new SesionService(usuarios, identidad, reloj, registry,
                 new HttpSessionSecurityContextRepository(), new SesionCookies(ctx.getEnvironment()));
-        var acceso = new LegacyPreparacionAcceso(sesiones, contextos);
+        var acceso = new LegacyPreparacionAcceso(sesiones, contextos, ctx.getBean(JdbcTemplate.class));
         var request = new MockHttpServletRequest();
         var tx = new TransactionTemplate(ctx.getBean(DataSourceTransactionManager.class));
         try {
@@ -423,10 +445,13 @@ class LegacyPreparacionTests {
         var horas = new java.util.ArrayList<Duration>();
         for (String zona : List.of("America/New_York", "Pacific/Auckland")) {
             var otro = preview.create(1, xlsx(zona)).id();
-            var fd = tx.execute(status -> {
-                sql.queryForObject("SELECT set_config('TimeZone', ?, true)", String.class, zona);
-                return fechas(sql, servicio.guardar(otro).loteId());
-            });
+            List<OffsetDateTime> fd;
+            AJUSTE_FINANCIERO.set(Map.entry("TimeZone", zona));
+            try {
+                fd = fechas(sql, servicio.guardar(otro).loteId());
+            } finally {
+                AJUSTE_FINANCIERO.remove();
+            }
             horas.add(Duration.between(fd.getFirst(), fd.getLast()));
         }
         assertThat(horas).containsExactly(Duration.ofHours(2160), Duration.ofHours(2160));

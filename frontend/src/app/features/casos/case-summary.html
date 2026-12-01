@@ -42,7 +42,7 @@
       ><select [value]="stateFilter()" (change)="stateFilter.set(value($event))">
         <option value="">Todos los estados</option>
         <option value="unknown">Sin información</option>
-        @for (s of state().data?.catalogos?.estadoId ?? []; track s.id) {
+        @for (s of catalogos()?.data?.estadoId ?? []; track s.id) {
           <option [value]="s.id">{{ s.nombre }}</option>
         }
       </select></label
@@ -64,7 +64,7 @@
     <label
       >Tipo de juicio<select [value]="trial()" (change)="trial.set(value($event))">
         <option value="">Todos</option>
-        @for (s of state().data?.catalogos?.tipoJuicioId ?? []; track s.id) {
+        @for (s of catalogos()?.data?.tipoJuicioId ?? []; track s.id) {
           <option [value]="s.id">{{ s.nombre }}</option>
         }
       </select></label
@@ -104,12 +104,16 @@
   @if (invalidDates()) {
     <app-message text="La fecha inicial no puede ser posterior a la fecha final." [error]="true" />
   }
+  @if (catalogos()?.error; as error) {
+    <app-message [text]="error" [error]="true" />
+    <button class="clear" type="button" (click)="retry.next()">Volver a consultar</button>
+  }
 </section>
 <div class="results-toolbar">
   <h2>Expedientes registrados</h2>
   <div class="result-tools">
     <span class="result-count" role="status">{{
-      state().loading ? 'Cargando…' : filtered().length + ' resultados'
+      state().loading ? 'Cargando…' : total() + ' resultados'
     }}</span>
     <app-column-selector
       [fields]="allFields"
@@ -130,19 +134,20 @@
   >
     Volver a consultar
   </button>
-} @else if (state().data) {
-  @if (!source().length) {
+} @else if (state().data; as data) {
+  @if (!data.hayRegistros) {
     <p class="empty" role="status">No hay expedientes autorizados registrados.</p>
-  } @else if (!filtered().length) {
+  } @else if (!data.total) {
     <p class="empty" role="status">No hay resultados para los filtros seleccionados.</p>
     <button class="clear" type="button" (click)="clearFilters()">Limpiar filtros</button>
   } @else {
     <div class="listing-table">
       <app-expedientes-table [fields]="fields()" [rows]="rows()" />
       <app-pagination
-        [total]="filtered().length"
+        [total]="data.total"
         [(size)]="size"
-        [(page)]="page"
+        [page]="data.pagina"
+        (pageChange)="page.set($event)"
         [integrated]="true"
         [sizes]="[5, 10, 25, 50]"
       />

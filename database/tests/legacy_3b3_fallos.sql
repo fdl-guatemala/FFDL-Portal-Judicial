@@ -6,6 +6,9 @@ BEGIN
         RAISE EXCEPTION 'Base de prueba no autorizada';
     END IF;
 END $$;
+-- Misma identidad principal que el ensayo HTTP, separada del escritor financiero.
+GRANT SELECT ON public.usuarios, public.roles TO legacy_auth;
+GRANT UPDATE (nombre) ON public.usuarios TO legacy_auth;
 CREATE SCHEMA legacy_test;
 CREATE FUNCTION legacy_test.fallar_insercion() RETURNS trigger
 LANGUAGE plpgsql AS $$

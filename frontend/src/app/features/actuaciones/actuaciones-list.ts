@@ -1,7 +1,7 @@
-import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Signal, computed, inject, linkedSignal, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Subject, combineLatest, of, startWith, switchMap } from 'rxjs';
+import { Observable, Subject, combineLatest, of, startWith, switchMap } from 'rxjs';
 import { Session } from '../../core/services/session';
 import { PageHeader } from '../../components/page-header/page-header';
 import { SearchBar } from '../../components/search-bar/search-bar';
@@ -12,15 +12,12 @@ import {
   ActuacionesConsulta,
   consultar,
   pendiente,
-  ListadoActuaciones,
+  ActuacionVista,
 } from './actuaciones-consulta';
+import { ActuacionesApi } from '../../core/services/actuaciones-api';
+import { Pagina, Referencias } from '../../core/models/pagina';
 import { validDate, validId } from './actuacion-form';
 
-const normalizar = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase();
 @Component({
   imports: [RouterLink, PageHeader, SearchBar, Pagination, Message, Loading],
   templateUrl: './actuaciones-list.html',
@@ -28,6 +25,7 @@ const normalizar = (value: string) =>
 })
 export class ActuacionesList {
   private readonly api = inject(ActuacionesConsulta);
+  private readonly referencias = inject(ActuacionesApi);
   readonly session = inject(Session);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -43,24 +41,6 @@ export class ActuacionesList {
     user: this.session.profile(),
     allowed: this.session.reader(),
   }));
-  private readonly result = toSignal(
-    combineLatest([toObservable(this.scope), this.retry.pipe(startWith(undefined))]).pipe(
-      switchMap(([scope]) =>
-        scope.allowed
-          ? consultar(this.api.listado(scope.user), scope)
-          : of({
-              ...pendiente<ListadoActuaciones>(scope),
-              loading: false,
-              error: 'Acceso denegado.',
-            }),
-      ),
-    ),
-  );
-  readonly state = computed(() =>
-    this.result()?.scope === this.scope()
-      ? this.result()!
-      : pendiente<ListadoActuaciones>(this.scope()),
-  );
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
@@ -93,59 +73,124 @@ export class ActuacionesList {
       !['', 'general', 'individual'].includes(f.alcance) ||
       !['fecha-desc', 'fecha-asc'].includes(f.orden)
     )
-      return 'El filtro de alcance u orden no es válido.';
+      return 'El filtro de vínculo u orden no es válido.';
     return '';
-  });
-  readonly people = computed(
-    () =>
-      this.state().data?.demandados.filter(
-        (d) => !this.filters().casoId || d.casoId === Number(this.filters().casoId),
-      ) ?? [],
-  );
-  readonly filtered = computed(() => {
-    if (this.filterError()) return [];
-    const f = this.filters(),
-      q = normalizar(f.q.trim());
-    return (this.state().data?.filas ?? [])
-      .filter(
-        ({ actuacion: a, caso: c, demandado: d }) =>
-          (!f.casoId || a.casoId === Number(f.casoId)) &&
-          (!f.demandadoId || a.demandadoId === Number(f.demandadoId)) &&
-          (!f.alcance ||
-            (f.alcance === 'general' ? a.demandadoId === null : a.demandadoId !== null)) &&
-          (!f.desde || a.fecha >= f.desde) &&
-          (!f.hasta || a.fecha <= f.hasta) &&
-          (!q ||
-            normalizar(
-              [
-                a.descripcion,
-                c.correlativo,
-                c.noExpediente ?? '',
-                c.sucursalId,
-                d?.nombre ?? '',
-              ].join(' '),
-            ).includes(q)),
-      )
-      .sort(
-        (a, b) =>
-          (a.actuacion.fecha.localeCompare(b.actuacion.fecha) || a.actuacion.id - b.actuacion.id) *
-          (f.orden === 'fecha-asc' ? 1 : -1),
-      );
   });
   readonly size = computed(() => {
     const size = Number(this.params().get('size'));
     return [10, 25, 50].includes(size) ? size : 10;
   });
-  readonly page = computed(() => {
+  private readonly requestedPage = computed(() => {
     const page = Number(this.params().get('page'));
-    return Math.min(
-      Number.isSafeInteger(page) && page > 0 ? page : 1,
-      Math.max(1, Math.ceil(this.filtered().length / this.size())),
-    );
+    return Number.isSafeInteger(page) && page > 0 ? Math.min(page, 2_147_483_647) : 1;
   });
-  readonly rows = computed(() =>
-    this.filtered().slice((this.page() - 1) * this.size(), this.page() * this.size()),
+  private readonly request = computed(() => ({
+    scope: this.scope(),
+    valid: !this.filterError(),
+    params: {
+      ...Object.fromEntries(Object.entries(this.filters()).filter(([, value]) => value !== '')),
+      pagina: this.requestedPage(),
+      tamano: this.size(),
+    },
+  }));
+  private readonly result = toSignal(
+    combineLatest([toObservable(this.request), this.retry.pipe(startWith(undefined))]).pipe(
+      switchMap(([query]) =>
+        query.scope.allowed && query.valid
+          ? consultar(this.api.listado(query.scope.user, query.params), query)
+          : of({
+              ...pendiente<Pagina<ActuacionVista>>(query),
+              loading: false,
+              error: query.scope.allowed ? '' : 'Acceso denegado.',
+            }),
+      ),
+    ),
   );
+  readonly state = computed(() => {
+    const result = this.result(), request = this.request();
+    return result?.scope === request
+      ? result
+      : { ...pendiente<Pagina<ActuacionVista>>(request), loading: request.valid };
+  });
+  readonly page = computed(() => this.state().data?.pagina ?? 1);
+  readonly rows = computed(() => this.state().data?.filas ?? []);
+  readonly buscarEnReferencias = linkedSignal({
+    source: () => [this.scope(), this.filters().q],
+    computation: () => true,
+  });
+  private readonly referenciaCasoPage = linkedSignal({
+    source: () => [this.scope(), this.filters().q, this.buscarEnReferencias()],
+    computation: () => 1,
+  });
+  private readonly referenciaPersonaPage = linkedSignal({
+    source: () => [this.scope(), this.filters().q, this.filters().casoId, this.buscarEnReferencias()],
+    computation: () => 1,
+  });
+  readonly expedientes = this.opciones(
+    this.referenciaCasoPage,
+    () => this.filters().casoId,
+    (params) => this.referencias.referenciasExpedientes(params),
+  );
+  readonly people = this.opciones(
+    this.referenciaPersonaPage,
+    () => this.filters().demandadoId,
+    (params) => this.referencias.referenciasDemandados(params),
+    () => this.filters().casoId,
+  );
+
+  private opciones<T extends { id: number }>(
+    pagina: Signal<number>,
+    seleccion: () => string,
+    cargar: (params: Record<string, string | number>) => Observable<Referencias<T>>,
+    caso = () => '',
+  ) {
+    const request = computed(() => ({
+      scope: this.scope(), elegida: seleccion(), pagina: pagina(), caso: caso(),
+      q: this.buscarEnReferencias() ? this.filters().q.trim() : '',
+      abierto: this.moreFilters(), valido: !this.filterError(),
+    }));
+    const result = toSignal(combineLatest([toObservable(request), this.retry.pipe(startWith(undefined))]).pipe(
+      switchMap(([r]) =>
+        r.scope.allowed && r.valido && (r.abierto || r.elegida)
+          ? consultar(cargar({
+              q: r.q, pagina: r.pagina,
+              ...(r.elegida ? { elegida: r.elegida } : {}),
+              ...(r.caso ? { casoId: r.caso } : {}),
+            }), r)
+          : of(null),
+      ),
+    ));
+    return computed(() => {
+      const actual = result(), datos = actual?.scope === request() ? actual.data : null;
+      const filas = datos?.resultados.filas ?? [];
+      const elegida = datos?.seleccionada;
+      return {
+        filas: elegida && !filas.some((fila) => fila.id === elegida.id) ? [elegida, ...filas] : filas,
+        pagina: datos?.resultados.pagina ?? 1,
+        anterior: (datos?.resultados.pagina ?? 1) > 1,
+        siguiente: !!datos && datos.resultados.pagina * 50 < datos.resultados.total,
+        error: actual?.scope === request() ? actual.error : '',
+      };
+    });
+  }
+
+  setReference(key: 'casoId' | 'demandadoId', event: Event) {
+    const control = event.target as HTMLSelectElement;
+    if (control.value === 'alternar-busqueda') {
+      control.value = this.filters()[key];
+      this.buscarEnReferencias.update((buscar) => !buscar);
+      return;
+    }
+    if (control.value !== 'anterior' && control.value !== 'siguiente') {
+      this.setFilter(key, control.value);
+      return;
+    }
+    const caso = key === 'casoId';
+    const actual = caso ? this.expedientes() : this.people();
+    const destino = actual.pagina + (control.value === 'anterior' ? -1 : 1);
+    control.value = this.filters()[key];
+    (caso ? this.referenciaCasoPage : this.referenciaPersonaPage).set(destino);
+  }
   readonly returnParams = computed(() =>
     Object.fromEntries(this.params().keys.map((key) => [key, this.params().get(key)])),
   );
