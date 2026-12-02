@@ -1,4 +1,6 @@
 .env
+.env.lab
+.env.production
 *.backup
 *.dump
 *.sql.gz
@@ -29,6 +31,8 @@ Thumbs.db
 # Local configuration and secrets
 .env.*
 !.env.example
+!.env.lab.example
+!.env.production.example
 !**/.env.example
 *.local.properties
 application-local.properties

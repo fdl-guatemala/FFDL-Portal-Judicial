@@ -1,0 +1,20 @@
+# Capa optativa sobre compose.yaml y compose.prod.yaml.
+services:
+  db:
+    image: ${POSTGRES_IMAGE:?Indica la imagen aprobada de PostgreSQL 17 por digest}
+  app:
+    build: !reset null
+    image: ${APP_IMAGE:?Indica la imagen aprobada del backend por digest}
+  caddy:
+    build: !reset null
+    image: ${CADDY_IMAGE:?Indica la imagen aprobada de Caddy y Angular por digest}
+    environment:
+      SERVER_TLS: "/run/webjudicial/tls/fullchain.pem /run/webjudicial/tls/privkey.pem"
+      SERVER_TRUST_BUNDLE: /run/webjudicial/tls/trust.pem
+    volumes:
+      - type: bind
+        source: ${SERVER_TLS_HOST_DIR:?Indica el directorio institucional de certificados}
+        target: /run/webjudicial/tls
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,12 @@
+[Unit]
+Description=Check age of the last verified external webJudicial backup
+
+[Service]
+Type=oneshot
+User=webjudicial-backup
+Group=webjudicial-backup
+EnvironmentFile=/etc/webjudicial/d43.env
+ExecStart=/bin/sh /opt/webjudicial/tools/d43/run.sh check
+TimeoutStartSec=1min
+UMask=0077
+NoNewPrivileges=yes

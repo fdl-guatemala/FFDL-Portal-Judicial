@@ -827,7 +827,9 @@ class HistoricalDecisionRegistryPostgresTests {
         post(http, server, variantActor, 2, command("REVOKE", variantApproval, variant), 200);
         post(http, server, admin, 1, command("REVOKE", get(http, server, admin, "/1/decisiones").get(0), details), 200);
         assertThat(count(fixture, "public.casos")).isEqualTo(3);
-        verifyCommitRace(fixture, generation, anchored, http, server, variantActor);
+        assertThat(send(http, server, "/api/auth/logout", variantActor.cookies(), "application/json", new byte[0]).statusCode())
+                .isEqualTo(204);
+        verifyCommitRace(fixture, generation, anchored, http, server, actor(http, server, "admin", password, variantBook));
     }
 
     private static void verifyPending(JdbcTemplate fixture, HttpClient http, URI server, Actor admin,

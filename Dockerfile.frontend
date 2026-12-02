@@ -1,0 +1,16 @@
+# ---- Build Angular ----
+FROM node:24-bookworm-slim AS frontend-build
+WORKDIR /build/frontend
+RUN npm install --global pnpm@12.16.1
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/angular.json frontend/tsconfig.json frontend/tsconfig.app.json ./
+COPY frontend/src ./src
+COPY frontend/public ./public
+RUN pnpm build --configuration production && test -f dist/frontend/browser/index.html
+
+# ---- Runtime: static frontend and API reverse proxy ----
+FROM caddy:2
+RUN apk add --no-cache curl && mkdir -p /etc/caddy/empty-ca
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=frontend-build /build/frontend/dist/frontend/browser/ /srv/frontend/

@@ -17,7 +17,7 @@ relacionados con funcionalidades que continúan desactivadas.
 
 Elige un único mecanismo para cada base:
 
-1. **Docker Compose local:** `docker compose up -d db` ejecuta en orden
+1. **Docker Compose local:** el comando de [desarrollo local](#desarrollo-local-con-docker-compose) ejecuta en orden
    `schema.sql` y `data.sql` únicamente cuando PostgreSQL crea un directorio de
    datos vacío. Un volumen existente no se modifica ni vuelve a inicializar.
 2. **Spring Boot contra una base vacía:** desde `backend/`, activa el perfil
@@ -36,9 +36,12 @@ Elige un único mecanismo para cada base:
    `schema.sql` y después carga `data.sql`. No usa la base de desarrollo ni el
    volumen de Compose.
 
-Con Docker Compose, configura `.env` con `POSTGRES_DB`, `POSTGRES_USER` y
-`POSTGRES_PASSWORD`. El backend conectado a esa base usa sus variables
-`POSTGRES_*` habituales. La configuración normal no importa SQL al arrancar.
+Para el laboratorio y producción, la capa de despliegue conserva el volumen
+`postgres_data` y omite los montajes de inicialización. Spring Boot valida
+el esquema existente. Consulta los archivos de cada entorno en la
+[guía Docker](../README.md#docker-para-laboratorio-y-producción) y el
+aprovisionamiento manual autorizado en la
+[guía de Ubuntu](d61-despliegue-ubuntu.md#aprovisionamiento-y-primer-arranque).
 
 ## Bases existentes y migraciones históricas
 
@@ -89,12 +92,14 @@ planificar cualquier instalación o migración autorizada.
 Usar [`.env.example`](../.env.example) para crear un `.env` local nuevo y reemplazar
 los marcadores, sin sobrescribir un archivo existente. Configurar `POSTGRES_DB`, `POSTGRES_USER` y
 `POSTGRES_PASSWORD`, sin sobrescribir uno existente ni publicar sus valores.
-Desde la raíz:
+Desde la raíz, selecciona los archivos locales explícitamente para que
+`COMPOSE_FILE` en el entorno no elija la capa de despliegue.
 
 ```powershell
-docker compose config --quiet
-docker compose up -d db
-docker compose ps
+$dev = @('--env-file','.env','-f','compose.yaml','-f','compose.override.yaml')
+docker compose @dev config --quiet
+docker compose @dev up -d db
+docker compose @dev ps
 ```
 
 El puerto se publica solo en loopback: `localhost:5433` por defecto. Si se
@@ -119,15 +124,14 @@ La conexión predeterminada es
 esquema; Flyway y SQL init permanecen deshabilitados en el arranque normal.
 
 ```powershell
-docker compose ps
-docker compose logs db
-docker compose stop
-docker compose start
+docker compose @dev ps
+docker compose @dev logs db
+docker compose @dev stop db
+docker compose @dev start db
 ```
 
-`docker compose down` retira contenedores y red, conservando `postgres_data`.
-No utilizar `docker compose down -v`: elimina los datos locales. Los scripts de
-inicialización solo se ejecutan sobre un directorio de datos vacío; actualizar
+Conserva `postgres_data` al detener los servicios. Los scripts de
+inicialización solo se ejecutan sobre un directorio de datos vacío. Actualizar
 una base existente requiere el procedimiento incremental autorizado descrito arriba.
 
 El ejemplo usa `dev` como único perfil para las cookies HTTP del proxy Angular

@@ -10,7 +10,8 @@ frontend/         Angular y pnpm-lock.yaml
 database/         Esquema SQL y migraciones manuales
 docs/             Guías e informes
 compose.yaml      PostgreSQL local
-.env.example      Variables locales de ejemplo, sin secretos reales
+compose.prod.yaml Capa de despliegue de PostgreSQL, Spring Boot y Caddy
+.env*.example     Plantillas por entorno, sin secretos reales
 .gitignore
 README.md
 ```
@@ -29,12 +30,82 @@ Configurar `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` y, si corresponde
 La autenticación utiliza sesiones del servidor con cookies y CSRF.
 
 ```powershell
-docker compose config --quiet
-docker compose up -d db
-docker compose ps
+$dev = @('--env-file','.env','-f','compose.yaml','-f','compose.override.yaml')
+docker compose @dev config --quiet
+docker compose @dev up -d db
+docker compose @dev ps
 ```
 
-PostgreSQL escucha en localhost:5433 por defecto. Compose ejecuta `database/schema.sql` y `database/data.sql` solo al inicializar un volumen vacío. No volver a importar el esquema sobre tablas existentes. `docker compose stop` detiene el servicio conservando datos; no borrar volúmenes.
+PostgreSQL escucha en localhost:5433 por defecto. Compose ejecuta `database/schema.sql` y `database/data.sql` solo al inicializar un volumen vacío. No volver a importar el esquema sobre tablas existentes. `docker compose @dev stop db` detiene el servicio y conserva el volumen.
+
+## Docker para laboratorio y producción
+
+Usar Docker Compose v2.24.4 o posterior. Indicar explícitamente las capas
+Compose para excluir el override de desarrollo. Cada entorno usa su propio nombre
+de proyecto, volúmenes, directorio de documentos y credenciales.
+
+| Entorno | Configuración | Puertos del host |
+| --- | --- | --- |
+| Desarrollo | `compose.yaml` con el override local y [`.env.example`](.env.example) | PostgreSQL en loopback. Angular y Spring Boot se ejecutan localmente. Spring Boot usa el perfil `dev`. |
+| Laboratorio | Proyecto `webjudicial-deploy-lab`, `.env` seguido de `.env.lab` según [su plantilla](.env.lab.example) | Caddy en `127.0.0.1:80` y `127.0.0.1:443`. |
+| Producción | `compose.ubuntu.yaml` sobre las capas de despliegue y [plantilla de variables](.env.production.example) | Caddy en 80 y 443 de la IP privada aprobada para `SERVER_BIND_IP`. El despliegue queda pendiente de la validación institucional. |
+
+El arranque espera una consulta SQL local de PostgreSQL, después HTTP 204 en
+`/api/auth/csrf` y acceso al almacenamiento como usuario de Spring Boot.
+La sonda de Caddy comprueba el HTML de Angular mediante HTTPS y valida la
+cadena con la CA del entorno. La red interna `data` conecta Spring Boot con PostgreSQL.
+`proxy`, también interna, conecta Caddy con Spring Boot. Solo Caddy está en
+`edge` y publica puertos. Cada contenedor usa `json-file`, con rotación de
+10 MB y un máximo de tres archivos.
+
+La capa de despliegue fija el perfil `deployment`, conserva cookies seguras y
+CSRF, desactiva el bootstrap de Admin, Flyway y la inicialización SQL, y usa
+Hibernate en modo `validate`. Requiere una base ya aprovisionada mediante el
+procedimiento autorizado. El directorio de documentos debe existir y permitir
+lectura, escritura y acceso al usuario del contenedor (UID 10001). En Ubuntu,
+asignar permisos específicos de propietario, grupo o ACL. En Docker Desktop,
+comprobar el acceso efectivo desde el contenedor.
+
+Restringir el acceso a los archivos `.env*` reales y al daemon Docker. Los
+operadores con acceso a Docker pueden inspeccionar las variables de los
+contenedores. Mantener credenciales, certificados privados y copias de seguridad
+fuera de Git y del contexto de compilación. Proteger el volumen `caddy_data`
+porque contiene las claves de la CA del laboratorio.
+
+### Verificación del laboratorio
+
+Desde PowerShell en la raíz del repositorio:
+
+```powershell
+$lab = @('-p','webjudicial-deploy-lab','--env-file','.env','--env-file','.env.lab','-f','compose.yaml','-f','compose.prod.yaml')
+docker compose @lab config --quiet
+docker compose @lab build app caddy
+docker compose @lab up -d --wait --wait-timeout 180 db app caddy
+docker compose @lab ps db app caddy
+```
+
+Conservar el proyecto, los volúmenes, el directorio de documentos y sus
+credenciales durante las recreaciones. Registrar una comprobación de solo lectura
+de los datos y del Admin activo antes y después de recrear. Usar `docker inspect`
+con salida filtrada para revisar las redes, la publicación de puertos y las
+opciones de rotación. Validar que Caddy no resuelva ni alcance PostgreSQL.
+
+Extraer únicamente `/data/caddy/pki/authorities/local/root.crt` del contenedor
+de Caddy y usar ese certificado público para verificar el HTTPS del laboratorio
+con el nombre configurado en `SERVER_HOST`. Si Schannel informa un estado de
+revocación desconocido para la CA local, usar un cliente TLS que acepte la CA
+explícitamente y valide el nombre del servidor, como Node.js. Comprobar `/`, una recarga directa
+de `/casos`, la carga de un bundle de Angular, `GET /api/auth/csrf` (204 y
+cookie `__Host-XSRF-TOKEN` con `Secure`) y `GET /api/auth/me` sin sesión (401).
+Comprobar también que una solicitud de inicio de sesión sin token CSRF recibe
+403 antes de procesar credenciales.
+
+La [guía de despliegue en Ubuntu](docs/d61-despliegue-ubuntu.md) reúne la
+instalación, el TLS institucional, el checklist, la reversión y los bloqueos
+para habilitar producción.
+
+El [ensayo D4.2 de respaldo y recuperación](docs/d42-respaldo-laboratorio.md)
+utiliza proyectos Docker propios y datos sintéticos.
 
 ## Backend
 

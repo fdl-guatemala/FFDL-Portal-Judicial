@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgres:17-alpine
+    labels:
+      ffdl.d42: ${D42_INSTANCE:?Laboratorio D4.2 requerido}
+    environment:
+      POSTGRES_DB: d42_synthetic
+      POSTGRES_USER: d42_fixture
+      POSTGRES_PASSWORD: ${D42_PASSWORD:?Contraseña sintética requerida}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks: [isolated]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, d42_fixture, -d, d42_synthetic]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    labels:
+      ffdl.d42: ${D42_INSTANCE}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: deployment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/d42_synthetic
+      POSTGRES_USER: d42_fixture
+      POSTGRES_PASSWORD: ${D42_PASSWORD}
+      DOCUMENTOS_STORAGE_PATH: /data/uploads/documentos
+      BOOTSTRAP_ADMIN_ENABLED: "false"
+      SPRING_SQL_INIT_MODE: never
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SERVER_SHUTDOWN: graceful
+      SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
+    volumes:
+      - type: bind
+        source: ${D42_DOCUMENTS:?Directorio sintético requerido}
+        target: /data/uploads/documentos
+        bind:
+          create_host_path: false
+    networks: [isolated]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          test -r /data/uploads/documentos && test -w /data/uploads/documentos &&
+          test -x /data/uploads/documentos &&
+          curl --fail --silent --output /dev/null http://127.0.0.1:8080/api/auth/csrf
+      interval: 3s
+      timeout: 3s
+      start_period: 45s
+      retries: 30
+networks:
+  isolated:
+    internal: true
+volumes:
+  postgres:

@@ -1,4 +1,14 @@
 {$SERVER_HOST} {
-    tls internal
-    reverse_proxy app:8080
+    tls {$SERVER_TLS:internal}
+
+    @api path /api /api/*
+    handle @api {
+        reverse_proxy app:8080
+    }
+
+    handle {
+        root * /srv/frontend
+        try_files {path} /index.html
+        file_server
+    }
 }

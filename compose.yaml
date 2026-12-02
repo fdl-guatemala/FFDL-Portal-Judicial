@@ -15,10 +15,21 @@ services:
       - ./database/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
       - ./database/data.sql:/docker-entrypoint-initdb.d/20-data.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      test:
+        - CMD-SHELL
+        - >-
+          PGCONNECT_TIMEOUT=2 PGPASSWORD="$${POSTGRES_PASSWORD}"
+          psql -X -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+          -v ON_ERROR_STOP=1 -Atqc 'SELECT 1' >/dev/null
       interval: 5s
       timeout: 3s
+      start_period: 60s
       retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   postgres_data:

@@ -224,6 +224,36 @@ inicialización de M3. El rol de aplicación tuvo `SELECT` en
 escritura de M3 se limitaron a la tabla del contador y a insertar su
 evento. El Admin de la aplicación sigue siendo obligatorio para el `PUT`.
 
+### Resultado del ensayo
+
+En PostgreSQL 17.11 desechable, la API M3 reservó las tres sucursales y
+registró tres eventos. Se cotejaron 19 destinos de catálogo y 88 celdas
+aprobadas para las unidades del lote. Antes de confirmar, el ensayo
+encontró 22 unidades elegibles y cero escrituras judiciales. La
+confirmación con datos sintéticos produjo 22 expedientes, 22 demandados,
+147 actuaciones en cola cifrada, cero actuaciones importadas y cero
+grupos. Los orígenes persistidos coincidieron con los dos conjuntos del
+manifiesto sintético. El reintento con el mismo UUID devolvió el mismo
+recibo sin duplicar registros.
+
+El ensayo excluyó una fila ajena y una actuación adicional vinculada a un
+expediente seleccionado. Rechazó cambios en la huella y el ID del plan,
+el paso de una actuación de la cola a importación y una confirmación
+mientras concurría una escritura M3. Se verificaron el rechazo de M3 a
+un rol sin autorización, el conflicto de versión del contador y la
+reversión por fallo de auditoría. Un fallo de auditoría al final de H2B
+revirtió los expedientes, demandados y la cola del intento sintético.
+La verificación completa del backend con la regresión 7F registró 923
+pruebas aprobadas y 37 omitidas por las condiciones de ejecución. La
+regresión separada de la cola y su resolución en 7B–7E también pasó.
+
+En `backups/historico-catalogos/primer-lote-22-h2b/`,
+`simulacion-alcance-m3.json` contiene el resultado y la matriz sintética.
+`cotejo-alcance.json` acredita, mediante lectura local del original, que
+los orígenes corresponden a los expedientes exactos y que las 147 fuentes
+son recuperables. El cotejo del original se hizo sin conexión a una base
+de datos. La ejecución operativa sigue en **NO-GO**.
+
 ## Procedimiento para una futura ejecución autorizada
 
 1. **Aprobar destino y alcance.** Negocio Judicial valida los bloqueos y el
