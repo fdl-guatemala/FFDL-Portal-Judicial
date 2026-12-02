@@ -156,19 +156,28 @@ CREATE TABLE public.legacy_lote (
     id uuid PRIMARY KEY,
     propietario_id integer NOT NULL REFERENCES public.usuarios(id),
     fuente varchar(60) NOT NULL CHECK (btrim(fuente) <> ''),
+    sucursal_id integer REFERENCES public.sucursales(id),
+    CONSTRAINT ck_legacy_lote_sucursal CHECK ((fuente = 'CARTERA') = (sucursal_id IS NOT NULL)),
+    CONSTRAINT uq_legacy_lote_fuente UNIQUE (id, fuente),
+    CONSTRAINT uq_legacy_lote_destino UNIQUE (id, fuente, sucursal_id),
     sha256 bytea NOT NULL CHECK (octet_length(sha256) = 32),
     tamano_bytes bigint NOT NULL CHECK (tamano_bytes > 0),
     creado_en timestamptz NOT NULL DEFAULT now(),
     retener_hasta timestamptz CHECK (retener_hasta >= creado_en),
     estado varchar(12) NOT NULL DEFAULT 'VIGENTE'
         CHECK (estado IN ('VIGENTE', 'EXPIRADO', 'PURGADO')),
-    CONSTRAINT uq_legacy_lote_archivo UNIQUE (propietario_id, fuente, sha256),
     CONSTRAINT ck_legacy_lote_expirado CHECK (estado <> 'EXPIRADO' OR retener_hasta IS NOT NULL)
 );
+
 
 CREATE TABLE public.legacy_analisis (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     lote_id uuid NOT NULL REFERENCES public.legacy_lote(id),
+    fuente varchar(60) NOT NULL DEFAULT 'EXCEL',
+    CONSTRAINT fk_legacy_analisis_fuente FOREIGN KEY (lote_id, fuente) REFERENCES public.legacy_lote(id, fuente),
+    CONSTRAINT uq_legacy_analisis_fuente UNIQUE (id, fuente),
+    filas_cartera_elegibles integer NOT NULL DEFAULT 0 CHECK (filas_cartera_elegibles >= 0),
+    filas_cartera_invalidas integer NOT NULL DEFAULT 0 CHECK (filas_cartera_invalidas >= 0),
     numero integer NOT NULL CHECK (numero > 0),
     version_lector varchar(60) NOT NULL CHECK (btrim(version_lector) <> ''),
     version_reglas varchar(60) NOT NULL CHECK (btrim(version_reglas) <> ''),
@@ -191,8 +200,12 @@ CREATE TABLE public.legacy_analisis (
         UNIQUE (lote_id, version_lector, version_reglas, huella_configuracion),
     CONSTRAINT uq_legacy_analisis_lote_id UNIQUE (lote_id, id),
     CONSTRAINT ck_legacy_analisis_conteos CHECK (
-        total_filas = filas_v_elegibles::bigint + filas_v_invalidas + filas_f_excluidas
-                      + filas_f_invalidas + filas_indicador_invalido
+        (fuente = 'CARTERA' AND total_filas = filas_cartera_elegibles::bigint + filas_cartera_invalidas
+            AND filas_v_elegibles = 0 AND filas_v_invalidas = 0 AND filas_f_excluidas = 0
+            AND filas_f_invalidas = 0 AND filas_indicador_invalido = 0)
+        OR (fuente <> 'CARTERA' AND filas_cartera_elegibles = 0 AND filas_cartera_invalidas = 0
+            AND total_filas = filas_v_elegibles::bigint + filas_v_invalidas + filas_f_excluidas
+                      + filas_f_invalidas + filas_indicador_invalido)
     ),
     CONSTRAINT ck_legacy_analisis_archivo CHECK (archivo_valido = (total_filas > 0)),
     CONSTRAINT ck_legacy_analisis_motivo CHECK (numero = 1 OR motivo_reproceso IS NOT NULL),
@@ -205,7 +218,15 @@ CREATE TABLE public.legacy_analisis (
 CREATE TABLE public.legacy_operacion_origen (
     analisis_id bigint NOT NULL REFERENCES public.legacy_analisis(id),
     fila_excel integer NOT NULL CHECK (fila_excel >= 2),
-    en_ejecuc char(1) NOT NULL DEFAULT 'V' CHECK (en_ejecuc = 'V'),
+    fuente varchar(60) NOT NULL DEFAULT 'EXCEL',
+    CONSTRAINT fk_legacy_operacion_fuente FOREIGN KEY (analisis_id, fuente) REFERENCES public.legacy_analisis(id, fuente),
+    en_ejecuc char(1) DEFAULT 'V',
+    CONSTRAINT ck_legacy_operacion_indicador CHECK (
+        (fuente = 'CARTERA' AND en_ejecuc IS NULL)
+        OR (fuente <> 'CARTERA' AND en_ejecuc IS NOT NULL AND en_ejecuc = 'V')),
+    ga_enmora numeric,
+    ga_vencido numeric,
+    int_morato numeric,
     validacion varchar(12) NOT NULL CHECK (validacion IN ('ELIGIBLE', 'INVALID')),
     cod_opera_original text,
     cod_opera_normalizado text,
@@ -225,7 +246,7 @@ CREATE TABLE public.legacy_operacion_origen (
         jsonb_typeof(presencia) = 'object'
         AND presencia - ARRAY['cod_opera','cod_regist','codcre_mig','des_client','en_ejecuc',
             'mon_aproba','cap_vencid','cap_mora','int_mora','mor_actual','total_mora',
-            'monto_cuot','fch_ultpag','fch_evento'] = '{}'::jsonb
+            'monto_cuot','fch_ultpag','fch_evento','ga_enmora','ga_vencido','int_morato'] = '{}'::jsonb
         AND NOT jsonb_path_exists(presencia, '$.* ? (
             @.type() != "string" || (
                 @ != "PRESENT" && @ != "EXPLICIT_ZERO" && @ != "EMPTY_CELL"
@@ -236,7 +257,7 @@ CREATE TABLE public.legacy_operacion_origen (
     literales_origen jsonb NOT NULL DEFAULT '{}' CHECK (
         jsonb_typeof(literales_origen) = 'object'
         AND literales_origen - ARRAY['mon_aproba','cap_vencid','cap_mora','int_mora',
-            'mor_actual','total_mora','monto_cuot','fch_ultpag','fch_evento'] = '{}'::jsonb
+            'mor_actual','total_mora','monto_cuot','fch_ultpag','fch_evento','ga_enmora','ga_vencido','int_morato'] = '{}'::jsonb
     ),
     modalidad varchar(12) NOT NULL DEFAULT 'UNKNOWN' CHECK (modalidad = 'UNKNOWN'),
     PRIMARY KEY (analisis_id, fila_excel),
@@ -247,7 +268,7 @@ CREATE TABLE public.legacy_operacion_origen (
         )
     ),
     CONSTRAINT ck_legacy_operacion_importes_finitos CHECK (
-        NOT (ARRAY[mon_aproba,cap_vencid,cap_mora,int_mora,mor_actual,total_mora,monto_cuot]
+        NOT (ARRAY[mon_aproba,cap_vencid,cap_mora,int_mora,mor_actual,total_mora,monto_cuot,ga_enmora,ga_vencido,int_morato]
              && ARRAY['NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric])
     )
 );
@@ -282,16 +303,44 @@ CREATE TABLE public.legacy_revision (
     )
 );
 
+CREATE TABLE public.legacy_publicacion_cartera (
+    sucursal_id integer PRIMARY KEY REFERENCES public.sucursales(id),
+    fuente varchar(60) NOT NULL DEFAULT 'CARTERA' CHECK (fuente = 'CARTERA'),
+    version bigint NOT NULL DEFAULT 0 CHECK (version >= 0),
+    lote_id uuid,
+    analisis_id bigint,
+    CONSTRAINT ck_legacy_publicacion_par CHECK ((lote_id IS NULL) = (analisis_id IS NULL)),
+    CONSTRAINT fk_legacy_publicacion_destino FOREIGN KEY (lote_id, fuente, sucursal_id)
+        REFERENCES public.legacy_lote(id, fuente, sucursal_id),
+    CONSTRAINT fk_legacy_publicacion_analisis FOREIGN KEY (lote_id, analisis_id)
+        REFERENCES public.legacy_analisis(lote_id, id) ON DELETE SET NULL
+);
+
 CREATE TABLE public.legacy_evento (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    lote_id uuid NOT NULL REFERENCES public.legacy_lote(id),
+    lote_id uuid REFERENCES public.legacy_lote(id) ON DELETE SET NULL,
     analisis_id bigint,
     fila_excel integer,
     actor_id integer REFERENCES public.usuarios(id),
     actor_sistema varchar(60) CHECK (actor_sistema ~ '^[A-Z][A-Z0-9_]*$'),
     accion varchar(24) NOT NULL CHECK (accion IN (
-        'GUARDAR_LOTE', 'REPROCESAR', 'CONSULTAR_DETALLE', 'CAMBIAR_REVISION', 'EXPIRAR', 'PURGAR'
+        'GUARDAR_LOTE', 'REPROCESAR', 'CONSULTAR_DETALLE', 'CAMBIAR_REVISION', 'EXPIRAR', 'PURGAR', 'PUBLICAR_CARTERA'
     )),
+    sucursal_id integer REFERENCES public.sucursales(id),
+    solicitud_id uuid,
+    lote_anterior_ref uuid,
+    analisis_anterior_ref bigint,
+    lote_nuevo_ref uuid,
+    analisis_nuevo_ref bigint,
+    CONSTRAINT uq_legacy_evento_solicitud UNIQUE (sucursal_id, solicitud_id),
+    CONSTRAINT ck_legacy_evento_publicacion CHECK (
+        (accion = 'PUBLICAR_CARTERA' AND sucursal_id IS NOT NULL AND solicitud_id IS NOT NULL
+         AND lote_nuevo_ref IS NOT NULL AND analisis_nuevo_ref IS NOT NULL
+         AND actor_id IS NOT NULL AND version_anterior IS NOT NULL AND version_nueva IS NOT NULL
+         AND (lote_id IS NULL OR lote_id=lote_nuevo_ref)
+         AND (analisis_id IS NULL OR analisis_id=analisis_nuevo_ref)
+         AND ((lote_anterior_ref IS NULL) = (analisis_anterior_ref IS NULL)))
+        OR (accion <> 'PUBLICAR_CARTERA' AND lote_id IS NOT NULL AND solicitud_id IS NULL AND lote_nuevo_ref IS NULL)),
     fecha timestamptz NOT NULL DEFAULT now(),
     version_anterior bigint CHECK (version_anterior >= 0),
     version_nueva bigint CHECK (version_nueva >= 0),
@@ -301,7 +350,7 @@ CREATE TABLE public.legacy_evento (
     CONSTRAINT ck_legacy_evento_actor CHECK ((actor_id IS NULL) <> (actor_sistema IS NULL)),
     CONSTRAINT ck_legacy_evento_fila CHECK (fila_excel IS NULL OR analisis_id IS NOT NULL),
     CONSTRAINT fk_legacy_evento_analisis FOREIGN KEY (lote_id, analisis_id)
-        REFERENCES public.legacy_analisis(lote_id, id),
+        REFERENCES public.legacy_analisis(lote_id, id) ON DELETE SET NULL,
     CONSTRAINT fk_legacy_evento_fila FOREIGN KEY (analisis_id, fila_excel)
         REFERENCES public.legacy_operacion_origen(analisis_id, fila_excel),
     CONSTRAINT ck_legacy_evento_version CHECK (
@@ -424,6 +473,8 @@ CREATE INDEX idx_auditoria_registro ON public.auditoria (tabla, registro_id);
 CREATE INDEX idx_actuaciones_demandado ON public.actuaciones (demandado_id);
 CREATE INDEX idx_documentos_demandado ON public.documentos (demandado_id);
 
+CREATE UNIQUE INDEX uq_legacy_lote_archivo ON public.legacy_lote (propietario_id, fuente, sha256) WHERE fuente <> 'CARTERA';
+CREATE UNIQUE INDEX uq_legacy_lote_cartera ON public.legacy_lote (sucursal_id, fuente, sha256) WHERE fuente = 'CARTERA';
 CREATE INDEX idx_legacy_lote_propietario_fecha ON public.legacy_lote (propietario_id, creado_en DESC);
 CREATE INDEX idx_legacy_lote_retencion ON public.legacy_lote (estado, retener_hasta)
     WHERE retener_hasta IS NOT NULL;

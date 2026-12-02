@@ -1,5 +1,6 @@
 package com.ffdl.webjudicial.legacy.controller;
 
+import com.ffdl.webjudicial.legacy.dto.LegacyCartera;
 import com.ffdl.webjudicial.legacy.config.LegacyPreparacionApiLaboratorio;
 import com.ffdl.webjudicial.legacy.config.LegacyPreparacionHttpConfig.DestinoVerificado;
 import com.ffdl.webjudicial.legacy.dto.LegacyPreparacionHttp;
@@ -33,6 +34,7 @@ public class LegacyPreparacionController {
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
 
     private final LegacyPreparacionService servicio;
@@ -67,6 +69,27 @@ public class LegacyPreparacionController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.consultar(id));
     }
 
+    @GetMapping("/cartera/publicaciones/{sucursal}")
+    public ResponseEntity<com.ffdl.webjudicial.legacy.repository.LegacyPreparacionRepository.Publicacion> publicacion(
+            @PathVariable int sucursal) {
+        destino.exigirBloqueoSeguro();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.publicacion(sucursal));
+    }
+
+    @PostMapping(value = "/cartera/publicaciones", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<com.ffdl.webjudicial.legacy.repository.LegacyEventoRepository.Publicado> publicar(
+            HttpServletRequest request) {
+        destino.exigirBloqueoSeguro();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.publicar(comandoPublicacion(request)));
+    }
+
+    @PostMapping(value = "/cartera/buscar", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<LegacyCartera.Sugerencia> buscarCartera(HttpServletRequest request) {
+        destino.exigirBloqueoSeguro();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.buscarCartera(
+                comando(request, LegacyCartera.Buscar.class)));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<Map<String, Object>> errorControlado(ResponseStatusException error) {
         var motivo = error.getReason();
@@ -86,6 +109,21 @@ public class LegacyPreparacionController {
     @ExceptionHandler({DataAccessException.class, TransactionException.class})
     ResponseEntity<Map<String, Object>> noDisponible() {
         return error(503, "Preparación financiera temporalmente no disponible");
+    }
+
+    private static LegacyPreparacionService.Publicar comandoPublicacion(HttpServletRequest request) {
+        return comando(request, LegacyPreparacionService.Publicar.class);
+    }
+
+    private static <T> T comando(HttpServletRequest request, Class<T> tipo) {
+        try {
+            byte[] bytes = request.getInputStream().readNBytes(MAX_SOLICITUD + 1);
+            if (bytes.length > MAX_SOLICITUD)
+                throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Solicitud demasiado grande");
+            return JSON.readValue(bytes, tipo);
+        } catch (IOException | JacksonException | IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solicitud financiera inválida");
+        }
     }
 
     private static UUID vistaId(HttpServletRequest request) {

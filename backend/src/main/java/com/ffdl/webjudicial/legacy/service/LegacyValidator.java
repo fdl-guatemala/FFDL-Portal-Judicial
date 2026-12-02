@@ -46,7 +46,7 @@ public final class LegacyValidator {
     }
 
     static String operationKey(String value) {
-        return value.toUpperCase(Locale.ROOT);
+        return value.strip().toUpperCase(Locale.ROOT);
     }
 
     public LegacyReport validate(List<Record> rows, List<Issue> initialIssues) {

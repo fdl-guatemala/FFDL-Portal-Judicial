@@ -42,6 +42,10 @@ public class SecurityConfig {
         boolean coordinateHistoricalImport = environment.matchesProfiles("historical-decisions-lab") &&
                 environment.getProperty("historico.decisions.enabled", Boolean.class, false) &&
                 environment.getProperty("historico.migration.lab-enabled", Boolean.class, false);
+        boolean coordinateCartera = environment.matchesProfiles("legacy-preparacion-lab")
+                && environment.getProperty("legacy.preview.enabled", Boolean.class, false)
+                && environment.getProperty("legacy.preparacion.enabled", Boolean.class, false)
+                && environment.getProperty("legacy.preparacion.api.enabled", Boolean.class, false);
         var handler = new CsrfTokenRequestAttributeHandler() {
             @Override public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken token) {
                 return request.getHeader(token.getHeaderName());
@@ -120,7 +124,7 @@ public class SecurityConfig {
                         .anyRequest().denyAll()
                 )
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(errors).accessDeniedHandler(errors))
-                .addFilterBefore(new SesionFilter(sesiones, cookies, errors, vistaPrevia, coordinateHistoricalImport),
+                .addFilterBefore(new SesionFilter(sesiones, cookies, errors, vistaPrevia, coordinateHistoricalImport || coordinateCartera),
                         UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

@@ -22,24 +22,32 @@ import org.springframework.web.server.ResponseStatusException;
 @ConditionalOnProperty(name = "legacy.preview.enabled", havingValue = "true")
 public class LegacyPreviewController {
     private final LegacyPreviewService service;
+    private final com.ffdl.webjudicial.legacy.service.LegacyPreparacionAcceso acceso;
 
-    public LegacyPreviewController(LegacyPreviewService service) {
+    public LegacyPreviewController(LegacyPreviewService service, com.ffdl.webjudicial.legacy.service.LegacyPreparacionAcceso acceso) {
         this.service = service;
+        this.acceso = acceso;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Summary> create(HttpServletRequest request,
-                                           @RequestParam("file") MultipartFile file) {
+                                           @RequestParam("file") MultipartFile file,
+                                           @RequestParam(defaultValue = "EXCEL") String fuente,
+                                           @RequestParam(required = false) Integer sucursalId) {
         var session = request.getSession(false);
         if (session == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesión no disponible");
+        if (!java.util.Set.of("EXCEL", "CARTERA").contains(fuente))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fuente inválida");
+        var destino = "CARTERA".equals(fuente) ? acceso.exigirCartera(sucursalId) : null;
+        if (destino == null) acceso.exigirAdminReal();
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
-                .body(service.create(owner(request), file, session.getId()));
+                .body(service.create(owner(request), file, session.getId(), destino == null ? null : destino.sucursal()));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Summary> summary(HttpServletRequest request,
                                             @PathVariable UUID id) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.summary(owner(request), id));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(resumenAutorizado(request, id));
     }
 
     @GetMapping("/{id}/operations")
@@ -49,8 +57,16 @@ public class LegacyPreviewController {
                                             @RequestParam(required = false) Validation validation,
                                             @RequestParam(required = false) Review review,
                                             @RequestParam(required = false) Block block) {
+        resumenAutorizado(request, id);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(service.operations(owner(request), id, page, size, validation, review, block));
+    }
+
+    private Summary resumenAutorizado(HttpServletRequest request, UUID id) {
+        var resumen = service.summary(owner(request), id);
+        if ("CARTERA".equals(resumen.fuente())) acceso.exigirCartera(resumen.sucursalId());
+        else acceso.exigirAdminReal();
+        return resumen;
     }
 
     private int owner(HttpServletRequest request) {

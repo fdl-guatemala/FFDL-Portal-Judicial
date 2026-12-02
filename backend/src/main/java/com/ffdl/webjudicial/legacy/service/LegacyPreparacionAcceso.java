@@ -54,7 +54,61 @@ public class LegacyPreparacionAcceso {
         return atributos.getRequest();
     }
 
+    @Transactional(transactionManager = "transactionManager", propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public int exigirActorReal() { return identidadReal().id(); }
+
+    public record Cartera(int actor, String rol, Integer sucursalCuenta, int sucursal) {}
+
+    @Transactional(transactionManager = "transactionManager", propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public Cartera exigirCartera(Integer destino) {
+        return carteraReal(destino);
+    }
+
+    @Transactional(transactionManager = "transactionManager", propagation = Propagation.MANDATORY)
+    public void exigirCarteraParaConfirmar(Cartera esperado) {
+        var cuentas = principal.queryForList("""
+                SELECT u.activo AND r.nombre=? AND u.sucursal_id IS NOT DISTINCT FROM ? AS autorizada
+                FROM public.usuarios u JOIN public.roles r ON r.id=u.rol_id WHERE u.id=? FOR SHARE OF u
+                """, Boolean.class, esperado.rol(), esperado.sucursalCuenta(), esperado.actor());
+        if (cuentas.isEmpty() || !esperado.equals(carteraReal(esperado.sucursal()))
+                || !Boolean.TRUE.equals(cuentas.getFirst()))
+            throw AccesoExpedientes.denegado();
+    }
+
+    private Cartera carteraReal(Integer destino) {
+        if (principal == null) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Cartera no disponible");
+        var usuario = identidadReal();
+        if (!java.util.Set.of("Admin", "Asistente", "Asesor legal").contains(usuario.rol()))
+            throw AccesoExpedientes.denegado();
+        Integer sucursal = "Admin".equals(usuario.rol()) ? destino : usuario.sucursalId();
+        if (sucursal == null || sucursal <= 0 || (!"Admin".equals(usuario.rol())
+                && destino != null && !destino.equals(sucursal))) throw AccesoExpedientes.denegado();
+        if (principal.queryForList("select id from public.sucursales where id=?", Integer.class, sucursal).isEmpty())
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Sucursal no disponible");
+        return new Cartera(usuario.id(), usuario.rol(), usuario.sucursalId(), sucursal);
+    }
+
+    String sesionId() {
+        var sesion = peticion().getSession(false);
+        if (sesion == null) throw AccesoExpedientes.denegado();
+        return sesion.getId();
+    }
+
+    String revisionContexto() {
+        if (!(peticion().getAttribute(SesionFilter.SESION) instanceof SesionResponse original))
+            throw AccesoExpedientes.denegado();
+        return original.vistaPrevia().revision();
+    }
+
     private int adminReal() {
+        var usuario = identidadReal();
+        if (!"Admin".equals(usuario.rol())) throw AccesoExpedientes.denegado();
+        return usuario.id();
+    }
+
+    private com.ffdl.webjudicial.auth.dto.UsuarioAutenticadoDto identidadReal() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken
                 || AutorizacionEfectiva.vistaPrevia() != null)
@@ -68,11 +122,11 @@ public class LegacyPreparacionAcceso {
 
         var actual = sesiones.validar(session);
         var usuario = actual.usuario();
-        if (!"Admin".equals(usuario.rol()) || !usuario.id().equals(original.usuario().id())
+        if (!usuario.id().equals(original.usuario().id())
                 || !usuario.id().toString().equals(auth.getName()))
             throw AccesoExpedientes.denegado();
 
         contextos.exigirContextoRealVigente(request, actual);
-        return usuario.id();
+        return usuario;
     }
 }

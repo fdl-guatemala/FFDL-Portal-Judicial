@@ -2,6 +2,12 @@
 
 Fecha de validación: 1 de diciembre de 2026.
 
+Nota posterior: este informe conserva la comparación previa a M4.2. La
+ampliación autorizada añade la publicación de cartera por sucursal y lleva el
+consolidado a 28 tablas. Véase [M4.2 · Resultados](m4.2-resultados.md) para el
+estado y las pruebas posteriores; los conteos originales siguientes son
+evidencia histórica.
+
 ## Alcance
 
 `database/schema.sql` define 27 tablas, 20 índices explícitos, 19 generadores

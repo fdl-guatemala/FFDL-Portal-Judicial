@@ -26,17 +26,19 @@ de no Admin. No cambia el aislamiento global. Los endpoints existentes abren su
 transacción en Service; no invocar estas escrituras desde transacciones externas
 con aislamiento distinto o con entidades alteradas previamente fuera del servicio.
 
-## Auditoría, JWT y aprovisionamiento
+## Auditoría, sesiones y aprovisionamiento
 
 Las validaciones preceden al evento. AuditoriaService conserva propagación
 MANDATORY, actor autenticado y valores anteriores/nuevos sin claves ni hashes.
 El cambio propio se audita antes de alterar al actor. Un fallo de auditoría o
 commit revierte ambos. Los intentos rechazados no generan eventos.
 
-UsuarioJwtConverter y UsuarioSecurityService siguen consultando estado y rol
-persistidos en cada solicitud: un JWT anterior no permite operar tras desactivar
-al usuario y usa el nuevo rol tras modificarlo. No se cancelan retroactivamente
-solicitudes que ya estaban en curso.
+La autenticación vigente utiliza `SesionService` y sesiones del servidor,
+con consulta de identidad y revocación según
+[sesiones seguras](../backend/SESIONES-SEGURAS.md) y [AT7](at7-seguridad.md).
+Las referencias iniciales de esta fase a `UsuarioJwtConverter` pertenecían al
+mecanismo anterior; no describen la autenticación actual. La garantía del bloqueo
+del último Admin se conserva y no depende de aceptar tokens JWT antiguos.
 
 Bootstrap y DevSeed conservan habilitación, validaciones y pruebas. Aprovisionan
 sin autenticación administrativa y no quitan administradores existentes. Una base

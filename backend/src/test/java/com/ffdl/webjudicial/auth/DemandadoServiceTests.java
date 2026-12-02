@@ -188,4 +188,11 @@ class DemandadoServiceTests {
         assertThat(corregido.montoDemanda()).isEqualByComparingTo("550");
     }
 
+    @Test void procedenciaConPilotoApagadoNuncaSeConvierteEnAltaManual() {
+        var dto=new DemandadoDto(null,10,"Prueba",null,null,null,null,null,null,null,null,null,null,null,
+                java.util.UUID.randomUUID().toString());
+        assertThatThrownBy(()->service.crear(dto)).isInstanceOf(ResponseStatusException.class);
+        verify(repository,never()).save(any());verifyNoInteractions(auditoria);
+    }
+
 }

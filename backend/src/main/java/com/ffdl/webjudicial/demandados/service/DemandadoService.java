@@ -1,5 +1,9 @@
 package com.ffdl.webjudicial.demandados.service;
 
+import com.ffdl.webjudicial.legacy.dto.LegacyCartera;
+import com.ffdl.webjudicial.legacy.service.LegacyPreparacionService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes;
 import com.ffdl.webjudicial.auth.security.AccesoExpedientes.Alcance;
 import com.ffdl.webjudicial.casos.service.RelacionesExpediente;
@@ -28,9 +32,18 @@ public class DemandadoService {
     private final AccesoExpedientes acceso;
     private final RelacionesExpediente relaciones;
     private final AuditoriaService auditoria;
+    private final ObjectProvider<LegacyPreparacionService> cartera;
 
     public DemandadoService(DemandadoRepository repository, AccesoExpedientes acceso, RelacionesExpediente relaciones,
                             AuditoriaService auditoria) {
+        this(repository,acceso,relaciones,auditoria,null);
+    }
+
+    @Autowired
+    public DemandadoService(DemandadoRepository repository, AccesoExpedientes acceso, RelacionesExpediente relaciones,
+                            AuditoriaService auditoria,
+                            ObjectProvider<LegacyPreparacionService> cartera) {
+        this.cartera=cartera;
         this.repository = repository;
         this.acceso = acceso;
         this.relaciones = relaciones;
@@ -73,17 +86,48 @@ public class DemandadoService {
     }
 
     private Demandado persistirAlta(DemandadoDto dto, Alcance alcance) {
+        LegacyCartera.Origen procedencia = null;
+        if (dto.procedenciaCartera() != null) {
+            var servicio = cartera == null ? null : cartera.getIfAvailable();
+            if (servicio == null) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La procedencia no está disponible; realice una nueva consulta de cartera");
+            int sucursal = relaciones.caso(dto.casoId(), alcance).getSucursal().getId();
+            procedencia = servicio.protegerProcedencia(dto.procedenciaCartera(), sucursal);
+            if (dto.referenciaOrigen() != null && !dto.referenciaOrigen().equals(procedencia.codOpera()))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La referencia de origen debe conservar cod_opera");
+        }
         Demandado demandado = new Demandado(dto.casoId(), dto.nombre());
         copiar(dto, demandado, true);
+        if (procedencia != null) {
+            demandado.setOrigenDatos("CARTERA");
+            demandado.setReferenciaOrigen(procedencia.codOpera());
+        }
         repository.save(demandado);
+        var nuevos = valores(demandado);
+        if (procedencia != null) {
+            var sugeridos=procedencia.importesSugeridos();
+            nuevos.put("procedenciaCartera", Map.ofEntries(
+                Map.entry("versionAsignacion",sugeridos.version()),
+                Map.entry("importesSugeridos",sugeridos.valores()),
+                Map.entry("importesGuardados",Map.of("capital",demandado.getCapital(),
+                        "gastosAdministrativos",demandado.getGastosAdministrativos(),"mora",demandado.getMora())),
+                Map.entry("diferencias",sugeridos.diferencias(demandado.getCapital(),demandado.getGastosAdministrativos(),demandado.getMora())),
+                Map.entry("sucursalId",procedencia.sucursalId()),Map.entry("versionPublicacion",procedencia.versionPublicacion()),
+                Map.entry("loteId",procedencia.loteId().toString()),Map.entry("analisisId",procedencia.analisisId()),
+                Map.entry("filaExcel",procedencia.filaExcel()),Map.entry("codOpera",procedencia.codOpera()),
+                Map.entry("nombreOriginal",procedencia.nombreOriginal()),
+                Map.entry("nombreCorregido",!Objects.equals(procedencia.nombreOriginal(),demandado.getNombre()))));
+        }
         auditoria.crear(new AuditoriaDto(null, alcance.usuarioId(), "CREAR", "demandados", demandado.getId(),
-                null, valores(demandado), null));
+                null, nuevos, null));
         return demandado;
     }
 
     @Transactional
     public DemandadoDto actualizar(Integer id, DemandadoDto dto) {
         var alcance = acceso.escritura();
+        if (dto.procedenciaCartera() != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "La procedencia de cartera solo se admite en el alta");
         Demandado demandado = buscar(id, alcance);
         var destino = relaciones.caso(dto.casoId(), alcance);
         relaciones.protegerDemandados(id);

@@ -1,59 +1,86 @@
-# Frontend
+# Frontend Angular
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.5.
+Frontend de webJudicial. Versiones y dependencias: `package.json` y
+`pnpm-lock.yaml`. Usar pnpm 12.16.1 mediante Corepack y respetar
+[AGENTS.md](AGENTS.md) y las [instrucciones del proyecto](../AGENTS.md).
 
-## Development server
-
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Desde `frontend/`:
 
 ```bash
-ng generate component component-name
+corepack pnpm install --frozen-lockfile
+corepack pnpm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+El servidor de desarrollo escucha en `http://localhost:4200`. La configuración
+`development` usa `proxy.conf.json`; iniciar el backend por separado según el
+[README raíz](../README.md#backend). La autenticación, los permisos y la validación
+real permanecen en Spring Boot.
+
+## Compilación y pruebas
 
 ```bash
-ng generate --help
+corepack pnpm build
+corepack pnpm test --watch=false
 ```
 
-## Building
+La compilación genera `dist/`; la caché Angular y las dependencias instaladas no
+se versionan. La salida puede regenerarse a partir del código y del lockfile.
 
-To build the project run:
+Los recorridos E2E existentes se conservan en `docs/` y se ejecutan con sus arneses
+Node/JUnit. No hay un target genérico `ng e2e` configurado. Consultar
+[pruebas backend](../backend/PRUEBAS.md),
+[laboratorio integral M4.5](../docs/m4.5-resultados.md#reproducción-y-evidencias) y
+[verificación de asignación M4.6](../docs/m4.6-resultados.md#reproducción-y-evidencia).
 
-```bash
-ng build
-```
+La configuración `legacy-lab` solo prepara un build para laboratorios desechables;
+no habilita una aplicación operativa. Las banderas y perfiles habituales deben
+conservar sus valores desactivados hasta la aprobación correspondiente.
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Documentación de referencia: [Angular CLI](https://angular.dev/tools/cli) y
+[Vitest](https://vitest.dev/). No instalar ni actualizar dependencias para una
+compilación normal si ya están disponibles.
 
-## Running unit tests
+## Interfaz vigente y restricciones de mantenimiento
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+La fuente obligatoria de diseño y las reglas compartidas están en
+[AGENTS.md](AGENTS.md). Referencias técnicas: `case-summary.*`,
+`expedientes-table.ts`, `PageHeader`, `FormField`, `ConfirmDialog`, `Pagination`,
+`Loading` y `Message`. No duplicar sus estilos internos con `::ng-deep`.
 
-```bash
-ng test
-```
+| Pantalla | Marco oficial | Decisiones vigentes |
+| --- | --- | --- |
+| Panel de control | 24:29 | Tarjetas informativas sin acciones; barras relativas al máximo, no porcentaje de avance; conteos con formato visual; hasta cinco pendientes con enlaces reales. |
+| Grupos | 26:2 | Enlaces a expedientes existentes; no agregar membresías o saldos inferidos, conteos ficticios ni acciones del prototipo que no estén implementadas. |
+| Sucursales | 25:285 | Listado separado con sus permisos administrativos y correlativos; tablas con desplazamiento interno, sin introducir paginación inexistente. |
+| Actuaciones, listado | 24:212 | General significa expediente completo, no crédito grupal. Filtros, orden, paginación y retorno mantienen el contrato de AT6.1. Enlaces de detalle/edición independientes del enlace de fila al expediente. |
+| Actuaciones, editor | 26:242 | Mismo editor en página y fichas, asociaciones fijas en edición, autor original y versión; sin sustituir un borrador por una lectura posterior. |
 
-## Running end-to-end tests
+Se conservan Inter y logotipos locales, foco visible, filas alternadas, hover
+`#edf3fa`, reducción de movimiento, texto sin truncamiento y fechas sin cambios
+de zona horaria. Las vistas móviles derivan de los marcos de escritorio mediante
+layout adaptable y scroll propio de tabla; no usan posicionamiento absoluto
+estructural. Campos/diálogos de actuaciones usan las clases opt-in
+`actuation-field` y `actuation-confirm` de los componentes compartidos.
 
-For end-to-end (e2e) testing, run:
+En edición de actuaciones, solo fecha y descripción cambian. Confirmación,
+409, consulta explícita de versión, descarte, incertidumbre, historial y recuperación
+tras un guardado confirmado se mantienen. Los errores de lectura posteriores al
+éxito no autorizan reenviar POST/PUT. Autor, permisos y auditoría dependen de Spring.
+No incorporar adjuntos de Figma sin contrato vigente: la vinculación documental
+se rige por [AT1](../docs/at1-documentos-permisos.md) y no por el prototipo.
 
-```bash
-ng e2e
-```
+Pendientes funcionales conservados, sin corregirlos mediante cambios visuales:
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+- Panel: sus cinco consultas convierten errores en listas vacías; puede mostrar
+  cero en fallos/carga y necesita una decisión separada sobre errores parciales.
+- Sucursales: una carga inicial fallida puede mostrar simultáneamente error y
+  mensaje de lista vacía. Grupos conserva estados de error/vacío separados.
+- Completar validación autorizada contra backend real de estas pantallas,
+  dispositivos físicos y lectores de pantalla. Las revisiones visuales anteriores
+  con respuestas controladas no acreditan por sí solas persistencia ni seguridad.
 
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Se conservan los arneses, capturas y resultados en `docs/`, incluidos
+`docs/actuaciones-entrega1/`, y las pruebas de `control-panel`, Grupos, Sucursales
+y Actuaciones. Las observaciones automáticas de contraste por solapamiento o
+contenido desplazable requieren revisión humana; no constituyen certificación
+integral de accesibilidad.

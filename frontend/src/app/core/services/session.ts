@@ -228,8 +228,14 @@ export class Session {
         !this.contextChanging() && !this.logoutInProgress() && !this.logoutPending();
     }
     if (/^\/legacy-financiero\/lotes(?:\/[^/]+)?$/.test(path)) {
-      return this.legacyPreparationEnabled && this.canVisit('/legacy-financiero') &&
-        !this.contextChanging() && !this.logoutInProgress() && !this.logoutPending();
+      return (
+        this.legacyPreparationEnabled &&
+        this.user()?.rol === 'Admin' &&
+        this.canVisit('/legacy-financiero') &&
+        !this.contextChanging() &&
+        !this.logoutInProgress() &&
+        !this.logoutPending()
+      );
     }
     if (path === '/legacy-financiero')
       return (
@@ -237,7 +243,12 @@ export class Session {
         this.authenticated() &&
         !this.tokenExpired() &&
         !this.readOnly() &&
-        this.user()?.rol === 'Admin'
+        !this.contextChanging() &&
+        !this.logoutInProgress() &&
+        !this.logoutPending() &&
+        (this.user()?.rol === 'Admin' ||
+          (['Asistente', 'Asesor legal'].includes(this.user()?.rol ?? '') &&
+            !!this.user()?.sucursalId))
       );
     if (this.readOnly()) {
       // Solo pantallas conectadas a la API. No presentar mocks como evidencia de permisos.

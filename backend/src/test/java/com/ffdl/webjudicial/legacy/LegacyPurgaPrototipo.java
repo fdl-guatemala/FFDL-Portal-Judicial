@@ -76,7 +76,7 @@ final class LegacyPurgaPrototipo {
             verificarReferencias();
             var ids = sql.queryForList("SELECT id FROM public.legacy_analisis WHERE lote_id=?", Long.class, lote);
             // La autorización del fixture exige expresamente la eliminación de eventos 009 sintéticos.
-            int eventos = sql.update("DELETE FROM public.legacy_evento WHERE lote_id=?", lote);
+            int eventos = sql.update("DELETE FROM public.legacy_evento WHERE lote_id=? AND accion<>'PUBLICAR_CARTERA'", lote);
             long incidencias = eliminar(Contenido.INCIDENCIAS, ids);
             long revisiones = eliminar(Contenido.REVISIONES, ids);
             long operaciones = eliminar(Contenido.OPERACIONES, ids);
@@ -161,7 +161,13 @@ final class LegacyPurgaPrototipo {
                 SELECT NOT EXISTS (
                     SELECT 1 FROM pg_constraint
                     WHERE contype='f' AND confrelid IN (SELECT tabla FROM contenido)
-                        AND NOT ((conrelid IN (SELECT tabla FROM contenido) AND confdeltype='a')
+                        AND NOT ((conname IN ('fk_legacy_publicacion_destino','fk_legacy_publicacion_analisis')
+                                AND convalidated AND conrelid=to_regclass('public.legacy_publicacion_cartera')
+                                AND ((conname='fk_legacy_publicacion_destino' AND confdeltype='a')
+                                    OR (conname='fk_legacy_publicacion_analisis' AND confdeltype='n')))
+                            OR (conrelid=to_regclass('public.legacy_evento') AND convalidated
+                                AND conname IN ('fk_legacy_evento_analisis','legacy_evento_lote_id_fkey') AND confdeltype='n')
+                            OR (conrelid IN (SELECT tabla FROM contenido) AND confdeltype='a')
                             OR (conrelid='public.legacy_disposicion'::regclass
                                 AND confrelid='public.legacy_lote'::regclass AND confdeltype='n'
                                 AND conname='legacy_disposicion_lote_id_fkey')))
@@ -172,7 +178,7 @@ final class LegacyPurgaPrototipo {
         exigir(!Boolean.TRUE.equals(sql.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM public.legacy_lote WHERE id=?)
                     OR EXISTS (SELECT 1 FROM public.legacy_analisis WHERE lote_id=?)
-                    OR EXISTS (SELECT 1 FROM public.legacy_evento WHERE lote_id=?)
+                    OR EXISTS (SELECT 1 FROM public.legacy_evento WHERE lote_id=? AND accion<>'PUBLICAR_CARTERA')
                     OR EXISTS (SELECT 1 FROM public.legacy_disposicion WHERE lote_id=?)
                 """, Boolean.class, lote, lote, lote, lote)), "Quedan referencias de contenido");
         if (!ids.isEmpty()) {

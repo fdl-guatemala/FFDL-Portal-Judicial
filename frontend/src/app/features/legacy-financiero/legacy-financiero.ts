@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Subscription, defaultIfEmpty, finalize } from 'rxjs';
+import { Subscription, defaultIfEmpty, finalize, takeUntil } from 'rxjs';
 import { PageHeader } from '../../components/page-header/page-header';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 import { Pagination } from '../../components/pagination/pagination';
@@ -24,13 +24,18 @@ import {
   LegacyReview,
   blockLabels,
   legacyColumns,
+  carteraColumns,
   reviewLabels,
   validationLabels,
 } from '../../core/models/legacy-preview';
 import { LegacyPreviewApi } from '../../core/services/legacy-preview-api';
 import { esUuid, rutaLotes } from '../../core/models/legacy-preparacion';
-import { LegacyPreparacionApi, mensajePreparacion } from '../../core/services/legacy-preparacion-api';
+import {
+  LegacyPreparacionApi,
+  mensajePreparacion,
+} from '../../core/services/legacy-preparacion-api';
 import { LEGACY_PREPARATION_ENABLED } from '../../core/services/legacy-preview-pilot';
+import { SucursalApi, SucursalDto } from '../../core/services/sucursal-api';
 import { Session } from '../../core/services/session';
 
 const maximumBytes = 10 * 1024 * 1024;
@@ -53,10 +58,25 @@ const presenceLabels: Record<LegacyPresence, string> = {
   styleUrl: './legacy-financiero.scss',
 })
 export class LegacyFinanciero {
+  readonly session = inject(Session);
+  readonly isAdmin = computed(() => this.session.user()?.rol === 'Admin');
+  readonly fuente = signal<'EXCEL' | 'CARTERA'>(
+    this.session.user()?.rol === 'Admin' ? 'EXCEL' : 'CARTERA',
+  );
+  readonly sucursal = signal<number | null>(null);
+  readonly sucursales = signal<SucursalDto[]>([]);
+  readonly branchStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  readonly sucursalDestino = computed(() =>
+    this.isAdmin() ? this.sucursal() : (this.session.user()?.sucursalId ?? null),
+  );
+  readonly cartera = computed(() => this.fuente() === 'CARTERA');
+  readonly versionPublicacion = signal<number | null>(null);
+  readonly publicada = signal<number | null>(null);
+  private solicitudPublicacion: string | null = null;
+  private readonly publicationDialog = viewChild<ConfirmDialog>('publicationDialog');
   private readonly api = inject(LegacyPreviewApi);
   private readonly injector = inject(Injector);
   private readonly preparationEnabled = inject(LEGACY_PREPARATION_ENABLED);
-  private readonly session = inject(Session);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('detail');
@@ -87,17 +107,21 @@ export class LegacyFinanciero {
   readonly rutaLotes = rutaLotes;
   readonly saving = signal(false);
   readonly saveError = signal('');
-  readonly receipt = signal<{ id: string; creado: boolean } | null>(null);
+  readonly receipt = signal<{ id: string; creado: boolean; analisisId?: number } | null>(null);
   readonly preparationAllowed = computed(
-    () => this.preparationEnabled && this.session.canVisit(rutaLotes),
+    () => this.preparationEnabled && this.session.canVisit('/legacy-financiero'),
   );
   readonly canSave = computed(() => {
     const lot = this.summary();
-    return this.preparationAllowed() && lot?.fileValid === true && esUuid(lot.id) &&
-      Date.parse(lot.expiresAt) > Date.now();
+    return (
+      this.preparationAllowed() &&
+      lot?.fileValid === true &&
+      esUuid(lot.id) &&
+      Date.parse(lot.expiresAt) > Date.now()
+    );
   });
   readonly sizes = [25, 50, 100];
-  readonly columns = legacyColumns;
+  readonly columns = computed(() => (this.cartera() ? carteraColumns : legacyColumns));
   readonly validationLabels = validationLabels;
   readonly reviewLabels = reviewLabels;
   readonly blockLabels = blockLabels;
@@ -125,6 +149,9 @@ export class LegacyFinanciero {
   constructor() {
     this.session.contextChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.clearSensitive();
+      this.sucursales.set([]);
+      this.branchStatus.set('idle');
+      this.sucursal.set(null);
       this.error.set(
         'El contexto de sesión cambió. Seleccione el archivo de nuevo si conserva el acceso.',
       );
@@ -148,30 +175,38 @@ export class LegacyFinanciero {
 
   analyze() {
     const file = this.file();
-    if (!file || this.analyzing() || this.saving() || !this.session.canVisit('/legacy-financiero')) return;
+    if (this.cartera() && !this.sucursalDestino()) {
+      this.error.set('Seleccione la sucursal de destino.');
+      return;
+    }
+    if (!file || this.analyzing() || this.saving() || !this.session.canVisit('/legacy-financiero'))
+      return;
     this.clearLot();
     this.error.set('');
     this.analyzing.set(true);
-    this.upload = this.api
-      .analyze(file)
-      .pipe(finalize(() => this.analyzing.set(false)))
-      .subscribe({
-        next: (summary) => {
-          this.summary.set(summary);
-          const remaining = Date.parse(summary.expiresAt) - Date.now();
-          if (remaining <= 0) {
-            this.expire();
-            return;
-          }
-          this.expiry = setTimeout(() => this.expire(), remaining);
-          if (summary.fileValid) {
-            this.loadPage();
-            this.loadCount(summary.id, 'PENDING_REVIEW', this.pendingCount);
-            this.loadCount(summary.id, 'BLOCKED', this.blockedCount);
-          }
-        },
-        error: (error: unknown) => this.showError(error, false),
-      });
+    const analysis = this.cartera()
+      ? this.api.analyze(file, {
+          fuente: 'CARTERA',
+          sucursalId: this.sucursalDestino() ?? undefined,
+        })
+      : this.api.analyze(file);
+    this.upload = analysis.pipe(finalize(() => this.analyzing.set(false))).subscribe({
+      next: (summary) => {
+        this.summary.set(summary);
+        const remaining = Date.parse(summary.expiresAt) - Date.now();
+        if (remaining <= 0) {
+          this.expire();
+          return;
+        }
+        this.expiry = setTimeout(() => this.expire(), remaining);
+        if (summary.fileValid) {
+          this.loadPage();
+          this.loadCount(summary.id, 'PENDING_REVIEW', this.pendingCount);
+          this.loadCount(summary.id, 'BLOCKED', this.blockedCount);
+        }
+      },
+      error: (error: unknown) => this.showError(error, false),
+    });
   }
 
   private loadCount(id: string, review: LegacyReview, count: { set(value: ReviewCount): void }) {
@@ -258,12 +293,20 @@ export class LegacyFinanciero {
     const id = this.confirmingId;
     this.confirmingId = null;
     const lot = this.summary();
-    if (!id || id !== lot?.id || Date.parse(lot.expiresAt) <= Date.now() ||
-        !this.canSave() || this.saving()) return;
+    if (
+      !id ||
+      id !== lot?.id ||
+      Date.parse(lot.expiresAt) <= Date.now() ||
+      !this.canSave() ||
+      this.saving()
+    )
+      return;
     this.saveError.set('');
     this.saving.set(true);
     this.saveStatus()?.nativeElement.focus();
-    this.saveRequest = this.injector.get(LegacyPreparacionApi).guardar(id)
+    this.saveRequest = this.injector
+      .get(LegacyPreparacionApi)
+      .guardar(id)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (receipt) => {
@@ -272,6 +315,83 @@ export class LegacyFinanciero {
         error: (error: unknown) => {
           if (this.preparationAllowed()) this.saveError.set(mensajePreparacion(error, 'guardar'));
         },
+      });
+  }
+
+  changeSource(value: string) {
+    if (this.saving()) return;
+    this.clearSensitive();
+    this.fuente.set(value === 'CARTERA' ? 'CARTERA' : 'EXCEL');
+    if (this.isAdmin() && this.cartera()) {
+      this.branchStatus.set('loading');
+      this.sucursales.set([]);
+      this.injector
+        .get(SucursalApi)
+        .list()
+        .pipe(takeUntilDestroyed(this.destroyRef), takeUntil(this.session.contextChanges))
+        .subscribe({
+          next: (rows) => {
+            this.sucursales.set(rows);
+            this.branchStatus.set('ready');
+          },
+          error: () => {
+            this.branchStatus.set('error');
+            this.error.set('No se pudieron cargar las sucursales.');
+          },
+        });
+    }
+  }
+
+  changeBranch(value: string) {
+    if (this.saving()) return;
+    this.clearSensitive();
+    this.sucursal.set(value ? Number(value) : null);
+  }
+
+  consultarPublicacion() {
+    const sucursal = this.summary()?.sucursalId;
+    if (!sucursal || this.saving()) return;
+    this.saveError.set('');
+    this.saving.set(true);
+    this.saveRequest = this.injector
+      .get(LegacyPreparacionApi)
+      .publicacion(sucursal)
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: (p) => {
+          this.versionPublicacion.set(p.version);
+          this.solicitudPublicacion = crypto.randomUUID();
+        },
+        error: (e: unknown) => this.saveError.set(mensajePreparacion(e, 'guardar')),
+      });
+  }
+
+  offerPublication() {
+    if (this.receipt()?.analisisId && this.versionPublicacion() !== null && !this.saving())
+      this.publicationDialog()?.open();
+  }
+
+  confirmPublication() {
+    const recibo = this.receipt();
+    const sucursal = this.summary()?.sucursalId;
+    const version = this.versionPublicacion();
+    const solicitud = this.solicitudPublicacion;
+    if (!recibo?.analisisId || !sucursal || version === null || !solicitud || this.saving()) return;
+    this.saving.set(true);
+    this.saveError.set('');
+    this.saveRequest = this.injector
+      .get(LegacyPreparacionApi)
+      .publicar({
+        sucursalId: sucursal,
+        solicitudId: solicitud,
+        loteId: recibo.id,
+        analisisId: recibo.analisisId,
+        versionEsperada: version,
+      })
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: (p) => this.publicada.set(p.version),
+        error: (e: unknown) => this.saveError.set(mensajePreparacion(e, 'guardar')),
       });
   }
 
@@ -315,6 +435,11 @@ export class LegacyFinanciero {
 
   private clearLot(resetSave = true) {
     this.cancelSave();
+    this.versionPublicacion.set(null);
+    this.publicada.set(null);
+    this.solicitudPublicacion = null;
+    const publication = this.publicationDialog()?.dialog().nativeElement;
+    if (publication?.open) publication.close();
     const dialog = this.saveDialog()?.dialog().nativeElement;
     if (dialog?.open) dialog.close();
     if (resetSave) {

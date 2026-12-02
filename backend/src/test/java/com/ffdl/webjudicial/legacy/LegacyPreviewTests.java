@@ -64,6 +64,7 @@ class LegacyPreviewTests {
     @MockitoBean VistaPreviaService rolePreview;
     @MockitoBean UsuarioSecurityService users;
     @MockitoBean Clock clock;
+    @MockitoBean org.springframework.jdbc.core.JdbcTemplate principal;
 
     @Configuration(proxyBeanMethods = false)
     @EnableWebMvc
@@ -74,6 +75,7 @@ class LegacyPreviewTests {
 
     @BeforeEach
     void configureSessionValidation() {
+        when(sessions.monitorContexto(any())).thenAnswer(call -> call.getArgument(0));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         when(clock.instant()).thenReturn(NOW);
         when(rolePreview.describir(any(), any())).thenAnswer(call -> call.getArgument(0));
@@ -121,13 +123,57 @@ class LegacyPreviewTests {
         String id = upload(admin);
         mvc.perform(get(ROOT + "/{id}", id)).andExpect(status().isUnauthorized());
         mvc.perform(get(ROOT + "/{id}", id).session(session(3, "Asesor legal", false)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
         mvc.perform(get(ROOT + "/{id}", id).session(session(1, "Admin", true)))
                 .andExpect(status().isForbidden());
         var inactive = new MockHttpSession();
         when(sessions.validar(inactive)).thenThrow(new BadCredentialsException("Sesión inválida"));
         mvc.perform(get(ROOT + "/{id}", id).session(inactive)).andExpect(status().isUnauthorized());
         mvc.perform(multipart(ROOT).file(file(workbook())).session(admin)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void carteraHttpResuelveSucursalDelEditorYExigeCsrfYContextoReal() throws Exception {
+        when(principal.queryForList(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(Integer.class), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of(7));
+        for (String rol : List.of("Admin", "Asistente", "Asesor legal")) {
+            var sesion = session(20,rol,false);
+            var usuario = new UsuarioAutenticadoDto(20,"Sintético","s@example.test",1,rol,7);
+            when(sessions.validar(sesion)).thenReturn(new SesionResponse(usuario,NOW.plusSeconds(3600),false));
+            byte[] bytes;
+            try(var wb=new XSSFWorkbook();var out=new ByteArrayOutputStream()) {
+                var sheet=wb.createSheet(); var head=sheet.createRow(0);var row=sheet.createRow(1);
+                var columnas=List.of("cod_opera","des_client","cap_vencid","ga_enmora","ga_vencido","int_morato");
+                for(int c=0;c<columnas.size();c++) {
+                    head.createCell(c).setCellValue(columnas.get(c));
+                    row.createCell(c).setCellValue(c==0?"0001":c==1?"Sintético":"0");
+                }
+                wb.write(out);bytes=out.toByteArray();
+            }
+            mvc.perform(multipart(ROOT).file(file(bytes)).session(sesion).param("fuente","CARTERA"))
+                    .andExpect(status().isForbidden());
+            var captura=mvc.perform(multipart(ROOT).file(file(bytes)).session(sesion).param("fuente","CARTERA")
+                    .param("sucursalId","7").cookie(csrfCookie()).header("X-XSRF-TOKEN","test"))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.sucursalId").value(7))
+                    .andExpect(jsonPath("$.fuente").value("CARTERA")).andReturn();
+            String id=JSON.readTree(captura.getResponse().getContentAsString()).path("id").asString();
+            mvc.perform(get(ROOT+"/{id}/operations",id).session(sesion))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.operations[0].fields.ga_enmora.value").value("0"))
+                    .andExpect(jsonPath("$.operations[0].fields.en_ejecuc").doesNotExist());
+            if (!rol.equals("Admin")) {
+                mvc.perform(multipart(ROOT).file(file(bytes)).session(sesion).param("fuente","CARTERA")
+                        .param("sucursalId","8").cookie(csrfCookie()).header("X-XSRF-TOKEN","test"))
+                        .andExpect(status().isForbidden());
+                mvc.perform(multipart(ROOT).file(file(bytes)).session(sesion)
+                        .cookie(csrfCookie()).header("X-XSRF-TOKEN","test")).andExpect(status().isForbidden());
+                when(sessions.validar(sesion)).thenReturn(new SesionResponse(
+                        new UsuarioAutenticadoDto(20,"Sintético","s@example.test",1,rol,8),NOW.plusSeconds(3600),false));
+                mvc.perform(get(ROOT+"/{id}",id).session(sesion)).andExpect(status().isForbidden());
+            }
+        }
+        mvc.perform(multipart(ROOT).file(file(workbook())).session(session(1,"Admin",true))
+                .param("fuente","CARTERA").param("sucursalId","7").cookie(csrfCookie()).header("X-XSRF-TOKEN","test"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

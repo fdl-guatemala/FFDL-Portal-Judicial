@@ -8,7 +8,7 @@
 
 @if (preparationAllowed()) {
   <div class="preparation-actions">
-    @if (!saving()) {
+    @if (!saving() && isAdmin() && !cartera()) {
       <a [routerLink]="rutaLotes">Mis lotes financieros</a>
     }
     @if (canSave() && !receipt()) {
@@ -19,10 +19,12 @@
   </div>
   <div #saveStatus role="status" aria-atomic="true" tabindex="-1">
     @if (saving()) {
-      Guardando lote. Espere la confirmación antes de salir.
+      Procesando operación financiera. Espere la confirmación antes de salir.
     } @else if (receipt(); as saved) {
       {{ saved.creado ? 'Lote guardado en preparación.' : 'El lote ya existía y se reutilizó.' }}
-      <a [routerLink]="[rutaLotes, saved.id]">Abrir resumen del lote</a>
+      @if (!cartera()) {
+        <a [routerLink]="[rutaLotes, saved.id]">Abrir resumen del lote</a>
+      }
     }
   </div>
   @if (saveError()) {
@@ -41,9 +43,90 @@
   }
 }
 
+@if (cartera() && receipt()?.analisisId) {
+  <section class="panel" aria-labelledby="publication-title">
+    <h2 id="publication-title">Publicación de cartera</h2>
+    <p>
+      La nueva cartera sustituye por completo la versión de esta sucursal. Los códigos duplicados
+      permanecen bloqueados.
+    </p>
+    @if (publicada(); as version) {
+      <p role="status">Cartera publicada. Versión {{ version }}.</p>
+    } @else {
+      <button type="button" [disabled]="saving()" (click)="consultarPublicacion()">
+        Consultar versión vigente
+      </button>
+      @if (versionPublicacion() !== null) {
+        <p>Versión esperada: {{ versionPublicacion() }}</p>
+        <button class="primary" type="button" [disabled]="saving()" (click)="offerPublication()">
+          Publicar cartera
+        </button>
+      }
+    }
+  </section>
+  <app-confirm-dialog
+    #publicationDialog
+    [styled]="true"
+    title="Publicar cartera de la sucursal"
+    titleId="legacy-publication-confirmation"
+    confirmLabel="Confirmar publicación"
+    message="Se sustituirá íntegramente la cartera vigente de la sucursal del lote. Los importes originales se conservarán separados."
+    (confirmed)="confirmPublication()"
+  />
+}
+
 <section class="panel upload" aria-labelledby="upload-title">
   <h2 id="upload-title">Archivo financiero</h2>
   <div class="upload-controls">
+    @if (isAdmin()) {
+      <div class="field">
+        <label for="legacy-source">Formato financiero</label>
+        <select
+          #source
+          id="legacy-source"
+          [value]="fuente()"
+          [disabled]="analyzing() || saving()"
+          (change)="changeSource(source.value)"
+        >
+          <option value="EXCEL">Excel anterior (V/F)</option>
+          <option value="CARTERA">Cartera por sucursal</option>
+        </select>
+      </div>
+    }
+    @if (cartera()) {
+      <div class="field">
+        <label for="legacy-branch">Sucursal de destino</label>
+        @if (isAdmin()) {
+          <select
+            #branch
+            id="legacy-branch"
+            [value]="sucursal() ?? ''"
+            [disabled]="analyzing() || saving() || branchStatus() === 'loading'"
+            aria-describedby="branch-help"
+            (change)="changeBranch(branch.value)"
+          >
+            <option value="">Seleccione una sucursal</option>
+            @for (item of sucursales(); track item.id) {
+              <option [value]="item.id">{{ item.nombre }}</option>
+            }
+          </select>
+        } @else {
+          <input
+            id="legacy-branch"
+            readonly
+            [value]="session.branchLabel()"
+            aria-describedby="branch-help"
+          />
+        }
+        <small id="branch-help">El archivo se atribuirá completo a esta sucursal.</small>
+        @if (isAdmin() && branchStatus() === 'loading') {
+          <small role="status">Cargando sucursales…</small>
+        }
+        @if (isAdmin() && branchStatus() === 'ready' && sucursales().length === 0) {
+          <small role="status">No hay sucursales disponibles para seleccionar.</small>
+        }
+      </div>
+    }
     <div class="field">
       <label for="legacy-file">Seleccione un archivo Excel</label>
       <input
@@ -57,7 +140,12 @@
       />
       <small id="legacy-file-help">Formato .xlsx · hasta 10 MiB</small>
     </div>
-    <button class="primary" type="button" [disabled]="!file() || analyzing() || saving()" (click)="analyze()">
+    <button
+      class="primary"
+      type="button"
+      [disabled]="!file() || analyzing() || saving()"
+      (click)="analyze()"
+    >
       Analizar archivo
     </button>
   </div>
@@ -171,7 +259,9 @@
                     <th scope="col">Fila</th>
                     <th scope="col">Código de operación</th>
                     <th scope="col">Cliente</th>
-                    <th scope="col">V/F</th>
+                    @if (!cartera()) {
+                      <th scope="col">V/F</th>
+                    }
                     <th scope="col">Validación</th>
                     <th scope="col">Revisión</th>
                     <th scope="col">Motivos de bloqueo</th>
@@ -190,13 +280,15 @@
                         }}
                       </td>
                       <td>{{ operation.fields.des_client.value ?? '—' }}</td>
-                      <td>
-                        {{
-                          operation.fields.en_ejecuc.value ??
-                            operation.fields.en_ejecuc.original ??
-                            '—'
-                        }}
-                      </td>
+                      @if (!cartera()) {
+                        <td>
+                          {{
+                            operation.fields.en_ejecuc.value ??
+                              operation.fields.en_ejecuc.original ??
+                              '—'
+                          }}
+                        </td>
+                      }
                       <td>
                         <span class="status" [attr.data-validation]="operation.validation">{{
                           validationLabels[operation.validation]
@@ -296,7 +388,7 @@
     }
     <h3>Campos del Excel</h3>
     <dl class="fields">
-      @for (column of columns; track column) {
+      @for (column of columns(); track column) {
         @let field = operation.fields[column];
         <div>
           <dt>{{ column }}</dt>

@@ -86,7 +86,13 @@ public final class LegacyEvaluacionDisposicion {
                         AND e.accion='REVISION_CONFORME' AND e.actor_id=d.revisor_id AND e.fecha=d.revisada_en
                 )<>1 OR EXISTS (
                     SELECT 1 FROM pg_constraint WHERE contype='f' AND confrelid IN (SELECT tabla FROM contenido)
-                        AND NOT ((conrelid IN (SELECT tabla FROM contenido) AND confdeltype='a' AND convalidated)
+                        AND NOT ((conname IN ('fk_legacy_publicacion_destino','fk_legacy_publicacion_analisis')
+                                AND convalidated AND conrelid=to_regclass('public.legacy_publicacion_cartera')
+                                AND ((conname='fk_legacy_publicacion_destino' AND confdeltype='a')
+                                    OR (conname='fk_legacy_publicacion_analisis' AND confdeltype='n')))
+                            OR (conrelid=to_regclass('public.legacy_evento') AND convalidated
+                                AND conname IN ('fk_legacy_evento_analisis','legacy_evento_lote_id_fkey') AND confdeltype='n')
+                            OR (conrelid IN (SELECT tabla FROM contenido) AND confdeltype='a' AND convalidated)
                             OR (conrelid='public.legacy_disposicion'::regclass
                                 AND confrelid='public.legacy_lote'::regclass AND confdeltype='n'
                                 AND conname='legacy_disposicion_lote_id_fkey' AND convalidated))

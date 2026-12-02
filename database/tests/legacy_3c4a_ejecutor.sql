@@ -26,7 +26,7 @@ GRANT UPDATE (id) ON public.legacy_lote TO legacy_4a_propietario;
 GRANT SELECT (id, lote_id) ON public.legacy_analisis TO legacy_4a_propietario;
 GRANT SELECT (analisis_id) ON public.legacy_operacion_origen, public.legacy_incidencia, public.legacy_revision
     TO legacy_4a_propietario;
-GRANT SELECT (lote_id) ON public.legacy_evento TO legacy_4a_propietario;
+GRANT SELECT (lote_id, accion) ON public.legacy_evento TO legacy_4a_propietario;
 GRANT SELECT (id,lote_id,lote_ref,clave_ejecucion,estado,resultado,programada_para,revisada_en,revisor_id,version_politica)
     ON public.legacy_disposicion TO legacy_4a_propietario;
 GRANT SELECT (disposicion_id,accion,actor_id,fecha,comando_id)
@@ -107,7 +107,12 @@ BEGIN
         )
         SELECT 1 FROM pg_catalog.pg_constraint
         WHERE contype='f' AND confrelid IN (SELECT tabla FROM contenido)
-          AND NOT ((conrelid IN (SELECT tabla FROM contenido) AND confdeltype='a' AND convalidated)
+          AND NOT ((conrelid=to_regclass('public.legacy_publicacion_cartera') AND convalidated
+                    AND ((conname='fk_legacy_publicacion_destino' AND confdeltype='a')
+                        OR (conname='fk_legacy_publicacion_analisis' AND confdeltype='n')))
+              OR (conrelid=to_regclass('public.legacy_evento') AND convalidated
+                    AND conname IN ('fk_legacy_evento_analisis','legacy_evento_lote_id_fkey') AND confdeltype='n')
+              OR (conrelid IN (SELECT tabla FROM contenido) AND confdeltype='a' AND convalidated)
               OR (conrelid='public.legacy_disposicion'::regclass AND confrelid='public.legacy_lote'::regclass
                   AND confdeltype='n' AND conname='legacy_disposicion_lote_id_fkey' AND convalidated))
     ) THEN
@@ -115,7 +120,7 @@ BEGIN
     END IF;
 
     SELECT coalesce(array_agg(id), ARRAY[]::bigint[]) INTO ids FROM public.legacy_analisis WHERE lote_id=l.id;
-    DELETE FROM public.legacy_evento WHERE lote_id=l.id;
+    DELETE FROM public.legacy_evento WHERE lote_id=l.id AND accion<>'PUBLICAR_CARTERA';
     GET DIAGNOSTICS eventos = ROW_COUNT;
     DELETE FROM public.legacy_incidencia WHERE analisis_id=ANY(ids);
     GET DIAGNOSTICS incidencias = ROW_COUNT;

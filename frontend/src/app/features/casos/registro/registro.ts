@@ -26,7 +26,15 @@ import { Loading } from '../../../components/loading/loading';
 import { ConfirmDialog } from '../../../components/confirm-dialog/confirm-dialog';
 import { DemandadoForm } from './demandado-form';
 import { RegistroResultado } from './resultado';
-import { caseForm, casePayload, defendantForm, defendantPayload, nonBlank } from './registro-form';
+import {
+  caseForm,
+  casePayload,
+  defendantForm,
+  defendantPayload,
+  invalidarCartera,
+  validarCartera,
+  nonBlank,
+} from './registro-form';
 import { feature } from '../casos.config';
 
 @Component({
@@ -72,13 +80,17 @@ export class Registro {
       this.allowed() && ['Admin', 'Asistente', 'Asesor legal'].includes(this.session.profile().rol),
   );
   readonly groupLinkAllowed = computed(
-    () => this.allowed() && ['Admin', 'Asistente', 'Asesor legal'].includes(this.session.profile().rol),
+    () =>
+      this.allowed() && ['Admin', 'Asistente', 'Asesor legal'].includes(this.session.profile().rol),
   );
   readonly caso = caseForm();
   private readonly retryCorrelativo = signal(0);
   private readonly sucursalSeleccionada = toSignal(this.caso.controls.sucursalId.valueChanges, {
     initialValue: this.caso.controls.sucursalId.value,
   });
+  readonly sucursalDemandados = computed(() =>
+    this.session.admin() ? this.sucursalSeleccionada() : this.session.profile().sucursalId,
+  );
   private readonly solicitudCorrelativo = computed(() => {
     const perfil = this.session.profile();
     const id = this.session.admin() ? this.sucursalSeleccionada() : perfil.sucursalId;
@@ -100,9 +112,10 @@ export class Registro {
                 of({
                   solicitud,
                   numero: null,
-                  error: error instanceof ApiError && error.status === 409
-                    ? 'Numeración agotada para esta sucursal.'
-                    : 'No se pudo consultar el correlativo previsto.',
+                  error:
+                    error instanceof ApiError && error.status === 409
+                      ? 'Numeración agotada para esta sucursal.'
+                      : 'No se pudo consultar el correlativo previsto.',
                 }),
               ),
             )
@@ -147,6 +160,13 @@ export class Registro {
     .map((f) => (f.key === 'sucursalId' ? { ...f, required: true } : f));
   readonly flags = feature.fields.filter((f) => f.type === 'checkbox');
   constructor() {
+    this.caso.controls.sucursalId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.demandados.controls.forEach(invalidarCartera);
+    });
+    this.session.contextChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.demandados.controls.forEach(invalidarCartera);
+      this.review.set(null);
+    });
     this.grupo.disable();
     this.caso.controls.correlativo.disable();
     if (!this.session.admin()) {
@@ -203,8 +223,12 @@ export class Registro {
     if (this.submitting() || this.result() || this.review()) return;
     if (choice === 'new' && !this.groupAllowed()) return;
     if (choice === 'existing' && !this.groupLinkAllowed()) return;
-    if (choice === 'none' && (this.grupo.controls.codigo.value || this.grupo.controls.nombre.value ||
-        this.demandados.length > 1)) {
+    if (
+      choice === 'none' &&
+      (this.grupo.controls.codigo.value ||
+        this.grupo.controls.nombre.value ||
+        this.demandados.length > 1)
+    ) {
       this.confirmDiscard(
         'Se eliminarán los datos del grupo y los demandados adicionales. Se conservará el primer demandado.',
         () => this.applyGroupChoice(choice),
@@ -280,8 +304,13 @@ export class Registro {
     });
   }
   private valid(): boolean {
+    const branch = this.session.admin()
+      ? this.caso.controls.sucursalId.value
+      : this.session.profile().sucursalId;
+    this.demandados.controls.forEach((form) => validarCartera(form, branch));
     return (
       this.session.valid() &&
+      !this.session.contextChanging() &&
       this.allowed() &&
       !this.loading() &&
       !this.catalogError() &&
@@ -316,8 +345,14 @@ export class Registro {
     };
   }
   save(): void {
-    if (this.submitting() || this.result() || this.uncertain() || !this.review() || !this.valid())
+    if (this.submitting() || this.result() || this.uncertain() || !this.review()) return;
+    if (!this.valid()) {
+      this.review.set(null);
+      this.error.set(
+        'Revise los datos. Si consultó una asistencia, vuelva a consultarla o continúe manualmente.',
+      );
       return;
+    }
     const payload = this.payload();
     if (JSON.stringify(payload) !== JSON.stringify(this.review())) {
       this.review.set(null);
@@ -352,6 +387,15 @@ export class Registro {
           this.review.set(null);
           if (isUncertainWrite(failure)) {
             this.markUncertain(payload.caso.sucursalId);
+          } else if (
+            failure instanceof ApiError &&
+            failure.status === 409 &&
+            payload.demandados.some((d) => !!d.procedenciaCartera)
+          ) {
+            this.demandados.controls.forEach(invalidarCartera);
+            this.error.set(
+              'No se pudo confirmar la procedencia o hubo un conflicto. La publicación pudo cambiar. Consulte nuevamente las asistencias antes de guardar, o continúe manualmente. Sus datos se conservan.',
+            );
           } else
             this.error.set(
               failure instanceof ApiError

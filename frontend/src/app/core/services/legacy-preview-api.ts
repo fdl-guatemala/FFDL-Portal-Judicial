@@ -11,11 +11,15 @@ export class LegacyPreviewApi {
   private readonly auth = inject(AuthApi);
   private readonly endpoint = apiUrl(inject(API_BASE_URL), 'legacy/previews');
 
-  analyze(file: File) {
+  analyze(file: File, destino?: { fuente: 'CARTERA'; sucursalId?: number }) {
     return defer(() => this.auth.csrf()).pipe(
       switchMap(() => {
         const body = new FormData();
         body.append('file', file);
+        if (destino) {
+          body.append('fuente', destino.fuente);
+          if (destino.sucursalId) body.append('sucursalId', String(destino.sucursalId));
+        }
         return this.http.post<LegacyPreviewSummary>(this.endpoint, body);
       }),
     );

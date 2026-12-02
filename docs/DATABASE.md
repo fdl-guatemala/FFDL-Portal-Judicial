@@ -68,8 +68,70 @@ reconstrucción. El informe de consolidación documenta la fixture desechable
 empleada para la comparación y distingue esa evidencia de una inspección de una
 base desplegada.
 
-Para instrucciones de conexión y operación local, consulta
-[PostgreSQL para desarrollo](POSTGRES-ORIGINAL.md).
-
 Consulta también el [informe de comparación](schema-consolidation-report.md)
 para los resultados A/B, diferencias físicas no funcionales y pruebas.
+
+## Ampliación M4.2 de cartera
+
+El consolidado incorpora la captura CARTERA por sucursal, cuatro importes
+independientes, conteos por formato, publicación versionada e idempotencia en
+el evento Legacy existente. `legacy_publicacion_cartera` es el único objeto de
+persistencia nuevo; no sustituye las tablas de captura. El formato EXCEL
+conserva su alcance por propietario y sus reglas V/F.
+
+Esta ampliación no actualiza una base existente ni habilita el piloto. Las
+identidades financieras se aprovisionan exclusivamente en el laboratorio
+desechable. Véase [M4.2 · Resultados y límites](m4.2-resultados.md) antes de
+planificar cualquier instalación o migración autorizada.
+
+## Desarrollo local con Docker Compose
+
+Usar [`.env.example`](../.env.example) para crear un `.env` local nuevo y reemplazar
+los marcadores, sin sobrescribir un archivo existente. Configurar `POSTGRES_DB`, `POSTGRES_USER` y
+`POSTGRES_PASSWORD`, sin sobrescribir uno existente ni publicar sus valores.
+Desde la raíz:
+
+```powershell
+docker compose config --quiet
+docker compose up -d db
+docker compose ps
+```
+
+El puerto se publica solo en loopback: `localhost:5433` por defecto. Si se
+cambia `POSTGRES_PORT`, el backend debe utilizar el mismo valor. Spring Boot no
+carga `.env` automáticamente; Compose tampoco exporta sus variables al proceso
+local del backend. Para un `.env` local de confianza con entradas simples,
+cargar únicamente las variables necesarias desde la raíz y arrancar el backend:
+
+```powershell
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^(POSTGRES_DB|POSTGRES_USER|POSTGRES_PASSWORD|POSTGRES_PORT|SPRING_PROFILES_ACTIVE|SERVER_ADDRESS|BOOTSTRAP_ADMIN_ENABLED|BOOTSTRAP_ADMIN_NOMBRE|BOOTSTRAP_ADMIN_CORREO|BOOTSTRAP_ADMIN_PASSWORD)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+    }
+}
+Set-Location backend
+.\mvnw.cmd spring-boot:run
+```
+
+La conexión predeterminada es
+`jdbc:postgresql://localhost:${POSTGRES_PORT:5433}/${POSTGRES_DB:webjudicial}`.
+`POSTGRES_PASSWORD` debe existir en el entorno del proceso. Hibernate valida el
+esquema; Flyway y SQL init permanecen deshabilitados en el arranque normal.
+
+```powershell
+docker compose ps
+docker compose logs db
+docker compose stop
+docker compose start
+```
+
+`docker compose down` retira contenedores y red, conservando `postgres_data`.
+No utilizar `docker compose down -v`: elimina los datos locales. Los scripts de
+inicialización solo se ejecutan sobre un directorio de datos vacío; actualizar
+una base existente requiere el procedimiento incremental autorizado descrito arriba.
+
+El ejemplo usa `dev` como único perfil para las cookies HTTP del proxy Angular
+local y fija `SERVER_ADDRESS=127.0.0.1`. No habilita Legacy, H2B ni datos de prueba.
+Bootstrap permanece desactivado: los tres campos comentados de Admin solo se
+configuran para un aprovisionamiento inicial autorizado. En un entorno operativo
+se conservan HTTPS y cookies seguras, sin reutilizar este perfil local.

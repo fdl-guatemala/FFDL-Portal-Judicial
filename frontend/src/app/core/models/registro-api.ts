@@ -17,6 +17,23 @@ export interface DemandadoRegistro {
   edictos: number;
   origenDatos: string | null;
   referenciaOrigen: string | null;
+  procedenciaCartera?: string;
+}
+export interface CarteraSugerencia {
+  procedenciaCartera: string;
+  expiresAt: string;
+  codOpera: string;
+  nombre: string;
+  capVencid: string;
+  gaEnmora: string;
+  gaVencido: string;
+  intMorato: string;
+  importesSugeridos: {
+    versionAsignacion: string;
+    capital: string;
+    gastosAdministrativos: string;
+    mora: string;
+  };
 }
 // Creation payload deliberately excludes existing IDs, versions and derived amounts.
 export interface RegistroCompleto {

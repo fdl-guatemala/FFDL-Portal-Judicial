@@ -10,8 +10,35 @@ public final class CalculoFinanciero {
     private static final BigDecimal LIMITE = new BigDecimal("9999999999.99");
     private static final BigDecimal COSTAS_INICIALES = new BigDecimal("500.00");
     public static final BigDecimal GASTOS_COBRANZA_ALTA_MANUAL = new BigDecimal("350.00");
+    public static final String VERSION_ASIGNACION_CARTERA = "CARTERA-1";
 
     private CalculoFinanciero() {}
+
+    /** Único punto de correspondencia M4.6. Cambiar la regla exige cambiar su versión.
+     * Suma exacta: no redondea ni altera los cuatro componentes de la fuente.
+     * La validación monetaria judicial sigue en base()/calcular() al guardar.
+     */
+    public static AsignacionCartera asignarCartera(BigDecimal capVencid, BigDecimal gaEnmora,
+                                                 BigDecimal gaVencido, BigDecimal intMorato) {
+        return new AsignacionCartera(VERSION_ASIGNACION_CARTERA,
+                java.util.Objects.requireNonNull(capVencid),
+                java.util.Objects.requireNonNull(gaEnmora).add(java.util.Objects.requireNonNull(gaVencido)),
+                java.util.Objects.requireNonNull(intMorato));
+    }
+
+    public record AsignacionCartera(String version, BigDecimal capital,
+                                   BigDecimal gastosAdministrativos, BigDecimal mora) {
+        public java.util.Map<String, BigDecimal> valores() {
+            return java.util.Map.of("capital",capital,"gastosAdministrativos",gastosAdministrativos,"mora",mora);
+        }
+        public java.util.Map<String, BigDecimal> diferencias(BigDecimal capitalGuardado,
+                BigDecimal gastosGuardados, BigDecimal moraGuardada) {
+            return java.util.Map.of("capital",capitalGuardado.subtract(capital),
+                    "gastosAdministrativos",gastosGuardados.subtract(gastosAdministrativos),
+                    "mora",moraGuardada.subtract(mora));
+        }
+        @Override public String toString() { return "AsignacionCartera[datos reservados]"; }
+    }
 
     public static BigDecimal base(BigDecimal valor) {
         BigDecimal normalizado = valor == null ? new BigDecimal("0.00") : valor;

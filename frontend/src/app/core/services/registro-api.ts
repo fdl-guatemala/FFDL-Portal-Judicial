@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import { forkJoin, map, of, switchMap } from 'rxjs';
 import { API_BASE_URL, apiUrl } from '../http/api-config';
-import { RegistroCompleto, RegistroRespuesta } from '../models/registro-api';
+import { CarteraSugerencia, RegistroCompleto, RegistroRespuesta } from '../models/registro-api';
 import { FichaApi } from './ficha-api';
 
 @Service()
@@ -12,6 +12,12 @@ export class RegistroApi {
   private readonly ficha = inject(FichaApi);
   create(payload: RegistroCompleto) {
     return this.http.post<RegistroRespuesta>(apiUrl(this.base, 'casos/registro-completo'), payload);
+  }
+  buscarCartera(sucursalId: number, codOpera: string) {
+    return this.http.post<CarteraSugerencia>(
+      apiUrl(this.base, 'legacy/preparaciones/cartera/buscar'),
+      { sucursalId, codOpera },
+    );
   }
   siguienteCorrelativo(sucursalId: number) {
     return this.http.get<{ siguiente: number }>(
@@ -25,10 +31,7 @@ export class RegistroApi {
     return this.ficha.caso(id).pipe(
       switchMap((caso) =>
         forkJoin({
-          grupo:
-            caso.grupoId === null
-              ? of(null)
-              : this.ficha.grupo(caso.grupoId),
+          grupo: caso.grupoId === null ? of(null) : this.ficha.grupo(caso.grupoId),
           demandados: this.ficha.demandados(id),
         }).pipe(map((related) => ({ caso, ...related }))),
       ),

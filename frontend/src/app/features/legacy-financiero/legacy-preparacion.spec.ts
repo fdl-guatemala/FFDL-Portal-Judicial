@@ -32,7 +32,15 @@ describe('Guardar en preparación desde Legacy 2C', () => {
         provideRouter([]),
         { provide: LegacyPreviewApi, useValue: {} },
         { provide: LegacyPreparacionApi, useValue: { guardar } },
-        { provide: Session, useValue: { canVisit: () => allowed, contextChanges: context } },
+        {
+          provide: Session,
+          useValue: {
+            user: () => ({ rol: 'Admin', sucursalId: null }),
+            branchLabel: () => 'Alcance global',
+            canVisit: () => allowed,
+            contextChanges: context,
+          },
+        },
         ...(enabled === undefined
           ? []
           : [{ provide: LEGACY_PREPARATION_ENABLED, useValue: enabled }]),
@@ -203,7 +211,15 @@ describe('Mis lotes financieros', () => {
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: params, url: EMPTY } },
         { provide: LegacyPreparacionApi, useValue: { listar, consultar } },
-        { provide: Session, useValue: { canVisit: () => true, contextChanges: context } },
+        {
+          provide: Session,
+          useValue: {
+            user: () => ({ rol: 'Admin', sucursalId: null }),
+            branchLabel: () => 'Alcance global',
+            canVisit: () => true,
+            contextChanges: context,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(LegacyLotes);

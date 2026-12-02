@@ -8,6 +8,7 @@ import com.ffdl.webjudicial.auth.service.SesionService;
 import com.ffdl.webjudicial.auth.service.VistaPreviaService;
 import com.ffdl.webjudicial.legacy.controller.LegacyPreparacionController;
 import com.ffdl.webjudicial.legacy.service.LegacyExcelReader;
+import com.ffdl.webjudicial.legacy.service.LegacyPreparacionAcceso;
 import com.ffdl.webjudicial.legacy.service.LegacyCaptura;
 import com.ffdl.webjudicial.legacy.service.LegacyPreviewService;
 import com.ffdl.webjudicial.legacy.service.LegacyPreviewStore;
@@ -16,6 +17,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.nio.charset.StandardCharsets;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,6 +42,12 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 @ConditionalOnProperty(name = "legacy.preview.enabled", havingValue = "true")
 @EnableScheduling
 public class LegacyPreviewConfig {
+    @Bean
+    LegacyPreparacionAcceso legacyPreparacionAcceso(SesionService sesiones, VistaPreviaService contextos,
+                                                   ObjectProvider<JdbcTemplate> principal) {
+        return new LegacyPreparacionAcceso(sesiones, contextos, principal.getIfAvailable());
+    }
+
     private static final String ROOT = "/api/legacy/previews";
 
     @Bean
@@ -67,12 +76,12 @@ public class LegacyPreviewConfig {
                 return request.getHeader(token.getHeaderName());
             }
         };
-        AuthorizationManager<RequestAuthorizationContext> realAdmin = (authentication, context) -> {
+        AuthorizationManager<RequestAuthorizationContext> editorReal = (authentication, context) -> {
             var auth = authentication.get();
             var session = context.getRequest().getAttribute(SesionFilter.SESION);
             return new AuthorizationDecision(auth != null && auth.isAuthenticated()
                     && session instanceof SesionResponse identity
-                    && "Admin".equals(identity.usuario().rol()) && !identity.vistaPrevia().activa());
+                    && java.util.Set.of("Admin", "Asistente", "Asesor legal").contains(identity.usuario().rol()) && !identity.vistaPrevia().activa());
         };
         String preparaciones = LegacyPreparacionController.RUTA;
         return http.securityMatcher(ROOT, ROOT + "/**", preparaciones, preparaciones + "/**")
@@ -84,12 +93,12 @@ public class LegacyPreviewConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.POST, ROOT, preparaciones).access(realAdmin)
+                        .requestMatchers(HttpMethod.POST, ROOT, preparaciones, preparaciones + "/cartera/publicaciones", preparaciones + "/cartera/buscar").access(editorReal)
                         .requestMatchers(HttpMethod.GET, ROOT + "/{id}", ROOT + "/{id}/operations",
-                                preparaciones, preparaciones + "/{id}").access(realAdmin)
+                                preparaciones, preparaciones + "/{id}", preparaciones + "/cartera/publicaciones/{sucursal}").access(editorReal)
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(errors).accessDeniedHandler(errors))
-                .addFilterBefore(new SesionFilter(sesiones, cookies, errors, vistaPrevia), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new SesionFilter(sesiones, cookies, errors, vistaPrevia, true), UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 }

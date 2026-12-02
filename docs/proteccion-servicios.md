@@ -32,14 +32,42 @@ Asesor legal son editores de expedientes; los dos últimos operan en su
 sucursal. Gerente de sucursal solo consulta su sucursal. Gerencia general,
 Auditoria y Jefe de operaciones solo consultan globalmente.
 
-Las escrituras de roles, sucursales, estados, oficiales y tipos de juicio y
-garantía exigen `escrituraAdministrativa()` también en sus servicios, al igual
-que el ingreso a operaciones de escritura de usuarios. Se consulta el rol
-actual persistido y se rechaza toda vista previa, incluido Admin y aun cuando
-el servicio participe en una transacción abierta previamente. La autorización
-HTTP y las restricciones especiales existentes se conservan.
+Usuarios, roles y sucursales conservan escritura administrativa exclusiva de
+Admin. Oficiales, tipos de juicio/garantía y juzgados utilizan
+`escrituraCatalogo()` para Admin, Asistente y Asesor legal con alcance operativo;
+eliminación solo por Admin sin referencias. Estados es de consulta, incluso
+para Admin. Categorías de documentos conserva su permiso efectivo y su
+ratificación pendiente. La [matriz vigente](permisos-por-rol.md) y
+[AT1](at1-documentos-permisos.md) detallan esas excepciones. Toda vista previa,
+incluido Admin simulado, continúa sin escritura; no se confía en el rol antiguo
+ni en identificadores de actor suministrados por el cliente.
 
 Esta protección corresponde a los servicios: no establece inmutabilidad frente
 a SQL externo o escrituras directas mediante repositorios/EntityManager.
 No cambia esquema, permisos de base de datos, eventos auditados ni reglas
 judiciales o financieras. No registra contraseñas ni hashes en auditoría.
+
+## Eventos y trazabilidad de las operaciones
+
+| Entidad | Eventos y valores conservados |
+| --- | --- |
+| Demandados | CREAR, MODIFICAR y CAMBIO_CASO; el cambio de caso no duplica MODIFICAR. Nombre, caso, bases, derivados y procedencia. En altas CARTERA se añade la instantánea y diferencias de [M4.6](m4.6-resultados.md). |
+| Grupos | CREAR y MODIFICAR de código/nombre; creación vinculada y enlace al caso conservan los eventos transaccionales existentes sin duplicarlos. |
+| Documentos | CREAR y MODIFICAR de metadatos y relaciones autorizadas; se conserva subidoPor original y el evento identifica al editor. Sin contenido binario. |
+| Usuarios | CREAR, MODIFICAR y ELIMINAR con nombre, correo, rol, sucursal y activo. Una contraseña cambiada solo añade credencialActualizada=true, nunca el secreto, hash o token. |
+
+Los cambios sin diferencias efectivas no generan eventos. La comparación monetaria
+ignora diferencias de escala. Los snapshots emplean listas explícitas de campos,
+no serialización de entidades. El cambio propio de rol/activación se audita dentro
+de la misma transacción antes de alterar al actor. Los fallos revierten ambos.
+
+La autoeliminación se rechaza con 403. La eliminación autorizada de otro usuario
+conserva las FK: se fuerza el DELETE antes del evento, y las referencias devuelven
+409 con rollback. El evento conserva al Admin responsable y los valores previos;
+el identificador auditado del objetivo es lógico, sin FK a la cuenta eliminada.
+No se borran ni modifican los eventos anteriores mediante esa operación.
+
+La limitación inicial que permitía quitar al último Admin activo fue sustituida
+por la [protección concurrente del último Admin](ultimo-admin-activo.md). Ese
+antecedente no es un permiso actual. Bootstrap y DevSeed mantienen sus condiciones
+explícitas, sin crear una vía de escritura administrativa para usuarios de negocio.

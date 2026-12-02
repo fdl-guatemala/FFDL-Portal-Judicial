@@ -43,7 +43,7 @@ GRANT SELECT (id, retener_hasta, estado) ON public.legacy_lote TO legacy_purga_t
 GRANT SELECT (id, lote_id) ON public.legacy_analisis TO legacy_purga_test;
 GRANT SELECT (analisis_id) ON public.legacy_operacion_origen, public.legacy_incidencia, public.legacy_revision
     TO legacy_purga_test;
-GRANT SELECT (lote_id) ON public.legacy_evento TO legacy_purga_test;
+GRANT SELECT (lote_id, accion) ON public.legacy_evento TO legacy_purga_test;
 GRANT SELECT (id, version_politica, revisor_id, revisada_en, lote_id, lote_ref, clave_ejecucion,
               estado, resultado, programada_para) ON public.legacy_disposicion TO legacy_purga_test;
 GRANT SELECT (disposicion_id, accion, actor_id, fecha, comando_id) ON public.legacy_disposicion_evento

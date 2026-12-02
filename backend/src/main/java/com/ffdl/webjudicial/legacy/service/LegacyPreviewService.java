@@ -40,6 +40,11 @@ public final class LegacyPreviewService {
     }
 
     public Summary create(int owner, MultipartFile file, String sesion) {
+        return create(owner, file, sesion, null);
+    }
+
+    public Summary create(int owner, MultipartFile file, String sesion, Integer sucursal) {
+        boolean cartera = sucursal != null;
         if (file.getSize() > MAX_UPLOAD)
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Archivo demasiado grande");
         if (!analysisSlot.tryAcquire())
@@ -50,9 +55,10 @@ public final class LegacyPreviewService {
                 byte[] bytes = input.readNBytes(MAX_UPLOAD + 1);
                 if (bytes.length > MAX_UPLOAD)
                     throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Archivo demasiado grande");
-                var archivo = huellaConfiguracion == null ? null : new LegacyCaptura.Archivo(
-                        LegacyCaptura.sha256(bytes), bytes.length, "1.1", "3B.2-1", huellaConfiguracion);
-                return prepare(owner, reader.analyze(bytes), availableBudget, archivo, sesion);
+                var archivo = huellaConfiguracion == null && !cartera ? null : new LegacyCaptura.Archivo(
+                        LegacyCaptura.sha256(bytes), bytes.length, cartera ? "M4.2-1" : "1.1",
+                        cartera ? "M4.2-1" : "3B.2-1", huellaConfiguracion == null ? LegacyCaptura.sha256(new byte[]{1}) : huellaConfiguracion, cartera ? "CARTERA" : "EXCEL", sucursal);
+                return prepare(owner, cartera ? reader.analyzeCartera(bytes) : reader.analyze(bytes), availableBudget, archivo, sesion);
             }
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Archivo no disponible");
@@ -71,7 +77,7 @@ public final class LegacyPreviewService {
         long weight = 512L + 128L * analysis.report().issues().size() + (archivo == null ? 0 : 512);
         var operations = new ArrayList<Operation>();
         for (var row : analysis.rows()) {
-            var operation = operation(id, row, issuesByRow.getOrDefault(row.record().row(), List.of()));
+            var operation = operation(id, row, issuesByRow.getOrDefault(row.record().row(), List.of()), archivo != null && archivo.cartera());
             operations.add(operation);
             // Presupuesto estimado que incluye estructuras y ambas representaciones de cada texto.
             weight += 512 + textWeight(operation.reconciliation().difference());
@@ -88,7 +94,7 @@ public final class LegacyPreviewService {
         return value == null ? 0 : 48L + 2L * value.length();
     }
 
-    private Operation operation(UUID id, LegacyWorkbookAnalysis.Row row, List<LegacyReport.Issue> issues) {
+    private Operation operation(UUID id, LegacyWorkbookAnalysis.Row row, List<LegacyReport.Issue> issues, boolean cartera) {
         var invalidColumns = new HashSet<String>();
         var blocks = EnumSet.noneOf(Block.class);
         boolean invalid = false;
@@ -100,11 +106,11 @@ public final class LegacyPreviewService {
                     || !row.record().value(issue.column()).isEmpty())) invalidColumns.add(issue.column());
         }
         var validation = invalid ? Validation.INVALID :
-                "V".equals(row.record().value("en_ejecuc")) ? Validation.ELIGIBLE : Validation.EXCLUDED;
+                (cartera || "V".equals(row.record().value("en_ejecuc"))) ? Validation.ELIGIBLE : Validation.EXCLUDED;
         var fields = new HashMap<String, Field>();
         var amounts = new HashMap<String, BigDecimal>();
-        for (String column : LegacyValidator.COLUMNS) {
-            var field = field(row, column, invalidColumns.contains(column), amounts);
+        for (String column : cartera ? LegacyValidator.CARTERA_COLUMNS : LegacyValidator.COLUMNS) {
+            var field = field(row, column, invalidColumns.contains(column), amounts, cartera);
             fields.put(column, field);
         }
         Review review = Review.NOT_APPLICABLE;
@@ -113,17 +119,20 @@ public final class LegacyPreviewService {
             blocks.add(Block.INVALID_ROW);
         } else if (validation == Validation.ELIGIBLE) {
             review = Review.BLOCKED;
-            blocks.add(Block.MODALITY_UNKNOWN);
-            blocks.add(Block.BRANCH_UNCONFIRMED);
-            if (row.record().value("des_client").isEmpty() || amounts.size() < LegacyValidator.AMOUNTS.size())
+            if (!cartera) {
+                blocks.add(Block.MODALITY_UNKNOWN);
+                blocks.add(Block.BRANCH_UNCONFIRMED);
+            }
+            if (row.record().value("des_client").isEmpty() || amounts.size() < (cartera ? LegacyValidator.CARTERA_AMOUNTS : LegacyValidator.AMOUNTS).size())
                 blocks.add(Block.INCOMPLETE_INFORMATION);
         }
+        if (cartera) review = blocks.isEmpty() ? Review.PENDING_REVIEW : Review.BLOCKED;
         String code = fields.get("cod_opera").value();
         return new Operation(id, row.record().row(), fields, code == null ? null : LegacyValidator.operationKey(code), validation,
                 review, Modality.UNKNOWN, issues, List.copyOf(blocks), reconcile(amounts));
     }
 
-    private Field field(LegacyWorkbookAnalysis.Row row, String column, boolean invalid, Map<String, BigDecimal> amounts) {
+    private Field field(LegacyWorkbookAnalysis.Row row, String column, boolean invalid, Map<String, BigDecimal> amounts, boolean cartera) {
         String original = row.originals().get(column);
         String value = row.record().value(column);
         if (column.equals("codcre_mig") && !row.migrationColumnPresent())
@@ -135,7 +144,7 @@ public final class LegacyPreviewService {
         if (LegacyValidator.DATES.contains(column)) {
             if (LegacyValidator.absentDate(value)) return new Field(Presence.ABSENT_MARKER, original, null);
             value = LegacyValidator.date(value).toString();
-        } else if (LegacyValidator.AMOUNTS.contains(column)) {
+        } else if ((cartera ? LegacyValidator.CARTERA_AMOUNTS : LegacyValidator.AMOUNTS).contains(column)) {
             BigDecimal amount = LegacyValidator.amount(value);
             amounts.put(column, amount);
             var presence = amount.signum() == 0 ? Presence.EXPLICIT_ZERO : Presence.PRESENT;

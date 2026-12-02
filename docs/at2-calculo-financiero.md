@@ -64,3 +64,33 @@ afectados. Esta fase conserva el esquema y deja pendiente M4.
 
 Los registros locales quedan en `backend/target/at2-backend-final.log`,
 `backend/target/at2-angular.log` y `backend/target/at2-angular-build.log`.
+
+## Contrato monetario y mantenimiento
+
+`CalculoFinanciero` utiliza `BigDecimal`. Las bases judiciales admiten diez
+enteros y dos decimales (`numeric(12,2)`); `base` rechaza valores fuera de rango,
+negativos o que requieran redondeo. Se validan bases y resultados antes de
+modificar la entidad. En un alta ordinaria, una base omitida conserva el contrato
+existente de cero; en edición, una base omitida conserva su valor anterior si es
+conocido y exige un valor explícito si el dato histórico es desconocido.
+
+En edición se comparan las bases por valor, sin considerar diferencias de escala.
+Si no cambian, se conservan los derivados persistidos, aunque correspondan a una
+regla anterior. Consultar no recalcula importes ni versiones. Cambiar solo el
+nombre o leer la procedencia no aplica reglas financieras nuevas retroactivamente.
+Los fallos de validación no dejan escrituras parciales ni eventos de auditoría
+independientes del registro.
+
+La correspondencia actual de cartera se centraliza en
+`CalculoFinanciero.asignarCartera`; su versión, las correcciones manuales y la
+auditoría de diferencias se describen en [M4.6](m4.6-resultados.md). Los cuatro
+componentes de la fuente permanecen separados, sin inferir integrantes grupales.
+
+### Antecedente sustituido
+
+La documentación inicial de cálculo describía costas como
+`(saldoSistema + gastosCobranza) * 0.10`, trataba las bases omitidas de PUT como
+cero, marcaba las costas como solo lectura y mantenía `montoDemanda` independiente
+en ese contrato. Esas descripciones son históricas y quedaron sustituidas por
+las reglas de alta y edición vigentes expuestas aquí. Se conserva este antecedente
+para no perder la decisión anterior; no debe utilizarse como contrato actual.

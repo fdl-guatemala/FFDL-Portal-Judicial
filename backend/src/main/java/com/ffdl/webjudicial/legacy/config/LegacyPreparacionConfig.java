@@ -1,7 +1,5 @@
 package com.ffdl.webjudicial.legacy.config;
 
-import com.ffdl.webjudicial.auth.service.SesionService;
-import com.ffdl.webjudicial.auth.service.VistaPreviaService;
 import com.ffdl.webjudicial.legacy.repository.LegacyDisposicionRepository;
 import com.ffdl.webjudicial.legacy.repository.LegacyEventoRepository;
 import com.ffdl.webjudicial.legacy.repository.LegacyPreparacionRepository;
@@ -18,18 +16,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = {"legacy.preparacion.enabled", "legacy.preview.enabled"}, havingValue = "true")
 public class LegacyPreparacionConfig {
-    @Bean
-    LegacyPreparacionAcceso legacyPreparacionAcceso(SesionService sesiones, VistaPreviaService contextos,
-                                                   JdbcTemplate principal) {
-        return new LegacyPreparacionAcceso(sesiones, contextos, principal);
-    }
-
     @Bean
     LegacyDisposicionService legacyDisposicionService(LegacyPreparacionAcceso acceso, DataSource dataSource,
             ObjectProvider<LegacyDisposicionPermisos> permisos) {

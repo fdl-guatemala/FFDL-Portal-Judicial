@@ -1,5 +1,11 @@
 # Estado técnico de webJudicial
 
+> Registro histórico de las revisiones indicadas en cada sección; no describe
+> todo el estado actual. Para instalación y contratos vigentes, usar
+> [el índice](README.md), [M4.6](m4.6-resultados.md) y las guías por dominio.
+> Se conserva por su inventario, decisiones y evidencia de estado previo.
+
+
 ## Actualización 01/12/2026 · Cierre AT8
 
 La auditoría técnica cerró con 18 hallazgos corregidos, seis mitigados,

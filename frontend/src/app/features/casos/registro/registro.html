@@ -58,7 +58,9 @@
                 />
                 @if (field.key === 'sucursalId') {
                   <div class="field correlativo">
-                    <label for="field-registro-correlativo">Correlativo previsto del expediente</label>
+                    <label for="field-registro-correlativo"
+                      >Correlativo previsto del expediente</label
+                    >
                     <input
                       id="field-registro-correlativo"
                       type="text"
@@ -94,9 +96,7 @@
             </section>
             <section class="card notes" aria-labelledby="notes-heading">
               <h2 id="notes-heading">Notas de validación</h2>
-              <p>
-                El correlativo se asigna automáticamente y es único por sucursal.
-              </p>
+              <p>El correlativo se asigna automáticamente y es único por sucursal.</p>
               <p>
                 {{
                   session.admin()
@@ -112,21 +112,33 @@
           <h2 id="group-heading">Grupo de crédito</h2>
           <div class="group-options" role="radiogroup" aria-labelledby="group-heading">
             <label class="flag"
-              ><input type="radio" name="group-choice" value="none"
+              ><input
+                type="radio"
+                name="group-choice"
+                value="none"
                 [checked]="groupChoice() === 'none'"
-                (change)="setGroupChoice('none')" />Sin grupo</label
+                (change)="setGroupChoice('none')"
+              />Sin grupo</label
             >
             <label class="flag"
-              ><input type="radio" name="group-choice" value="existing"
+              ><input
+                type="radio"
+                name="group-choice"
+                value="existing"
                 [checked]="groupChoice() === 'existing'"
                 [disabled]="!groupLinkAllowed()"
-                (change)="setGroupChoice('existing')" />Vincular grupo existente</label
+                (change)="setGroupChoice('existing')"
+              />Vincular grupo existente</label
             >
             <label class="flag"
-              ><input type="radio" name="group-choice" value="new"
+              ><input
+                type="radio"
+                name="group-choice"
+                value="new"
                 [checked]="groupChoice() === 'new'"
                 [disabled]="!groupAllowed()"
-                (change)="setGroupChoice('new')" />Crear grupo nuevo</label
+                (change)="setGroupChoice('new')"
+              />Crear grupo nuevo</label
             >
           </div>
           @if (!groupLinkAllowed() && !groupAllowed()) {
@@ -164,8 +176,8 @@
         <section aria-labelledby="defendants-heading">
           <h2 id="defendants-heading">Demandados y datos financieros</h2>
           <p>
-            Los gastos de cobranza se aplican por demandado. Ingrese 0 cuando corresponda; no deje un
-            importe desconocido como cero. Máximo 10 dígitos enteros y 2 decimales, con punto
+            Los gastos de cobranza se aplican por demandado. Ingrese 0 cuando corresponda; no deje
+            un importe desconocido como cero. Máximo 10 dígitos enteros y 2 decimales, con punto
             decimal.
           </p>
           @for (defendant of demandados.controls; track defendant; let index = $index) {
@@ -178,7 +190,11 @@
                   </button>
                 }
               </div>
-              <app-demandado-registro [form]="defendant" [prefix]="'demandado-' + index + '-'" />
+              <app-demandado-registro
+                [form]="defendant"
+                [prefix]="'demandado-' + index + '-'"
+                [sucursalId]="sucursalDemandados()"
+              />
             </section>
           }
           @if (groupMode()) {

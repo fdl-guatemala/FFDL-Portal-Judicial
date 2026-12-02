@@ -1,64 +1,74 @@
 # Registro completo de expedientes
 
+Contrato vigente según `RegistroCompletoDto`, `RegistroExpedienteService`,
+`CasoService`, `DemandadoService` y sus pruebas HTTP, transaccionales y Angular.
+El formulario integrado está en `frontend/src/app/features/casos/registro/`.
+
 ## POST /api/casos/registro-completo
 
-Solicitud:
+Ejemplo manual sintético, abreviado:
 
 ```json
 {
   "caso": {
-    "correlativo": 123,
-    "fechaTrasladoJuridico": "2026-11-03",
+    "sucursalId": 7,
+    "fechaTrasladoJuridico": null,
     "noAsistenciaFinanciera": "AF-123",
-    "juzgado": "Juzgado competente"
+    "noProceso": "PROCESO-123"
   },
-  "grupo": { "codigo": "GR-123", "nombre": "Grupo de credito" },
+  "grupo": null,
   "demandados": [
     {
-      "nombre": "Demandado uno",
+      "nombre": "Persona sintética",
       "capital": 100.00,
       "gastosAdministrativos": 20.00,
       "mora": 5.00,
-      "gastosCobranza": 10.00,
+      "costasProcesales": null,
       "edictos": 3.00,
-      "montoDemanda": 999.00
+      "referenciaOrigen": null
     }
   ]
 }
 ```
 
-`caso` admite los campos actuales de `CasoDto`: sucursalId, correlativo,
-noAsistenciaFinanciera, tipoGarantiaId, fechaTrasladoJuridico, juzgado,
-noExpediente, oficialId, tipoJuicioId, estadoId, fechaPresentacionDemanda y
-los indicadores booleanos existentes. No admite `grupoId` existente.
-Los IDs y versiones de creacion se asignan en servidor.
+El servidor resuelve la sucursal autorizada y asigna el correlativo en la misma
+transacción. Angular consulta su previsión sin consumirlo; no debe enviar una
+numeración elegida por el usuario. Fecha de traslado es opcional y conserva
+`null` si está ausente. El número de proceso es independiente del expediente.
+Los campos y marcas se validan según el DTO vigente; no se infieren marcas o
+catálogos a partir de textos de cartera.
 
-Sin `grupo` (omitido o null), debe existir exactamente un demandado.
-Con grupo nuevo se admite uno o varios; codigo y nombre son obligatorios.
-Codigo: maximo 30 caracteres, unico global. Nombre de grupo: maximo 150.
-No se modifica la cardinalidad de expedientes historicos ni los endpoints viejos.
+La asociación grupal se indica únicamente en el nivel superior:
 
-Cada demandado admite nombre, montoDemanda, las cinco bases financieras,
-origenDatos y referenciaOrigen. No admite IDs de demandados/casos existentes.
-Las bases omitidas/null se interpretan como cero segun el contrato financiero.
-Los derivados enviados por el cliente se ignoran; el servidor reutiliza
-CalculoFinanciero (BigDecimal, costas HALF_UP a dos decimales antes del total).
-MontoDemanda es independiente. Las deudas nunca se agregan ni se duplican.
+- Sin `grupo` ni `grupoId`: exactamente un demandado.
+- Con `grupo` nuevo: uno o varios demandados explícitos; código obligatorio,
+  máximo 30, único global; nombre opcional, máximo 150, no blanco si se proporciona.
+- Con `grupoId` existente: un demandado en este contrato; se valida el grupo
+  autorizado. No puede enviarse simultáneamente con `grupo` nuevo.
+- `caso.grupoId` no se admite para eludir esas operaciones. IDs y versiones de
+  creación de casos, grupos y demandados los asigna el servidor.
 
-Respuesta: HTTP 201, Location `/api/casos/{id}`, cuerpo:
+Las bases financieras siguen [AT2](at2-calculo-financiero.md): BigDecimal,
+diez enteros y dos decimales; validación antes de persistir. Cobranza de alta
+ordinaria Q350. Costas omitidas/null se calculan al 10 % del saldo con mínimo
+Q500 y HALF_UP a centavos; una costa explícita válida prevalece. El cliente
+omite derivados y `montoDemanda`; el servidor confirma el importe nuevo.
+El ejemplo genera saldo Q125, costas Q500 y monto/total Q978.
+Las bases omitidas/null conservan el contrato previo de cero en un alta.
+No se redistribuyen deudas ni se recalculan expedientes históricos al consultarlos.
 
-```json
-{
-  "caso": { "id": 1, "sucursalId": 1, "grupoId": 1, "version": 0 },
-  "grupo": { "id": 1, "codigo": "GR-123", "nombre": "Grupo de credito", "version": 0 },
-  "demandados": [
-    { "id": 1, "casoId": 1, "saldoSistema": 125.00, "costasProcesales": 13.50, "totalCobrar": 151.50, "version": 0 }
-  ]
-}
-```
+Cada demandado puede incluir `procedenciaCartera`, opaca y solo de entrada.
+[M4.3](m4.3-resultados.md) define su revalidación transaccional y
+[M4.6](m4.6-resultados.md) la asignación única del backend y las diferencias
+auditadas. Nombre e importes admiten corrección manual; la fuente financiera
+conserva sus cuatro originales. La sucursal procede del caso autorizado, y
+`referenciaOrigen` conserva el `cod_opera` canónico al utilizar procedencia.
 
-El ejemplo abrevia los DTO: la respuesta incluye los campos completos actuales
-de caso y demandados, y las versiones finales. Grupo es null en individuales.
+Respuesta: HTTP 201, Location `/api/casos/{id}` y envoltorio
+`{caso, grupo, demandados}` con los DTO completos, IDs y versiones finales.
+`grupo` es null en un individual. El token de procedencia no se devuelve.
+El registro, correlativo, grupos, demandados y sus eventos se confirman o
+revierten juntos; no se confunde procedencia con idempotencia del alta.
 
 ## POST /api/casos/{casoId}/grupo
 
@@ -69,40 +79,34 @@ de caso y demandados, y las versiones finales. Grupo es null en individuales.
 }
 ```
 
-Crea un grupo nuevo y lo vincula a un caso sin grupo. No adopta, reemplaza ni
-desvincula grupos existentes. Respuesta HTTP 201, Location `/api/grupos/{id}`,
-con el mismo envoltorio: caso actualizado, grupo creado y `demandados: []`
-(esta operacion no registra demandados). Utilizar la version devuelta para editar.
+Crea y vincula un grupo nuevo a un caso sin grupo. No adopta, reemplaza ni
+desvincula grupos existentes. Responde HTTP 201, Location `/api/grupos/{id}`,
+caso actualizado, grupo creado y `demandados: []`. Utilizar la versión devuelta
+para editar. Esta operación no crea demandados ni implica identificación grupal.
 
-## Permisos, integridad y auditoria
+## Permisos, integridad y auditoría
 
-- Admin puede registrar casos en cualquier sucursal, indicandola en caso.sucursalId.
-- Asistente y Asesor legal usan su sucursal autenticada. Una sucursal distinta en el cuerpo se
-  rechaza; no se utiliza como autoridad. Puede crear grupos solo dentro de estas
-  operaciones atomicas. POST /api/grupos sigue reservado a Admin.
-- Gerente de sucursal solo consulta su sucursal. Jefe de operaciones,
-  Gerencia general y Auditoria solo consultan globalmente. Ninguno puede
-  registrar ni vincular grupos. La vista previa nunca permite escrituras.
-- Se comprueban permisos en HTTP y servicios; el caso existente se bloquea y
-  refresca antes de revalidar alcance, version y ausencia de grupo.
-- UNIQUE y claves foraneas permanecen vigentes. Las carreras de codigo o
-  relacion producen conflicto; todo el registro y su auditoria se revierten.
-- Se registra CREAR en casos con el grupo final, CREAR en grupos con codigo y
-  nombre, y VINCULAR_GRUPO en casos con grupoId anterior null y nuevo asignado.
-  Todos usan el actor autenticado. La vinculacion a caso existente genera solo
-  CREAR grupo y VINCULAR_GRUPO, sin un MODIFICAR redundante.
-- 400: datos invalidos, cardinalidad, IDs inconsistentes o desbordamiento
-  financiero. 403: rol/sucursal no autorizados. 404: caso ajeno o inexistente.
-  409: duplicados, version antigua, caso ocupado o conflicto de bloqueo.
+- Admin tiene alcance global; Asistente y Asesor legal operan en su sucursal.
+  Una sucursal del cliente no es una autoridad de autorización.
+- Los dos editores solo crean grupos vinculados en estas operaciones atómicas.
+  La creación independiente de grupos sigue reservada a Admin.
+- Los lectores no registran ni vinculan. Toda vista previa es de solo lectura,
+  incluso Admin simulado. [Matriz de permisos](permisos-por-rol.md).
+- Se preservan bloqueos, FK, UNIQUE, versión y auditoría del actor autenticado.
+  La vinculación a caso existente genera CREAR del grupo y VINCULAR_GRUPO del
+  caso, sin MODIFICAR redundante.
+- 400: validación/cardinalidad/desborde; 403: permiso; 404: recurso ajeno o
+  inexistente según su contrato; 409: conflicto de versión, relación o bloqueo.
+  Una procedencia sustituida/expirada obliga a consultar nuevamente.
 
-No se requiere migracion ni sucursal_id en grupos. No hay cambios en MySQL,
-datos existentes, frontend ni infraestructura.
+La sucursal del grupo sigue deduciéndose del caso, sin columna nueva.
+No se modifica la cardinalidad histórica ni se infiere reparto financiero.
 
-## Contrato para la futura interfaz Angular
+## Formulario y resultado incierto
 
-El formulario completo de demandado sera reutilizable. Mostrar grupo opcional;
-sin grupo, mostrar solo el primer demandado. Con grupo, permitir varios.
-Conservar temporalmente campos ocultos al alternar el grupo, pero al enviar sin
-grupo incluir exclusivamente el primer demandado. Los resultados financieros
-son de solo lectura y se toman de la respuesta del backend. Esta fase no
-implementa interfaz ni conexion Angular.
+Cada demandado usa su propio formulario. Al dejar de crear un grupo, se confirma
+el descarte de información grupal y demandados adicionales, conservando el primero.
+El usuario revisa antes del envío y Angular verifica la respuesta definitiva.
+Un fallo de red, 5xx o respuesta no verificable conserva el borrador y bloquea
+el reenvío hasta verificar el resultado; habilitar la revisión no envía otro POST.
+[AT3](at3-registro-correlativos-auditoria.md) documenta los límites de esa garantía.

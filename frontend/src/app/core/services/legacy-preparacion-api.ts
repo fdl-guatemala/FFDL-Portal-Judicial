@@ -51,11 +51,11 @@ export class LegacyPreparacionApi {
   private readonly endpoint = apiUrl(inject(API_BASE_URL), 'legacy/preparaciones');
 
   guardar(vistaId: string) {
-    return this.autorizada(() => {
+    return this.autorizadaCartera(() => {
       if (!esUuid(vistaId)) return throwError(() => new Error('Vista previa inválida'));
       return this.auth.csrf().pipe(
         switchMap(() =>
-          this.http.post<{ loteId?: unknown; nuevo?: unknown }>(
+          this.http.post<{ loteId?: unknown; nuevo?: unknown; analisisId?: number }>(
             this.endpoint,
             { vistaId },
             { observe: 'response', cache: 'no-store' },
@@ -69,9 +69,52 @@ export class LegacyPreparacionApi {
           ) {
             throw new Error('Respuesta de guardado inválida');
           }
-          return { id: body.loteId, creado: status === 201 };
+          return {
+            id: body.loteId,
+            creado: status === 201,
+            ...(Number.isSafeInteger(body.analisisId) ? { analisisId: body.analisisId } : {}),
+          };
         }),
       );
+    });
+  }
+
+  publicacion(sucursal: number) {
+    return this.autorizadaCartera(() =>
+      this.http.get<{ sucursalId: number; version: number; loteId: string | null }>(
+        `${this.endpoint}/cartera/publicaciones/${sucursal}`,
+        { cache: 'no-store' },
+      ),
+    );
+  }
+
+  publicar(comando: {
+    sucursalId: number;
+    solicitudId: string;
+    loteId: string;
+    analisisId: number;
+    versionEsperada: number;
+  }) {
+    return this.autorizadaCartera(() =>
+      this.auth
+        .csrf()
+        .pipe(
+          switchMap(() =>
+            this.http.post<{ version: number; solicitudId: string }>(
+              `${this.endpoint}/cartera/publicaciones`,
+              comando,
+              { cache: 'no-store' },
+            ),
+          ),
+        ),
+    );
+  }
+
+  private autorizadaCartera<T>(solicitud: () => Observable<T>): Observable<T> {
+    return defer(() => {
+      if (!this.enabled || !this.session.canVisit('/legacy-financiero'))
+        return throwError(() => new Error('Preparación no disponible'));
+      return solicitud().pipe(takeUntil(this.session.contextChanges));
     });
   }
 

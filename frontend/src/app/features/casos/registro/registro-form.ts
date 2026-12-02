@@ -36,11 +36,16 @@ const date: ValidatorFn = (control) => {
 };
 
 export function caseForm(editing = false) {
-  const historicalFlag = () => new FormControl<boolean | null>(false, {
-    nonNullable: true,
-    validators: [(control) => typeof control.value === 'boolean' || (editing && control.value === null)
-      ? null : { boolean: true }],
-  });
+  const historicalFlag = () =>
+    new FormControl<boolean | null>(false, {
+      nonNullable: true,
+      validators: [
+        (control) =>
+          typeof control.value === 'boolean' || (editing && control.value === null)
+            ? null
+            : { boolean: true },
+      ],
+    });
   return new FormGroup({
     sucursalId: reference(true),
     correlativo: reference(),
@@ -80,9 +85,37 @@ export function defendantForm() {
     edictos: amount(),
     origenDatos: text(30),
     referenciaOrigen: text(150),
+    cartera: new FormControl<ProcedenciaFormulario | null>(null),
+    carteraPendiente: new FormControl(false, {
+      nonNullable: true,
+      validators: [(c) => (c.value ? { cartera: true } : null)],
+    }),
   });
 }
 export type DefendantForm = ReturnType<typeof defendantForm>;
+export interface ProcedenciaFormulario {
+  token: string;
+  codOpera: string;
+  sucursalId: number;
+  expiresAt: string;
+}
+export function invalidarCartera(form: DefendantForm): void {
+  if (form.controls.cartera.value) {
+    form.controls.cartera.setValue(null);
+    form.controls.carteraPendiente.setValue(true);
+  }
+}
+export function validarCartera(form: DefendantForm, sucursalId?: number | null): boolean {
+  const source = form.controls.cartera.value;
+  if (
+    source &&
+    (!Number.isFinite(Date.parse(source.expiresAt)) ||
+      Date.parse(source.expiresAt) <= Date.now() ||
+      (sucursalId !== undefined && source.sucursalId !== sucursalId))
+  )
+    invalidarCartera(form);
+  return !form.controls.carteraPendiente.value;
+}
 export const defendantFields: Field[] = [
   { key: 'nombre', label: 'Nombre del demandado', required: true, max: 150 },
   { key: 'montoDemanda', label: 'Monto de demanda (automático)', readonly: true },
@@ -107,6 +140,7 @@ export function optionalText(value: string): string | null {
   return value.trim() || null;
 }
 export function defendantPayload(form: DefendantForm): DemandadoRegistro {
+  validarCartera(form);
   if (!form.controls.costasProcesales.dirty) {
     form.controls.costasProcesales.setValue(costasProcesalesCalculadas(form.getRawValue()), {
       emitEvent: false,
@@ -124,6 +158,7 @@ export function defendantPayload(form: DefendantForm): DemandadoRegistro {
     edictos: Number(value.edictos),
     origenDatos: null,
     referenciaOrigen: optionalText(value.referenciaOrigen),
+    ...(value.cartera ? { procedenciaCartera: value.cartera.token } : {}),
   };
 }
 export function casePayload(form: ReturnType<typeof caseForm>, sucursalId: number): CasoNuevo {

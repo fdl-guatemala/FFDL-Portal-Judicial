@@ -36,7 +36,15 @@ describe('Importación financiera', () => {
       imports: [LegacyFinanciero],
       providers: [
         { provide: LegacyPreviewApi, useValue: { analyze, operations } },
-        { provide: Session, useValue: { canVisit: () => true, contextChanges: context } },
+        {
+          provide: Session,
+          useValue: {
+            user: () => ({ rol: 'Admin', sucursalId: null }),
+            branchLabel: () => 'Alcance global',
+            canVisit: () => true,
+            contextChanges: context,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(LegacyFinanciero);
@@ -133,9 +141,12 @@ describe('Importación financiera', () => {
   it('anuncia los conteos mientras cargan y se recupera del error con un nuevo análisis', () => {
     start();
     complete();
-    const review = () => fixture.nativeElement.querySelectorAll('.review-metrics [aria-live="polite"]');
+    const review = () =>
+      fixture.nativeElement.querySelectorAll('.review-metrics [aria-live="polite"]');
     const values = () =>
-      Array.from(review() as NodeListOf<HTMLElement>, (region) => region.querySelector('dd')?.textContent?.trim());
+      Array.from(review() as NodeListOf<HTMLElement>, (region) =>
+        region.querySelector('dd')?.textContent?.trim(),
+      );
     expect(values()).toEqual(['Cargando…', 'Cargando…']);
     expect(review()[0].getAttribute('aria-atomic')).toBe('true');
     requests[1].error(new ApiError(new HttpErrorResponse({ status: 503 })));

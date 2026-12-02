@@ -21,6 +21,15 @@ export const legacyColumns = [
   'det_evento',
 ] as const;
 
+export const carteraColumns = [
+  'cod_opera',
+  'des_client',
+  'cap_vencid',
+  'ga_enmora',
+  'ga_vencido',
+  'int_morato',
+] as const;
+
 export type LegacyColumn = (typeof legacyColumns)[number];
 
 export const validationLabels = { ELIGIBLE: 'Elegible', EXCLUDED: 'Excluido', INVALID: 'Inválido' };
@@ -61,7 +70,7 @@ export interface LegacyField {
 export interface LegacyOperation {
   previewId: string;
   rowNumber: number;
-  fields: Record<LegacyColumn, LegacyField>;
+  fields: Record<LegacyColumn, LegacyField> & Record<string, LegacyField>;
   normalizedCodOpera: string | null;
   validation: LegacyValidation;
   review: LegacyReview;
@@ -72,6 +81,8 @@ export interface LegacyOperation {
 }
 
 export interface LegacyPreviewSummary {
+  fuente?: 'EXCEL' | 'CARTERA';
+  sucursalId?: number | null;
   id: string;
   expiresAt: string;
   fileValid: boolean;

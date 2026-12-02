@@ -13,7 +13,9 @@ En IntelliJ: recargar el proyecto Maven tras cambiar el POM. Ejecutar los tests
 de `src/test/java` con JUnit, o el objetivo Maven `test`. Usar el modulo backend
 y JDK 25. No es necesario seleccionar un perfil ni configurar una BD local.
 El procesamiento Maven de recursos de test debe estar habilitado: copia el
-esquema existente de `../database/DB_judicial.sql` a `test-db` en el classpath.
+esquema consolidado `../database/schema.sql` y los catálogos `data.sql` a
+`test-db` en el classpath. Las pruebas de migraciones conservan sus fixtures
+históricos por separado.
 Si el runner de IntelliJ no copia estos recursos, delegar la ejecucion a Maven.
 
 El classpath de pruebas tiene configuracion independiente y un inicializador

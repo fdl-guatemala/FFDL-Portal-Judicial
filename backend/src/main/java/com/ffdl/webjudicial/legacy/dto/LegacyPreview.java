@@ -38,7 +38,12 @@ public final class LegacyPreview {
     }
 
     public record Summary(UUID id, Instant expiresAt, boolean fileValid, int totalRows, int eligible,
-                          int excluded, int invalid, long warnings, List<LegacyReport.Issue> fileIssues) {
+                          int excluded, int invalid, long warnings, List<LegacyReport.Issue> fileIssues,
+                          String fuente, Integer sucursalId) {
+        public Summary(UUID id, Instant expiresAt, boolean fileValid, int totalRows, int eligible,
+                       int excluded, int invalid, long warnings, List<LegacyReport.Issue> fileIssues) {
+            this(id, expiresAt, fileValid, totalRows, eligible, excluded, invalid, warnings, fileIssues, "EXCEL", null);
+        }
         public Summary {
             fileIssues = List.copyOf(fileIssues);
         }

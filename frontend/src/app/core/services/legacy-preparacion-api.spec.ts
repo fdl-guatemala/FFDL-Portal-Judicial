@@ -78,7 +78,7 @@ describe('LegacyPreparacionApi', () => {
           headers: { Location: 'https://externo.invalid/privado' },
         },
       );
-      expect(result).toHaveBeenCalledWith({ id, creado: status === 201 });
+      expect(result).toHaveBeenCalledWith({ id, creado: status === 201, analisisId: 1 });
     },
   );
 

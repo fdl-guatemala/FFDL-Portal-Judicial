@@ -54,6 +54,19 @@ secrets/
 *.bak
 *.sql.bak
 *.sql.zip
-# Keep wrapper and documentation despite module ignore rules
+# Keep Maven Wrapper despite module ignore rules
 !/backend/.mvn/wrapper/maven-wrapper.jar
-!/backend/HELP.md
+
+# Local tool state and reproducible caches
+/.agents/
+/.aws/
+/.cache/
+.history/
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+.eslintcache
+.stylelintcache
+# Never reintroduce the removed archive of local environment files
+/FFDL-webJudicial.rar
+/FFDL-webJudicial*.rar

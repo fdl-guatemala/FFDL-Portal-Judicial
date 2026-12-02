@@ -8,11 +8,13 @@ import { LEGACY_PREVIEW_ENABLED } from '../services/legacy-preview-pilot';
 import { Session } from '../services/session';
 
 describe('Acceso a Importación financiera', () => {
-  for (const [role, preview, enabled, allowed] of [
-    ['Admin', false, true, true],
-    ['Asistente', false, true, false],
-    ['Admin', true, true, false],
-    ['Admin', false, false, false],
+  for (const [role, preview, enabled, allowed, sucursalId] of [
+    ['Admin', false, true, true, null],
+    ['Asistente', false, true, false, null],
+    ['Asistente', false, true, true, 1],
+    ['Asesor legal', false, true, true, 1],
+    ['Admin', true, true, false, null],
+    ['Admin', false, false, false, null],
   ] as const) {
     it(`revisa acceso directo y visibilidad para ${role}, simulación=${preview}, piloto=${enabled}`, async () => {
       TestBed.configureTestingModule({
@@ -31,7 +33,7 @@ describe('Acceso a Importación financiera', () => {
         usuario: {
           id: 1,
           rol: role,
-          sucursalId: null,
+          sucursalId,
           nombre: 'Prueba',
           correo: 'demo@example.test',
         },
@@ -46,6 +48,9 @@ describe('Acceso a Importación financiera', () => {
         },
       });
       await navigation;
+      http
+        .match('/api/sucursales/1')
+        .forEach((req) => req.flush({ id: 1, codigo: 'S1', nombre: 'Sucursal sintética' }));
       expect(TestBed.inject(Router).url).toBe(allowed ? '/legacy-financiero' : '/acceso-denegado');
       expect(TestBed.inject(Session).canVisit('/legacy-financiero')).toBe(allowed);
       http.expectNone((req) => req.url.startsWith('/api/legacy/'));
