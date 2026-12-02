@@ -6,6 +6,8 @@ import com.ffdl.webjudicial.auditoria.dto.AuditoriaDto;
 import com.ffdl.webjudicial.auditoria.service.AuditoriaService;
 import com.ffdl.webjudicial.historico.dto.HistoricalPreview.*;
 import com.ffdl.webjudicial.historico.service.HistoricalDecisionContinuity.Stamp;
+import com.ffdl.webjudicial.historico.service.HistoricalPreviewCatalogs.Snapshot;
+import com.ffdl.webjudicial.historico.service.HistoricalPreviewStore.Scope;
 import com.ffdl.webjudicial.historico.service.HistoricalPreviewStore.Stored;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -27,6 +29,14 @@ import org.springframework.web.server.ResponseStatusException;
 @ConditionalOnProperty(name = "historico.decisions.enabled", havingValue = "true")
 public class HistoricalDecisionRegistry {
     private static final String TABLE = "historico7a.propuesta";
+    // La huella de acreditación queda en el evento de propuesta del registro existente.
+    private static final String EXPLICIT_REASON = "EQUIVALENCIA_EXPLICITA sha256:";
+    private static final String SELECT_PROPOSAL = """
+            select p.*, exists (select 1 from historico7a.evento e
+                where e.propuesta_id=p.id and e.version=0
+                  and e.motivo ~ '^%s[a-f0-9]{64} ') as equivalencia
+            from historico7a.propuesta p
+            """.formatted(EXPLICIT_REASON);
     private static final String VISIBLE = """
             not exists (select 1 from historico7a.celda c left join public.sucursales s
               on s.id=c.sucursal_id and s.codigo=c.codigo_sucursal
@@ -36,7 +46,7 @@ public class HistoricalDecisionRegistry {
     private static final RowMapper<Proposal> PROPOSAL = (row, index) -> new Proposal(row.getInt("id"),
             row.getObject("referencia", UUID.class), row.getInt("destino"), State.valueOf(row.getString("estado")), row.getInt("version"),
             row.getObject("generacion", UUID.class), row.getLong("revision"), row.getString("huella_catalogo"),
-            row.getString("huella_destino"));
+            row.getString("huella_destino"), row.getBoolean("equivalencia"));
     private final JdbcTemplate sql;
     private final HistoricalDecisionContinuity continuity;
     private final HistoricalPreviewCatalogs catalogs;
@@ -52,8 +62,12 @@ public class HistoricalDecisionRegistry {
 
     public enum Operation { PROPOSE, APPROVE, REJECT, REVOKE }
     public enum State { PROPOSED, APPROVED, REJECTED, REVOKED }
+    public record Equivalence(String destinationName, String evidenceSha256) {
+        @Override public String toString() { return "HistoricalEquivalence[redacted]"; }
+    }
     public record Command(UUID requestId, Operation operation, UUID proposalId, Integer version,
-                          Integer destinationId, List<String> cellIds, boolean confirmed, String reason) {
+                          Integer destinationId, List<String> cellIds, boolean confirmed, String reason,
+                          Equivalence equivalence) {
         @Override public String toString() { return "HistoricalDecisionCommand[redacted]"; }
     }
     public record Receipt(UUID id, int version, State state) {}
@@ -70,7 +84,7 @@ public class HistoricalDecisionRegistry {
         String scopeKeys() { return cells.values().stream().map(Cell::scopeKey).collect(Collectors.joining(",")); }
     }
     private record Proposal(int id, UUID reference, int destination, State state, int version, UUID generation, long revision,
-                            String catalogHash, String destinationHash) {}
+                            String catalogHash, String destinationHash, boolean explicit) {}
     private record Replay(Receipt receipt, String signature) {}
     private record Change(int id, Receipt receipt) {}
 
@@ -79,14 +93,16 @@ public class HistoricalDecisionRegistry {
         if (page < 0 || page > 10_000) throw error(HttpStatus.BAD_REQUEST, "PAGE_INVALID");
         var group = group(capture, number);
         var current = continuity.stamp();
-        return sql.query("select p.* from " + TABLE + " p where p.grupo=? and " + VISIBLE +
+        return sql.query(SELECT_PROPOSAL + " where p.grupo=? and " + VISIBLE +
                         " order by p.id desc limit 20 offset ?", PROPOSAL, group.key(), group.scopeKeys(), page * 20)
                 .stream().map(row -> history(group, row, current)).toList();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 5)
-    public Receipt record(Stored stored, int number, int actor, Command command, Runnable revalidate) {
+    public Receipt record(Stored stored, int number, Scope scope, Command command, Runnable revalidate) {
         validate(command);
+        if (command.equivalence() != null) requireAdmin(scope);
+        int actor = scope.owner();
         var group = group(stored, number);
         sql.execute("set local transaction_timeout = '4s'");
         sql.execute("set local lock_timeout = '250ms'");
@@ -107,12 +123,12 @@ public class HistoricalDecisionRegistry {
             return replay.getFirst().receipt();
         }
         Change change = command.operation() == Operation.PROPOSE
-                ? propose(group, cells, command) : transition(group, cells, command);
+                ? propose(group, cells, command) : transition(group, cells, scope, command);
         Receipt result = change.receipt();
         sql.update("""
                 insert into historico7a.evento(propuesta_id,version,estado,actor_id,solicitud,huella_solicitud,motivo)
                 values (?,?,?,?,?,?,?)
-                """, change.id(), result.version(), result.state().name(), actor, command.requestId(), signature, command.reason().strip());
+                """, change.id(), result.version(), result.state().name(), actor, command.requestId(), signature, eventReason(command));
         audit.crear(new AuditoriaDto(null, actor, result.state().name(), "historico7a.propuesta", change.id(),
                 result.version() == 0 ? null : Map.of("version", result.version() - 1,
                         "estado", result.state() == State.REVOKED ? State.APPROVED.name() : State.PROPOSED.name()),
@@ -120,41 +136,47 @@ public class HistoricalDecisionRegistry {
         revalidate.run();
         if (command.operation() == Operation.APPROVE || command.operation() == Operation.PROPOSE) {
             var current = continuity.stamp();
-            var proposal = sql.queryForObject("select * from " + TABLE + " where id=?", PROPOSAL, change.id());
+            var proposal = sql.queryForObject(SELECT_PROPOSAL + " where p.id=?", PROPOSAL, change.id());
             if (!current(proposal, group.catalog(), current)) throw conflict("DECISION_CONTINUITY_UNVERIFIED");
         }
         return result;
     }
 
     private Change propose(Group group, List<Cell> cells, Command command) {
-        var eligible = group.detail().cells().stream().filter(cell -> cell.blockedReason() == null)
+        var explicit = command.equivalence() != null;
+        var eligible = group.detail().cells().stream()
+                .filter(cell -> explicit ? "CANDIDATE_UNVERIFIED".equals(cell.blockedReason()) : cell.blockedReason() == null)
                 .map(CatalogOccurrence::cellId).collect(Collectors.toSet());
-        if (!eligible.equals(Set.copyOf(command.cellIds())) || !Objects.equals(group.detail().selectableDestinationId(), command.destinationId()))
+        if (explicit ? !eligible.containsAll(command.cellIds()) || !group.detail().group().comparisons().equals(List.of(ComparisonStatus.NO_MATCH))
+                : !eligible.equals(Set.copyOf(command.cellIds())) || !Objects.equals(group.detail().selectableDestinationId(), command.destinationId()))
             throw conflict("DECISION_EVIDENCE_CHANGED");
         var stamp = continuity.stamp();
         var expected = group.stored().continuity();
         var revision = stamp == null ? null : stamp.revisions().get(group.catalog());
         if (expected == null || revision == null || !stamp.generation().equals(expected.generation()) ||
                 !revision.equals(expected.revisions().get(group.catalog()))) throw conflict("DECISION_CONTINUITY_UNVERIFIED");
-        var candidate = group.detail().candidates().getFirst();
         String catalogHash = catalogHash(group.stored().capture().summary().catalogSnapshot(), group.catalog());
-        verifyCurrent(group, command.destinationId(), catalogHash, candidate.fingerprint());
-        rejectOverlap(group, cells, 0, true);
-        var proposal = sql.queryForObject("""
+        var candidate = verifyCurrent(group, command.destinationId(), catalogHash, explicit);
+        if (explicit ? !candidate.name().equals(command.equivalence().destinationName())
+                : !candidate.equals(group.detail().candidates().getFirst())) throw conflict("DECISION_EVIDENCE_CHANGED");
+        rejectOverlap(group, cells, 0, true, explicit ? command.destinationId() : null);
+        var change = sql.queryForObject("""
                 insert into historico7a.propuesta(grupo,archivo,literal,catalogo,destino,generacion,
                     revision,version_huella,huella_catalogo,huella_destino)
-                values (?,?,?,?,?,?,?,'sha256-v1',?,?) returning *
-                """, PROPOSAL, group.key(), group.stored().capture().sourceDigest(), group.literal(), group.catalog(),
+                values (?,?,?,?,?,?,?,'sha256-v1',?,?) returning id, referencia
+                """, (row, index) -> new Change(row.getInt(1), new Receipt(row.getObject(2, UUID.class), 0, State.PROPOSED)),
+                group.key(), group.stored().capture().sourceDigest(), group.literal(), group.catalog(),
                 command.destinationId(), stamp.generation(), revision, catalogHash, candidate.fingerprint());
         sql.batchUpdate("insert into historico7a.celda(propuesta_id,referencia,sucursal_id,codigo_sucursal) values (?,?,?,?)",
-                cells.stream().map(cell -> new Object[]{proposal.id(), cell.reference(), cell.branch(), cell.code()}).toList());
-        return new Change(proposal.id(), new Receipt(proposal.reference(), 0, State.PROPOSED));
+                cells.stream().map(cell -> new Object[]{change.id(), cell.reference(), cell.branch(), cell.code()}).toList());
+        return change;
     }
 
-    private Change transition(Group group, List<Cell> cells, Command command) {
-        var existing = sql.query("select p.* from " + TABLE + " p where p.referencia=? and p.grupo=? and " + VISIBLE,
+    private Change transition(Group group, List<Cell> cells, Scope scope, Command command) {
+        var existing = sql.query(SELECT_PROPOSAL + " where p.referencia=? and p.grupo=? and " + VISIBLE,
                 PROPOSAL, command.proposalId(), group.key(), group.scopeKeys()).stream().findFirst()
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "DECISION_NOT_AVAILABLE"));
+        if (existing.explicit()) requireAdmin(scope);
         if (existing.destination() != command.destinationId() ||
                 !Set.copyOf(storedReferences(existing.id())).equals(cells.stream().map(Cell::reference).collect(Collectors.toSet())))
             throw conflict("DECISION_EVIDENCE_CHANGED");
@@ -169,8 +191,9 @@ public class HistoricalDecisionRegistry {
         };
         if (state == State.APPROVED) {
             if (!current(existing, group.catalog(), continuity.stamp())) throw conflict("DECISION_CONTINUITY_UNVERIFIED");
-            verifyCurrent(group, existing.destination(), existing.catalogHash(), existing.destinationHash());
-            rejectOverlap(group, cells, existing.id(), false);
+            var candidate = verifyCurrent(group, existing.destination(), existing.catalogHash(), existing.explicit());
+            if (!existing.destinationHash().equals(candidate.fingerprint())) throw conflict("DECISION_EVIDENCE_CHANGED");
+            rejectOverlap(group, cells, existing.id(), false, existing.explicit() ? existing.destination() : null);
         }
         int version = existing.version() + 1;
         if (sql.update("update " + TABLE + " set estado=?,version=? where id=? and version=?",
@@ -178,46 +201,65 @@ public class HistoricalDecisionRegistry {
         return new Change(existing.id(), new Receipt(existing.reference(), version, state));
     }
 
-    private void verifyCurrent(Group group, int destination, String catalogHash, String destinationHash) {
-        var snapshot = catalogs.snapshotUnderCatalogLock(group.catalog());
-        var compare = snapshot.compare(group.catalog(), CatalogStatus.PENDING,
-                new SourceValue(null, "STRING", group.detail().group().original()));
-        if (catalogHash == null || !catalogHash.equals(catalogHash(snapshot.info(), group.catalog())) ||
-                compare.candidateCount() != 1 || compare.evidence().getFirst().id() != destination ||
-                !destinationHash.equals(compare.evidence().getFirst().fingerprint())) throw conflict("DECISION_EVIDENCE_CHANGED");
+    private CatalogCandidate verifyCurrent(Group group, int destination, String catalogHash, boolean explicit) {
+        var snapshot = catalogs.snapshotForCatalog(group.catalog());
+        if (catalogHash == null || !catalogHash.equals(catalogHash(snapshot.info(), group.catalog())))
+            throw conflict("DECISION_EVIDENCE_CHANGED");
+        return candidate(snapshot, group.catalog(), new SourceValue(null, "STRING", group.detail().group().original()),
+                destination, explicit).orElseThrow(() -> conflict("DECISION_EVIDENCE_CHANGED"));
+    }
+
+    private static Optional<CatalogCandidate> candidate(Snapshot snapshot, String catalog, SourceValue source,
+                                                         int destination, boolean explicit) {
+        var comparison = snapshot.compare(catalog, CatalogStatus.PENDING, source);
+        if (!explicit) return comparison.candidateCount() == 1 && comparison.evidence().getFirst().id() == destination
+                ? Optional.of(comparison.evidence().getFirst()) : Optional.empty();
+        if (comparison.status() != ComparisonStatus.NO_MATCH || "estados".equals(catalog)) return Optional.empty();
+        return snapshot.candidate(catalog, destination).filter(target -> snapshot.compare(catalog, CatalogStatus.PENDING,
+                new SourceValue(null, "STRING", target.name())).candidateCount() == 1);
     }
 
     record ApprovedTarget(UUID reference, int id) {}
 
-    ApprovedTarget migrationTarget(Stored stored, Case item, Catalog reference, Stamp stamp, boolean locked) {
+    ApprovedTarget migrationTarget(Stored stored, Case item, Catalog reference, Stamp stamp, boolean locked,
+                                   Map<String, Snapshot> snapshots) {
         var capture = stored.capture();
         var position = capture.cellOrigins().get(item.number() + ":" + reference.catalog());
         String code = stored.branchCodes().get(item.branchId());
-        if (position == null || code == null || stamp == null || reference.source() == null) return null;
+        if (position == null || code == null || stamp == null || reference.status() != CatalogStatus.PENDING ||
+                reference.source() == null || !"STRING".equals(reference.source().type())) return null;
         String key = hash(capture.sourceDigest() + "\0" + reference.catalog() + "\0" + hash(reference.source().original()));
         String ref = hash(key + ":" + position.sheet() + ":" + position.row() + ":" + position.column());
-        var proposals = sql.query("""
-                select p.* from historico7a.propuesta p join historico7a.celda c on c.propuesta_id=p.id
+        var proposals = sql.query(SELECT_PROPOSAL + """
+                join historico7a.celda c on c.propuesta_id=p.id
                  where p.grupo=? and p.catalogo=? and p.estado='APPROVED' and c.referencia=?
                    and c.sucursal_id=? and c.codigo_sucursal=?
                 """ + (locked ? " for share of p" : ""), PROPOSAL, key, reference.catalog(), ref, item.branchId(), code);
         if (proposals.size() != 1) return null;
         var approved = proposals.getFirst();
-        var snapshot = locked ? catalogs.snapshotUnderCatalogLock(reference.catalog()).info() : capture.summary().catalogSnapshot();
-        if (!current(approved, reference.catalog(), stamp) ||
-                !approved.catalogHash().equals(catalogHash(snapshot, reference.catalog())) ||
-                reference.comparison().evidence().stream().noneMatch(candidate -> candidate.id() == approved.destination()
-                    && approved.destinationHash().equals(candidate.fingerprint()))) return null;
+        String catalog = reference.catalog();
+        if (!current(approved, catalog, stamp) ||
+                !approved.catalogHash().equals(catalogHash(capture.summary().catalogSnapshot(), catalog))) return null;
+        var evidence = reference.comparison().evidence().stream()
+                .filter(target -> target.id() == approved.destination() && approved.destinationHash().equals(target.fingerprint()))
+                .findFirst();
+        if (approved.explicit() ? reference.comparison().status() != ComparisonStatus.NO_MATCH : evidence.isEmpty()) return null;
+        if (locked || approved.explicit()) {
+            var snapshot = snapshots.computeIfAbsent(catalog, catalogs::snapshotForCatalog);
+            if (!approved.catalogHash().equals(catalogHash(snapshot.info(), catalog))) return null;
+            evidence = candidate(snapshot, catalog, reference.source(), approved.destination(), approved.explicit());
+        }
+        if (evidence.filter(target -> approved.destinationHash().equals(target.fingerprint())).isEmpty()) return null;
         return new ApprovedTarget(approved.reference(), approved.destination());
     }
 
-    private void rejectOverlap(Group group, List<Cell> cells, int excluding, boolean includeDrafts) {
+    private void rejectOverlap(Group group, List<Cell> cells, int excluding, boolean includeDrafts, Integer explicitDestination) {
         String references = cells.stream().map(Cell::reference).collect(Collectors.joining(","));
         if (Boolean.TRUE.equals(sql.queryForObject("""
                 select exists (select 1 from historico7a.propuesta p join historico7a.celda c on p.id=c.propuesta_id
                  where p.grupo=? and p.id<>? and (p.estado='APPROVED' or (? and p.estado='PROPOSED'))
-                   and c.referencia=any(string_to_array(?, ',')))
-                """, Boolean.class, group.key(), excluding, includeDrafts, references))) throw conflict("DECISION_CONFLICT");
+                   and (c.referencia=any(string_to_array(?, ',')) or p.destino<>?))
+                """, Boolean.class, group.key(), excluding, includeDrafts, references, explicitDestination))) throw conflict("DECISION_CONFLICT");
     }
 
     private History history(Group group, Proposal proposal, Stamp stamp) {
@@ -228,8 +270,16 @@ public class HistoricalDecisionRegistry {
                 """, (row, index) -> new Event(State.valueOf(row.getString(1)), row.getInt(2),
                 row.getObject(3, OffsetDateTime.class), row.getString(4)), proposal.id());
         boolean applicable = proposal.state() == State.APPROVED && current(proposal, group.catalog(), stamp) &&
-                Objects.equals(proposal.catalogHash(), catalogHash(group.stored().capture().summary().catalogSnapshot(), group.catalog())) &&
-                group.detail().candidates().stream().anyMatch(c -> c.id() == proposal.destination() && c.fingerprint().equals(proposal.destinationHash()));
+                Objects.equals(proposal.catalogHash(), catalogHash(group.stored().capture().summary().catalogSnapshot(), group.catalog()));
+        if (applicable && proposal.explicit()) {
+            var snapshot = catalogs.snapshotForCatalog(group.catalog());
+            applicable = proposal.catalogHash().equals(catalogHash(snapshot.info(), group.catalog())) &&
+                    candidate(snapshot, group.catalog(), new SourceValue(null, "STRING", group.detail().group().original()),
+                            proposal.destination(), true).filter(c -> c.fingerprint().equals(proposal.destinationHash())).isPresent();
+        } else if (applicable) {
+            applicable = group.detail().candidates().stream().anyMatch(c -> c.id() == proposal.destination()
+                    && c.fingerprint().equals(proposal.destinationHash()));
+        }
         return new History(proposal.reference(), proposal.version(), proposal.state(), proposal.destination(), cells, applicable, events);
     }
 
@@ -271,12 +321,19 @@ public class HistoricalDecisionRegistry {
     private static String signature(Group group, List<Cell> cells, Command command) {
         return hash(group.key() + "\0" + command.operation() + ":" + command.proposalId() + ":" +
                 command.version() + ":" + command.destinationId() + "\0" +
-                cells.stream().map(Cell::scopeKey).sorted().collect(Collectors.joining(",")) + "\0" + command.reason().strip());
+                cells.stream().map(Cell::scopeKey).sorted().collect(Collectors.joining(",")) + "\0" + eventReason(command) +
+                (command.equivalence() == null ? "" : "\0" + command.equivalence().destinationName()));
+    }
+
+    private static String eventReason(Command command) {
+        return (command.equivalence() == null ? "" : EXPLICIT_REASON + command.equivalence().evidenceSha256() + " ")
+                + command.reason().strip();
     }
 
     private static void validate(Command request) {
         if (request == null || request.requestId() == null || request.operation() == null || !request.confirmed() ||
                 request.reason() == null || request.reason().isBlank() || request.reason().length() > 300 ||
+                request.reason().strip().startsWith(EXPLICIT_REASON) ||
                 request.destinationId() == null || request.destinationId() < 1 ||
                 request.cellIds() == null || request.cellIds().isEmpty() || request.cellIds().size() > 2000 ||
                 request.cellIds().stream().anyMatch(id -> id == null || !id.matches("[0-9]{1,4}:[a-z_]{1,16}")) ||
@@ -284,6 +341,15 @@ public class HistoricalDecisionRegistry {
                 (request.operation() == Operation.PROPOSE ? request.version() != null || request.proposalId() != null :
                         request.version() == null || request.version() < 0 || request.proposalId() == null))
             throw error(HttpStatus.BAD_REQUEST, "DECISION_REQUEST_INVALID");
+        var equivalence = request.equivalence();
+        if (equivalence != null && (request.operation() != Operation.PROPOSE || equivalence.destinationName() == null ||
+                equivalence.destinationName().isBlank() || equivalence.destinationName().length() > 150 ||
+                equivalence.evidenceSha256() == null || !equivalence.evidenceSha256().matches("[a-f0-9]{64}") ||
+                eventReason(request).length() > 300)) throw error(HttpStatus.BAD_REQUEST, "DECISION_REQUEST_INVALID");
+    }
+
+    private static void requireAdmin(Scope scope) {
+        if (!scope.global()) throw error(HttpStatus.FORBIDDEN, "EXPLICIT_EQUIVALENCE_ADMIN_REQUIRED");
     }
 
     private static ResponseStatusException conflict(String code) { return error(HttpStatus.CONFLICT, code); }

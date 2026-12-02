@@ -14,6 +14,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import javax.crypto.Cipher;
@@ -100,9 +101,10 @@ public class HistoricalPendingActions {
         } catch (IOException | IllegalArgumentException | SecurityException ex) { return null; }
     }
 
-    Map<String, Boolean> existing(String file, Key key) {
+    Map<String, Boolean> existing(String file, Key key, Set<String> authorizedOrigins) {
         return sql.query("select p.*,null::int as caso_id from historico7b.actuacion_pendiente p where archivo=?",
-                ENCRYPTED, file).stream().collect(Collectors.toMap(Encrypted::origin, row -> decrypt(row, key) != null));
+                ENCRYPTED, file).stream().filter(row -> authorizedOrigins == null || authorizedOrigins.contains(row.origin()))
+                .collect(Collectors.toMap(Encrypted::origin, row -> decrypt(row, key) != null));
     }
 
     static boolean recoverable(List<Candidate> candidates) {

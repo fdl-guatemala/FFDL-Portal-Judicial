@@ -203,8 +203,13 @@ public final class HistoricalPreviewAnalyzer {
                             c.status() == CatalogStatus.CONFLICT ||
                             (c.source() != null && !"BLANK".equals(c.source().type()) && c.status() != CatalogStatus.CONFIRMED))
                         ? CaseStatus.REVIEW_REQUIRED : own.isEmpty() ? CaseStatus.VALID : CaseStatus.WARNINGS;
-        return new Case(number, position(loc), status, duplicate,
-                source(row, header.columns().get("correlativo"), loc, budget),
+        var correlation = source(row, header.columns().get("correlativo"), loc, budget);
+        if (correlation != null && "NUMERIC".equals(correlation.type())) {
+            var format = row.getCell(correlation.origin().column() - 1).getCellStyle();
+            if (DateUtil.isADateFormat(format.getDataFormat(), format.getDataFormatString()))
+                correlation = new SourceValue(correlation.origin(), "DATE", correlation.original());
+        }
+        return new Case(number, position(loc), status, duplicate, correlation,
                 source(row, header.columns().get("branch"), loc, budget),
                 source(row, header.columns().get("expediente"), loc, budget),
                 source(row, header.columns().get("proceso"), loc, budget),

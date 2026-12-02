@@ -5,11 +5,13 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.Map;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "auditoria")
+@Immutable
 public class Auditoria {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

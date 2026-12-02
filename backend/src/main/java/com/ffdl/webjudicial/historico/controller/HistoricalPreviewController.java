@@ -198,7 +198,7 @@ public class HistoricalPreviewController {
         capture(request, id, true);
         var access = access(request);
         try {
-            var result = registry.record(store.get(access.scope(), access.session(), id), number, access.scope().owner(),
+            var result = registry.record(store.get(access.scope(), access.session(), id), number, access.scope(),
                     command, () -> capture(request, id, true));
             return response(result);
         } catch (org.springframework.dao.ConcurrencyFailureException | org.springframework.dao.DuplicateKeyException ex) {

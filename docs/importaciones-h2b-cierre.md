@@ -16,6 +16,7 @@ mantuvieron sin acreditar, ya que requieren el destino autorizado.
 | Unidades afectadas | Bloqueo y evidencia necesaria |
 |---|---|
 | Hoja 1, filas 2–42 | Se requiere aprobación de las referencias de juzgados, oficiales, tipos de garantía y tipos de juicio contra registros vigentes. Cotejar también el manifiesto de sucursal, la decisión de grupo cuando corresponda y el inventario de origen, correlativos, expedientes y procesos del destino. |
+| Hoja 1, fila 5 | El correlativo en `resumen!A5` tiene formato de fecha. H2B conserva el valor almacenado y bloquea la fila con `CORRELATIVE_UNVERIFIED` y `CORRELATIVE_DATE_FORMAT`. Hace falta acreditar el correlativo con la fuente primaria. La fila sigue en el lote de 23 candidatos para revisión. |
 | Hoja 1, filas 2, 3, 4, 12, 14, 15, 22, 25 y 40 | Hace falta acreditar la identidad y seis bases de cada integrante y conciliarlas con los componentes del expediente. Los importes propuestos por reparto en H2A no son esa evidencia. |
 | Hoja 1, fila 19 | Identificador de origen no válido para escritura y fórmula de demandados que apunta a una ficha sin asociación verificada. También hay fórmulas en juzgado y oficial. Se necesitan el identificador cotejado, la lista de integrantes vinculada al expediente y las dos referencias acreditadas a partir de evidencia primaria. |
 | Hoja 1, filas 6, 23, 24 y 30 | Total histórico discrepante. Se requieren bases y total conciliados, o una explicación aprobada que sustente las diferencias. |
@@ -76,6 +77,13 @@ Dos lecturas del Excel devolvieron resultados idénticos byte a byte.
 El ensayo del lector y los planificadores se hizo en seco, con la misma
 huella del libro antes y después.
 
+La verificación de correlativos obtuvo 21 pruebas aprobadas. El ensayo en
+PostgreSQL desechable comprobó que el plan bloquea una celda con formato de
+fecha aunque su serial esté libre y dentro del contador M3. Se conserva el
+valor original y su coordenada. La nueva lectura del Excel histórico cambió
+solo los bloqueos de la fila 5 y conservó los diagnósticos de actuaciones,
+hojas y marcas.
+
 La verificación de `NO_APLICA` obtuvo 210 pruebas aprobadas y cuatro
 omitidas con H2B desactivado. Incluyó la regresión del alta manual con
 datos sintéticos en PostgreSQL 17 desechable.
@@ -111,6 +119,111 @@ pendientes. Las pruebas también verificaron autorización, continuidad,
 idempotencia, concurrencia, auditoría y reversión. La ejecución separada
 7B–7E sin la propuesta 017 pasó.
 
+## Equivalencias explícitas de catálogos
+
+El registro 7A reutiliza la propuesta, las celdas, el evento y la auditoría de
+decisiones. Para las celdas de un literal histórico sin candidato por
+normalización, un Admin fuera de vista previa puede enviar `PROPOSE` al
+endpoint de decisiones existente. Además de `destinationId`, los
+`cellIds` acreditados y el motivo, envía el objeto `equivalence` con
+`destinationName` (nombre exacto del registro vigente) y `evidenceSha256`
+(SHA-256 del documento de acreditación custodiado). El nombre y el ID deben
+coincidir en el catálogo de la referencia. El motivo y la huella deben
+caber juntos en el límite de 300 caracteres del evento.
+
+El registro conserva la huella del libro y del literal, las coordenadas
+asociadas a la sucursal, la huella del registro de destino, la generación
+y la revisión. En el evento `PROPOSED` se conserva la huella del documento
+presentado. El Admin verifica el documento custodiado antes de enviar
+`APPROVE` para la misma propuesta, destino y conjunto de celdas.
+La revocación y el rechazo de una equivalencia también requieren Admin.
+El sistema exige la referencia al documento en el registro. Su revisión
+documental corresponde a la autoridad que aprueba.
+
+La propuesta y su aprobación se comprueban bajo los bloqueos existentes.
+Si el origen tiene uno o varios candidatos por normalización, el flujo
+ordinario gobierna la resolución. Una equivalencia explícita también se
+bloquea si el destino falta, su nombre tiene variantes ambiguas o si para
+el mismo literal, catálogo y libro se intenta registrar otro destino en
+conflicto. Durante la preparación y, otra vez, dentro de la transacción de
+H2B, se verifica el estado aprobado, la revisión, la huella del catálogo y
+la huella del destino vigente. La auditoría del lote vincula la celda y el
+literal original con la referencia de la decisión y el ID aplicado.
+
+El mapa privado de los primeros 23 expedientes aporta 23 celdas judiciales
+para este flujo y 69 para el flujo ordinario. Los IDs de un laboratorio
+solo son válidos allí. Para el uso posterior debe acreditarse el destino,
+obtener sus IDs y registrar las decisiones con sus celdas en ese destino.
+Se utiliza la API existente. El formulario actual de Angular sigue
+ofreciendo las correspondencias por normalización.
+
+El ensayo utilizó PostgreSQL 17.11 desechable con el esquema consolidado.
+El libro de prueba conservó las 92 celdas de catálogo y sus coordenadas del
+mapa privado y usó expedientes y demandados sintéticos. Se acreditaron 19
+destinos con IDs generados en esa base. El registro aprobó y H2B revalidó
+las 23 celdas explícitas y las 69 ordinarias. La ejecución sintética
+comprobó los 92 IDs aplicados y el literal, la celda y la decisión en la
+auditoría. El ensayo rechazó destinos inexistentes o ambiguos y propuestas
+contradictorias o de un rol no autorizado. Un cambio de nombre en el
+catálogo invalidó la aplicabilidad de la decisión. Se verificó la huella
+del Excel histórico antes y después.
+
+La verificación dirigida con la regresión 7F completó 206 pruebas, con
+203 aprobadas y tres omitidas por sus condiciones de entorno. La
+regresión 7B–7E con expedientes sintéticos y sin la propuesta 017 también
+pasó. La verificación separada del registro 7A y del mapa íntegramente
+sintético aprobó sus dos pruebas. Este cambio usa el esquema del registro
+7A existente.
+
+## Alcance exacto del primer lote de 22
+
+El artefacto local `backups/historico-catalogos/primer-lote-22-h2b/alcance-autorizado-primer-lote-22.json`
+se derivó de `decisiones-propietario.json`. Cada referencia se cotejó con
+el SHA-256 del Excel y con la coordenada de origen. La fila 5 de Mazatenango
+queda fuera mientras no se acredite su correlativo. El manifiesto autoriza
+22 expedientes, 22 demandados, 147 actuaciones en cola cifrada, cero
+actuaciones para importar y cero grupos. Cada expediente requiere su
+acreditación individual y la decisión `SIN_GRUPO`. Se preservan las
+decisiones de catálogo y la evidencia original.
+
+El campo `migration` de la entrada del libro en
+`historico.preview.branch-scope.manifest` contiene los conjuntos exactos
+`cases`, `queuedActions`, `importedActions` y los valores `parties`,
+`groups` y `partyProofRequired`. El tamaño de cada conjunto determina el
+conteo autorizado correspondiente. Los orígenes usan el SHA-256 de
+`huella:case:hoja:fila` o `huella:action:hoja:fila`. El archivo local entrega
+el SHA-256 y el objeto `migration`. La entrada se completa con `summary`
+y `branches` acreditados en el destino bajo el manifiesto existente. Los
+IDs y códigos de sucursal del laboratorio son propios de esa base.
+
+H2B incluye únicamente los orígenes autorizados. Una actuación vinculada
+a un expediente fuera del alcance tampoco puede entrar por aparecer en
+la lista. Si cambia el conjunto de unidades elegibles, el número de
+demandados o grupos, o el destino previsto de una actuación, el motor
+rechaza el plan completo con `MIGRATION_SCOPE_MISMATCH`. El SHA-256 y el
+alcance se incorporan al ID del plan. El motor vuelve a calcular el plan
+después de tomar los bloqueos de autorización, sucursales, catálogos,
+autoría, correlativos, casos y acreditaciones instaladas. Un libro sin
+alcance configurado permite diagnóstico y bloquea cualquier ejecución
+nueva con `MIGRATION_SCOPE_REQUIRED`.
+
+### Reserva M3 y auditoría
+
+El error PostgreSQL `42501` ocurrió al confirmar el `PUT` de M3. Hibernate
+comparó la instantánea del JSON de auditoría con un mapa que contenía un
+valor `Long` y programó un `UPDATE` de la entrada recién insertada. La
+entidad `Auditoria` se declaró inmutable. La auditoría sigue siendo de
+solo inserción y comparte transacción con la reserva; un fallo al
+insertarla revierte el contador.
+
+En el laboratorio se comprobó `PUT /api/sucursales/{id}/correlativo` con
+un Admin y el valor `anterior` obtenido por `GET` o por el contrato de
+inicialización de M3. El rol de aplicación tuvo `SELECT` en
+`correlativos_sucursal`, `INSERT (sucursal_id, siguiente)` y `UPDATE
+(siguiente)`. En `auditoria` tuvo `SELECT` e `INSERT`. Los permisos de
+escritura de M3 se limitaron a la tabla del contador y a insertar su
+evento. El Admin de la aplicación sigue siendo obligatorio para el `PUT`.
+
 ## Procedimiento para una futura ejecución autorizada
 
 1. **Aprobar destino y alcance.** Negocio Judicial valida los bloqueos y el
@@ -128,10 +241,14 @@ idempotencia, concurrencia, auditoría y reversión. La ejecución separada
    ejecución y las escrituras concurrentes que se suspenderán.
 3. **Cerrar el plan.** Verificar hash del libro, generación y revisión,
    destino por sucursal, permisos vigentes, catálogo y acreditaciones.
-   Confirmar libre y reservado cada correlativo, cotejar registros
-   preexistentes y aprobar el conjunto exacto de casos y actuaciones.
-   Guardar el SHA-256, ID del plan, actor y UUID de solicitud antes de
-   confirmar. El motor revalida el plan dentro de la transacción.
+   Configurar el alcance con el manifiesto bajo custodia. Consultar M3
+   por sucursal y reservar mediante su `PUT` con comparación de `anterior`.
+   Verificar el recibo de la API y el evento de auditoría, luego comprobar
+   que cada número histórico esté libre y quede por debajo de `siguiente`.
+   Cotejar el inventario de origen del destino y exigir el plan sin bloqueos
+   con los cinco conteos autorizados. Guardar el SHA-256, ID del plan,
+   actor y UUID de solicitud antes de confirmar. El motor revalida el
+   plan dentro de la transacción.
 4. **Conciliar el resultado.** Consultar el recibo con el mismo actor y
    UUID. Para `COMPLETED`, cotejar orígenes, IDs, conteos, importes,
    actuaciones pendientes y auditoría. Ante timeout o resultado

@@ -38,7 +38,7 @@ public class HistoricalPreviewCatalogs {
         return readSnapshot(TABLES);
     }
 
-    Snapshot snapshotUnderCatalogLock(String catalog) {
+    Snapshot snapshotForCatalog(String catalog) {
         return TABLES.contains(catalog) ? readSnapshot(List.of(catalog)) : Snapshot.unavailable();
     }
 

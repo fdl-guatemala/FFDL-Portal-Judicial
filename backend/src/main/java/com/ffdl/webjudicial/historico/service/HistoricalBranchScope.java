@@ -28,7 +28,30 @@ public class HistoricalBranchScope {
     }
 
     public record Mapping(String literal, int id, String code) {}
-    public record AuthorizedFile(String sha256, String summary, List<Mapping> branches) {}
+    public record AuthorizedFile(String sha256, String summary, List<Mapping> branches, MigrationScope migration) {
+        public AuthorizedFile(String sha256, String summary, List<Mapping> branches) {
+            this(sha256, summary, branches, null);
+        }
+    }
+
+    public record MigrationScope(List<String> cases, List<String> queuedActions, List<String> importedActions,
+                                 Integer parties, Integer groups, boolean partyProofRequired) {
+        public MigrationScope {
+            cases = origins(cases);
+            queuedActions = origins(queuedActions);
+            importedActions = origins(importedActions);
+            if (cases.isEmpty() || parties == null || parties < cases.size() || groups == null || groups < 0 ||
+                    groups > cases.size() || !Collections.disjoint(queuedActions, importedActions))
+                throw new IllegalArgumentException("Invalid authorized H2B totals");
+        }
+
+        private static List<String> origins(List<String> values) {
+            if (values == null || values.stream().anyMatch(value -> value == null || !value.matches("[a-f0-9]{64}")) ||
+                    new HashSet<>(values).size() != values.size())
+                throw new IllegalArgumentException("Invalid authorized H2B origins");
+            return values.stream().sorted().toList();
+        }
+    }
     public record Manifest(List<AuthorizedFile> files) {
         public Manifest {
             files = files == null ? List.of() : List.copyOf(files);
@@ -71,9 +94,8 @@ public class HistoricalBranchScope {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 5)
     public Resolution resolve(byte[] bytes) {
         String sha256 = new HistoricalWorkbookReader().hash(bytes);
-        var matches = manifest.files().stream().filter(file -> sha256.equals(file.sha256())).toList();
-        if (matches.size() != 1) return Resolution.unavailable();
-        var file = matches.getFirst();
+        var file = authorizedFile(sha256);
+        if (file == null) return Resolution.unavailable();
         var resolved = new HashMap<String, Integer>();
         var options = new HashMap<String, List<Mapping>>();
         for (var branch : file.branches())
@@ -88,6 +110,16 @@ public class HistoricalBranchScope {
         });
         codes.keySet().retainAll(resolved.values());
         return new Resolution(file.summary(), Map.copyOf(resolved), Map.copyOf(codes));
+    }
+
+    MigrationScope migration(String sha256) {
+        var file = authorizedFile(sha256);
+        return file == null ? null : file.migration();
+    }
+
+    private AuthorizedFile authorizedFile(String sha256) {
+        var matches = manifest.files().stream().filter(file -> sha256.equals(file.sha256())).toList();
+        return matches.size() == 1 ? matches.getFirst() : null;
     }
 
     @Transactional(readOnly = true, timeout = 5)
